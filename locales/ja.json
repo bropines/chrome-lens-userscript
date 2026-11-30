@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "流し直したテキストを、画像から読み取った吹き出しの輪郭に沿って折り返します。オフでは長方形に収めます",
   "set.fitToBox.label": "隣の吹き出しにはみ出さない",
   "set.fitToBox.hint": "収まらない段落を縮小します。オフにすると文字は大きいままですが、重なることがあります",
+  "set.keepMinSize.label": "最小サイズを常に守る",
+  "set.keepMinSize.hint": "吹き出しからはみ出しても、文字を最小サイズより小さくしません",
   "set.lineSpacing.label": "行間",
   "set.lineSpacing.hint": "流し直したテキストのみ。広いほど読みやすくなりますが、文字は小さくなります",
   "set.minReadablePx.label": "最小文字サイズ (px)",

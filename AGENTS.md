@@ -430,7 +430,10 @@ the usual binary answer back as base64 `text/plain` - JSPB is refused for this
 service, plain JSON is not. `gm.ts` tries it as a third shape after two
 `400`s and latches it like the others. The picture is re-encoded smaller,
 quality first and then size, until the URL-encoded body is under 60 kB; that
-costs detail, and is still a translation where there was none.
+costs detail, and is still a translation where there was none. A search has no
+text form, so once text is what is latched it goes straight to `fetch` - the
+latch would otherwise drop that rung and repeat two refused shapes - and its
+success latches nothing, or translations would follow it.
 
 Under all of those sits a last rung: a plain `fetch`. AdGuard for Android's
 `GM_xmlhttpRequest` reported a network error without the request ever leaving
@@ -949,6 +952,20 @@ stroke available, uses eight directions rather than four.
 `strokeText` straddles the glyph outline, so the visible thickness is half the
 line width.
 
+A line kept where the server put it is outlined whenever the source was erased,
+by a patch or by a hull. It used to ask for the patch, so hull erasing, and with
+it manga mode, drew those lines bare. An `outlineScale` of 0 is none at all.
+
+### A redraw is mostly encoding and decoding
+
+`renderToCanvas` is the renderer and `renderToBlob` is that plus the PNG. What
+only shows a drawing, as the settings preview does, takes the canvas. Decoded
+patches are kept between redraws by the identity of their bytes, which belong to
+the cached answer. That is capped in pixels and dropped after half a minute
+idle: the byte budget of the cache counts WebP, and a decoded patch is many
+times that. An LRU would never hit, since every redraw walks the patches in the
+same order.
+
 ### The readable-size floor must not size a box by ratio
 
 When `minReadablePx` raises the font past what its box can hold, the background
@@ -977,6 +994,12 @@ than any room has. `fitToBox` decides who yields, and the answer is the floor:
 the size comes down until the paragraph fits, repeatedly, because a smaller font
 rewraps into fewer lines and may then fit outright. Text that shrinks is
 readable; text written over the next bubble is not.
+
+The cost is that on a tight bubble the minimum size does nothing, which a
+reader who raised it takes for a broken setting. `keepMinSize`, off by default,
+is for them: both shrinking steps stop at the floor, a shape that would go under
+it is given up for the rectangle, and a block larger than its room is drawn
+about the room's middle and put back inside the picture by `nudgeInside`.
 
 This makes `mangaBoxGrowth` safe to raise - the neighbours are the real cap, so
 a bigger multiple only takes room that is genuinely free.

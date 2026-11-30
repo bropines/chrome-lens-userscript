@@ -166,6 +166,7 @@ describe('what redraws the preview', () => {
       reflowHorizontal: 'off',
       bubbleShape: false,
       fitToBox: false,
+      keepMinSize: true,
       lineSpacing: 1.6,
       mangaBoxGrowth: 2,
       mangaMinPx: 20,

@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "o texto requebrado segue o contorno do balão, lido da imagem; desativado, ele recebe um retângulo",
   "set.fitToBox.label": "Manter o texto fora do balão vizinho",
   "set.fitToBox.hint": "encolhe o parágrafo que não cabe no seu espaço; desativado, o texto fica maior, mas pode se sobrepor",
+  "set.keepMinSize.label": "Sempre respeitar o tamanho mínimo",
+  "set.keepMinSize.hint": "o texto nunca fica menor que o tamanho mínimo, mesmo que saia do balão",
   "set.lineSpacing.label": "Espaçamento entre linhas",
   "set.lineSpacing.hint": "só para texto requebrado; mais folgado é mais fácil de ler, mas diminui a fonte",
   "set.minReadablePx.label": "Tamanho mínimo do texto (px)",

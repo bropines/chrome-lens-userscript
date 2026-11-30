@@ -667,6 +667,13 @@ function ladder(hasBody: boolean, remember: boolean, allowFetch: boolean, hasTex
         ? ['typed', 'binary-string', 'text']
         : ['typed', 'binary-string'];
 
+  // Only text gets through this host, and this request has no text form: a
+  // search. The binary shapes were refused already, and the latch below would
+  // drop the one rung left.
+  if (hasBody && latchedEncoding === 'text' && !hasText && allowFetch) {
+    return [{ transport: 'fetch', encoding: 'typed' }];
+  }
+
   const rungs: Rung[] = encodings.map((encoding) => ({ transport: 'gm' as const, encoding }));
   if (allowFetch) rungs.push({ transport: 'fetch', encoding: 'typed' });
 
@@ -694,7 +701,11 @@ async function climb(attempt: Attempt, remember: boolean, allowFetch = true): Pr
     }
 
     if (response.status < 400) {
-      if (remember) {
+      // A request with no text form went round a host that takes only text;
+      // that says nothing about where the ones that have it should go, and
+      // `fetch` is the leakier way.
+      const detour = workingEncoding === 'text' && !attempt.text;
+      if (remember && !detour) {
         workingTransport = rung.transport;
         if (rung.transport === 'gm') workingEncoding = rung.encoding;
       }

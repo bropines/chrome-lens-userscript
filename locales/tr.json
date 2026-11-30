@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "yeniden kaydırılan metin, resimden okunan balon çizgisini izler; kapalıyken dikdörtgen bir alan kullanır",
   "set.fitToBox.label": "Metni komşu balondan uzak tut",
   "set.fitToBox.hint": "yerine sığmayan paragrafı küçültür; kapalıyken metin büyük kalır ama üst üste binebilir",
+  "set.keepMinSize.label": "En küçük boyutu her zaman koru",
+  "set.keepMinSize.hint": "balondan taşsa bile metin en küçük boyutun altına inmez",
   "set.lineSpacing.label": "Satır aralığı",
   "set.lineSpacing.hint": "yalnızca yeniden kaydırılan metin için; geniş aralık okumayı kolaylaştırır ama yazıyı küçültür",
   "set.minReadablePx.label": "En küçük metin boyutu (px)",

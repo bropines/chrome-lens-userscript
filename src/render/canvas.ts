@@ -221,6 +221,8 @@ function drawReflowedParagraph(
 
   const perCharacter = wrapsPerCharacter(block);
   const measure = (candidate: string): number => ctx.measureText(candidate).width;
+  const widestOf = (candidates: string[]): number =>
+    candidates.reduce((max, line) => Math.max(max, measure(line)), 0);
   const setFont = (px: number): void => {
     ctx.font = fontOf(px, fontFamily, fontWeight);
   };
@@ -236,6 +238,10 @@ function drawReflowedParagraph(
     draw.maxFontPx
   );
 
+  // How far the two steps below may shrink the text again: to nothing much,
+  // unless the reader asked for the minimum to hold whatever the room.
+  const least = settings.keepMinSize ? Math.max(MIN_FONT_SIZE, draw.minFontPx) : MIN_FONT_SIZE;
+
   // The readable-size floor overrides what fits, and the wrap has to be redone
   // at the size actually drawn. Wrapping for one size and painting at another
   // is what sent whole lines off the picture: every line was measured against
@@ -246,9 +252,9 @@ function drawReflowedParagraph(
 
   // wrapText keeps a token that cannot be broken even when it overruns, so the
   // box is not a guarantee yet. One proportional step down makes it one.
-  const widest = lines.reduce((max: number, line: string) => Math.max(max, measure(line)), 0);
-  if (widest > boxW && widest > 0) {
-    fontSize = Math.max(MIN_FONT_SIZE, (fontSize * boxW) / widest);
+  const widest = widestOf(lines);
+  if (widest > boxW && fontSize > least) {
+    fontSize = Math.max(least, (fontSize * boxW) / widest);
     setFont(fontSize);
     lines = wrapText(measure, text, boxW, perCharacter);
   }
@@ -259,14 +265,28 @@ function drawReflowedParagraph(
   if (settings.fitToBox) {
     for (let pass = 0; pass < 3; pass += 1) {
       const needed = lines.length * fontSize * spacing;
-      if (needed <= boxH || fontSize <= MIN_FONT_SIZE) break;
-      fontSize = Math.max(MIN_FONT_SIZE, (fontSize * boxH) / needed);
+      if (needed <= boxH || fontSize <= least) break;
+      fontSize = Math.max(least, (fontSize * boxH) / needed);
       setFont(fontSize);
       lines = wrapText(measure, text, boxW, perCharacter);
     }
   }
 
   const lineHeight = fontSize * spacing;
+
+  // What the text really takes, which is more than the room when the size was
+  // not allowed to yield. It grows about the room's middle and is then moved
+  // back inside the picture, which would only clip it; text that fits its room
+  // is already inside and stays where it is.
+  const blockW = Math.max(boxW, widestOf(lines));
+  const blockH = lines.length * lineHeight;
+  if (blockW > boxW || blockH > boxH) {
+    nudgeInside(
+      draw,
+      { w: blockW, h: blockH },
+      { cx: box.cx, cy: box.cy, angle: geometry.angle, rtl: isRtl(block) }
+    );
+  }
 
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
@@ -282,14 +302,14 @@ function drawReflowedParagraph(
   const outlineColor = settings.outlineColor || argbToCss(style.bgColor);
   const justify = justification(block.alignment, isRtl(block), settings.textAlign);
 
-  let y = -Math.min(boxH, lines.length * lineHeight) / 2;
+  let y = -blockH / 2;
   for (const line of lines) {
     const advance = ctx.measureText(line).width;
     const x =
       justify === 'flex-start'
-        ? -boxW / 2
+        ? -blockW / 2
         : justify === 'flex-end'
-          ? boxW / 2 - advance
+          ? blockW / 2 - advance
           : -advance / 2;
     strokeThenFill(ctx, line, x, y, outline, outlineColor);
     ctx.fillStyle = fill;
@@ -460,8 +480,9 @@ function drawShapedParagraph(
   const fit = fitShaped(setFont, measure, text, shape, spacing, wrapsPerCharacter(block), ceiling);
   // Below the floor, the floor gives way rather than the shape - the same
   // choice fitToBox makes for a rectangle, and for the same reason: text that
-  // shrinks is readable, text across the outline is not.
-  if (!fit || (fit.size < draw.minFontPx && !settings.fitToBox)) {
+  // shrinks is readable, text across the outline is not. Someone who asked for
+  // the size instead gets the rectangle, which can hold it.
+  if (!fit || (fit.size < draw.minFontPx && (!settings.fitToBox || settings.keepMinSize))) {
     ctx.restore();
     return false;
   }
@@ -556,6 +577,47 @@ function nudgeInside(draw: DrawContext, box: { w: number; h: number }, line: Lin
   draw.ctx.translate(dx * c + dy * sn, dy * c - dx * sn);
 }
 
+/**
+ * The most decoded patch pixels kept, four bytes each - 32 MB. A page of text
+ * is well under it; a long strip may not be, and decodes the rest again.
+ */
+const DECODED_PIXELS = 8_000_000;
+/** Kept for redraws in quick succession, not for a picture scrolled past. */
+const DECODED_IDLE_MS = 30_000;
+
+/**
+ * Decoded inpainting patches, by the bytes they came from.
+ *
+ * The bytes belong to the cached answer, so drawing it again after a setting
+ * or an edit changes finds every patch decoded. Bounded and dropped when idle,
+ * because a decoded patch is many times its WebP bytes and the cache's byte
+ * budget knows nothing of it. Never `close()`d: another drawing may be about
+ * to paint the same one, and a closed bitmap would leave it a flat fill.
+ */
+const decoded = new Map<Uint8Array, ImageBitmap>();
+let decodedPixels = 0;
+let decodedTimer: ReturnType<typeof setTimeout> | undefined;
+
+async function decodePatch(bytes: Uint8Array<ArrayBuffer>): Promise<ImageBitmap> {
+  clearTimeout(decodedTimer);
+  decodedTimer = setTimeout(() => {
+    decoded.clear();
+    decodedPixels = 0;
+  }, DECODED_IDLE_MS);
+
+  const known = decoded.get(bytes);
+  if (known) return known;
+  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }));
+  const pixels = bitmap.width * bitmap.height;
+  // Full means no more are kept, rather than the oldest going: every redraw
+  // walks the patches in one order, where dropping the oldest never hits.
+  if (!decoded.has(bytes) && decodedPixels + pixels <= DECODED_PIXELS) {
+    decoded.set(bytes, bitmap);
+    decodedPixels += pixels;
+  }
+  return bitmap;
+}
+
 interface LineFrame {
   cx: number;
   cy: number;
@@ -603,9 +665,8 @@ async function drawLine(
     const padW = patch.hPad * boxH * settings.patchPadding;
     const padH = patch.vPad * boxH * settings.patchPadding;
     try {
-      const bitmap = await createImageBitmap(new Blob([patch.bytes], { type: 'image/webp' }));
+      const bitmap = await decodePatch(patch.bytes);
       ctx.drawImage(bitmap, -(boxW + padW) / 2, -(boxH + padH) / 2, boxW + padW, boxH + padH);
-      bitmap.close();
     } catch {
       // Fall back to a flat fill if the patch will not decode.
       ctx.fillStyle = flat;
@@ -636,10 +697,16 @@ async function drawLine(
     ctx.direction = isRtl(block) ? 'rtl' : 'ltr';
 
     const fill = settings.textColor || argbToCss(line.textColor);
-    const outline = patch
-      ? Math.max(1, Math.round(size * OUTLINE_RATIO * settings.outlineScale))
-      : 0;
-    const outlineColor = patch ? settings.outlineColor || argbToCss(line.bgColor) : null;
+    // The outline keeps text readable over what erasing left behind, and a hull
+    // leaves residue as a patch does. Asked of the patch alone, hull erasing -
+    // and so manga mode - drew these lines with none; and the 1px minimum is
+    // for small text, not for someone who set the outline to 0.
+    const erased = settings.drawBackground;
+    const outline =
+      erased && settings.outlineScale > 0
+        ? Math.max(1, Math.round(size * OUTLINE_RATIO * settings.outlineScale))
+        : 0;
+    const outlineColor = erased ? settings.outlineColor || argbToCss(line.bgColor) : null;
 
     // When the readable-size floor pushes the font past its box, the text needs
     // room the box does not have. Sizing that room by the *ratio* is what
@@ -682,10 +749,27 @@ async function drawLine(
 }
 
 /**
- * Paint `source` plus its translation onto a canvas and return it as a blob.
+ * Paint `source` plus its translation and return it as a blob.
  *
  * A blob rather than an object URL, so the cache can hold it without owning a
  * URL whose lifetime is tied to whichever overlay happens to be showing.
+ * The arguments are `renderToCanvas`'s.
+ */
+export async function renderToBlob(
+  ...args: Parameters<typeof renderToCanvas>
+): Promise<Blob> {
+  const canvas = await renderToCanvas(...args);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+  if (!blob) throw new Error('Could not encode the translated image');
+  return blob;
+}
+
+/**
+ * Paint `source` plus its translation onto a new canvas.
+ *
+ * For a caller that puts it straight on screen: encoding the PNG and decoding
+ * it again is most of what a redraw costs on a large page, and is what stands
+ * between a slider and a live picture.
  *
  * `source` is whatever was already decoded for the upload, so a cross-origin
  * image that tainted the element's own canvas still works here.
@@ -694,7 +778,7 @@ async function drawLine(
  * neighbours and the room are still measured from the answer as it came, so
  * correcting one paragraph does not move another.
  */
-export async function renderToBlob(
+export async function renderToCanvas(
   source: CanvasImageSource,
   naturalWidth: number,
   naturalHeight: number,
@@ -702,7 +786,7 @@ export async function renderToBlob(
   settings: RenderOptions,
   displayedWidth = naturalWidth,
   edits?: Edits
-): Promise<Blob> {
+): Promise<HTMLCanvasElement> {
   // Supersampling: the canvas replaces the image, so rendering above natural
   // size is what keeps text sharp when the reader zooms in or opens it full
   // size. Capped so a large photo does not turn into a huge bitmap.
@@ -883,7 +967,5 @@ export async function renderToBlob(
     if (shifted) ctx.restore();
   }
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
-  if (!blob) throw new Error('Could not encode the translated image');
-  return blob;
+  return canvas;
 }

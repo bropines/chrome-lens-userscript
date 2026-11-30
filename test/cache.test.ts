@@ -244,6 +244,7 @@ describe('renderKey', () => {
     reflowHorizontal: 'auto',
     bubbleShape: true,
     fitToBox: true,
+    keepMinSize: false,
     lineSpacing: 1.25,
     textAlign: 'auto',
   } as RenderOptions;

@@ -105,7 +105,7 @@ export type { Near } from './store.js';
 export type { Face } from './likeness.js';
 export { sameFrame } from './likeness.js';
 
-export { renderToBlob } from './render/canvas.js';
+export { renderToBlob, renderToCanvas } from './render/canvas.js';
 export { SCALE_MAX, SCALE_MIN, cleanEdit, cleanEdits, editsTag, resets } from './render/edits.js';
 export type { LooseEdit } from './render/edits.js';
 export {

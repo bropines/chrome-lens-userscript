@@ -303,6 +303,16 @@ export interface RenderOptions {
    */
   fitToBox: boolean;
   /**
+   * Never draw re-wrapped text below the readable-size floor.
+   *
+   * By default the room wins: on a tight bubble the size goes under the floor
+   * rather than the text over the neighbour, and raising the minimum there
+   * does nothing. With this on the floor is a floor. Both steps that shrink
+   * stop at it, `fitToBox` included, and what is still too big spills past
+   * its room, kept inside the picture. Left out, it is off.
+   */
+  keepMinSize?: boolean;
+  /**
    * Line spacing as a multiple of the font size, for reflowed paragraphs.
    *
    * It only reaches text that was re-wrapped - a vertical column set

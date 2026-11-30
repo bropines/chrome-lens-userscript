@@ -425,6 +425,45 @@ describe('the body encoding ladder', () => {
     expect(sent[3]?.data).toBe('{"x":1}');
   });
 
+  test('once only text gets through, a request without a text form goes by fetch, and only it', async () => {
+    const { sent, request } = fakeRequest([{ status: 400 }, { status: 400 }, { status: 200, body: [1] }]);
+    const gm = await loadWith({ GM_xmlhttpRequest: request });
+    const search = {
+      url: 'https://lensfrontend-pa.googleapis.com/v1/gsessionid',
+      headers: {},
+      body: Uint8Array.from([0, 255]) as never,
+      timeoutMs: 1000,
+    };
+    const translate = {
+      ...search,
+      text: {
+        build: async () => ({ url: search.url, headers: {}, body: '{}' }),
+        decode: (bytes: never) => bytes,
+      },
+    };
+    const realFetch = globalThis.fetch;
+    let fetched = 0;
+    globalThis.fetch = (async () => {
+      fetched += 1;
+      return new Response(new Uint8Array([9]));
+    }) as unknown as typeof fetch;
+    try {
+      await gm.postBinary(translate);
+      expect(sent).toHaveLength(3);
+
+      expect([...(await gm.postBinary(search)).bytes]).toEqual([9]);
+      expect(fetched).toBe(1);
+      expect(sent).toHaveLength(3);
+
+      // The detour is not a better way for what does have a text form.
+      await gm.postBinary(translate);
+      expect(fetched).toBe(1);
+      expect(sent).toHaveLength(4);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   test('any other status is a real answer and is not retried', async () => {
     const { sent, request } = fakeRequest([{ status: 403 }]);
     const gm = await loadWith({ GM_xmlhttpRequest: request });

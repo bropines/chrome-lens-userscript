@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "neu umbrochener Text folgt dem Umriss der Sprechblase, der aus dem Bild gelesen wird; aus: er bekommt ein Rechteck",
   "set.fitToBox.label": "Text aus der nächsten Sprechblase heraushalten",
   "set.fitToBox.hint": "verkleinert einen Absatz, der über seinen Platz hinauswächst; aus bleibt der Text größer, kann aber überlappen",
+  "set.keepMinSize.label": "Mindestgröße immer einhalten",
+  "set.keepMinSize.hint": "der Text wird nie kleiner als die Mindestgröße, auch wenn er dann über die Sprechblase hinausragt",
   "set.lineSpacing.label": "Zeilenabstand",
   "set.lineSpacing.hint": "nur für neu umbrochenen Text; lockerer ist besser lesbar, macht die Schrift aber kleiner",
   "set.minReadablePx.label": "Mindestgröße des Textes (px)",

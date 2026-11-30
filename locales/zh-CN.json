@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "重新换行的文字沿着从图片中识别出的气泡轮廓排布；关闭后使用矩形区域",
   "set.fitToBox.label": "不让文字伸进相邻气泡",
   "set.fitToBox.hint": "缩小超出自身空间的段落；关闭后文字更大，但可能重叠",
+  "set.keepMinSize.label": "始终保持最小字号",
+  "set.keepMinSize.hint": "即使超出气泡，文字也不会小于最小字号",
   "set.lineSpacing.label": "行距",
   "set.lineSpacing.hint": "仅对重新换行的文字有效；行距越大越易读，但字号会变小",
   "set.minReadablePx.label": "最小字号 (px)",

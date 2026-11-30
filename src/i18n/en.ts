@@ -335,6 +335,8 @@ export const EN = {
   'set.bubbleShape.hint': "wraps re-set text to the bubble's outline, read from the picture; off, it gets a rectangle",
   'set.fitToBox.label': 'Keep text out of the next bubble',
   'set.fitToBox.hint': 'shrinks a paragraph that outgrows its room; off, text stays larger but may overlap',
+  'set.keepMinSize.label': 'Always keep the minimum size',
+  'set.keepMinSize.hint': 'text never goes below the minimum size, even if it then leaves its bubble',
   'set.lineSpacing.label': 'Line spacing',
   'set.lineSpacing.hint': 're-wrapped text only; looser is easier to read but makes the font smaller',
   'set.minReadablePx.label': 'Minimum text size (px)',

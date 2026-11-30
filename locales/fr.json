@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "le texte recomposé suit le contour de la bulle, lu dans l'image ; désactivé, il reçoit un rectangle",
   "set.fitToBox.label": "Empêcher le texte d'empiéter sur la bulle voisine",
   "set.fitToBox.hint": "réduit un paragraphe qui déborde de sa place ; désactivé, le texte reste plus grand mais peut se chevaucher",
+  "set.keepMinSize.label": "Toujours respecter la taille minimale",
+  "set.keepMinSize.hint": "le texte ne descend jamais sous la taille minimale, même s'il déborde de la bulle",
   "set.lineSpacing.label": "Interligne",
   "set.lineSpacing.hint": "texte recomposé uniquement ; plus aéré se lit mieux mais réduit la police",
   "set.minReadablePx.label": "Taille minimale du texte (px)",

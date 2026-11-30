@@ -1,6 +1,6 @@
 import { t } from '../i18n/index.js';
 import { argbToCss } from '../render/layout.js';
-import { renderToBlob } from '../render/canvas.js';
+import { renderToCanvas } from '../render/canvas.js';
 import { WritingDirection } from '../types.js';
 import type { Bytes } from '../types.js';
 import { icon } from './icons.js';
@@ -22,7 +22,7 @@ import type { PreviewOptions } from './sample.js';
  * The appearance settings are a page of numbers whose effect is only seen by
  * saving, finding a picture and translating it. This is a picture that is
  * always there: a small scene painted in code, an answer for it written by
- * hand (./sample.ts), and the real `renderToBlob` in between - so what it
+ * hand (./sample.ts), and the real `renderToCanvas` in between - so what it
  * shows is what the renderer does, not an illustration of it.
  *
  * Nothing leaves this file: no request, no cache, no store, no element in the
@@ -255,7 +255,7 @@ export function createPreview(): Preview {
       scene ??= buildScene();
       const made = await scene;
       if (!made) return;
-      const blob = await renderToBlob(
+      const drawn = await renderToCanvas(
         made.picture,
         SAMPLE_W,
         SAMPLE_H,
@@ -263,22 +263,20 @@ export function createPreview(): Preview {
         settings,
         width
       );
-      const bitmap = await createImageBitmap(blob);
       if (mine === generation && !disposed) {
         const ctx = canvas.getContext('2d');
         if (ctx) {
-          canvas.width = bitmap.width;
-          canvas.height = bitmap.height;
+          canvas.width = drawn.width;
+          canvas.height = drawn.height;
           ctx.imageSmoothingQuality = 'high';
           // The original underneath, as a cover below full opacity has it.
           ctx.drawImage(made.picture, 0, 0, canvas.width, canvas.height);
           ctx.globalAlpha = Math.min(1, Math.max(0, settings.coverOpacity / 100));
-          ctx.drawImage(bitmap, 0, 0);
+          ctx.drawImage(drawn, 0, 0);
           ctx.globalAlpha = 1;
           shown = signature;
         }
       }
-      bitmap.close();
     } catch {
       // A preview that cannot be drawn is a picture that stays as it was; the
       // settings it would have shown are no less valid for it.

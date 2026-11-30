@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.14.1
+// @version      2.15.0
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -337,6 +337,9 @@
   function ladder(hasBody, remember, allowFetch, hasText = false) {
     const latchedEncoding = remember ? workingEncoding : null;
     const encodings = !hasBody ? ["typed"] : latchedEncoding && (latchedEncoding !== "text" || hasText) ? [latchedEncoding] : hasText ? ["typed", "binary-string", "text"] : ["typed", "binary-string"];
+    if (hasBody && latchedEncoding === "text" && !hasText && allowFetch) {
+      return [{ transport: "fetch", encoding: "typed" }];
+    }
     const rungs = encodings.map((encoding) => ({ transport: "gm", encoding }));
     if (allowFetch) rungs.push({ transport: "fetch", encoding: "typed" });
     const latchedTransport = remember ? workingTransport : null;
@@ -356,7 +359,8 @@
         continue;
       }
       if (response.status < 400) {
-        if (remember) {
+        const detour = workingEncoding === "text" && !attempt.text;
+        if (remember && !detour) {
           workingTransport = rung.transport;
           if (rung.transport === "gm") workingEncoding = rung.encoding;
         }
@@ -707,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.14.1";
+  const VERSION = "2.15.0";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -1012,6 +1016,8 @@
     "set.bubbleShape.hint": "wraps re-set text to the bubble's outline, read from the picture; off, it gets a rectangle",
     "set.fitToBox.label": "Keep text out of the next bubble",
     "set.fitToBox.hint": "shrinks a paragraph that outgrows its room; off, text stays larger but may overlap",
+    "set.keepMinSize.label": "Always keep the minimum size",
+    "set.keepMinSize.hint": "text never goes below the minimum size, even if it then leaves its bubble",
     "set.lineSpacing.label": "Line spacing",
     "set.lineSpacing.hint": "re-wrapped text only; looser is easier to read but makes the font smaller",
     "set.minReadablePx.label": "Minimum text size (px)",
@@ -1616,6 +1622,7 @@
     reflowHorizontal: "auto",
     bubbleShape: true,
     fitToBox: true,
+    keepMinSize: false,
     lineSpacing: 1.25,
     textAlign: "auto",
     uiMode: "simple",
@@ -1720,6 +1727,7 @@
     { key: "reflowHorizontal", tab: "appearance", type: "select", options: ["off", "auto", "on"] },
     { key: "bubbleShape", tab: "appearance", type: "checkbox" },
     { key: "fitToBox", tab: "appearance", type: "checkbox" },
+    { key: "keepMinSize", tab: "appearance", type: "checkbox" },
     { key: "lineSpacing", tab: "appearance", type: "range", min: 0.8, max: 2, step: 0.05, unit: "x" },
     { key: "mangaBoxGrowth", tab: "appearance", type: "number", min: 1, max: 3, step: 0.05 },
     { key: "mangaMinPx", tab: "appearance", type: "number", min: 0, max: 64, step: 1 },
@@ -2943,7 +2951,7 @@
     if (!jpeg) throw new Error("Canvas is tainted");
     return { bytes: new Uint8Array(await jpeg.arrayBuffer()), width, height };
   }
-  async function decoded(image) {
+  async function decoded$1(image) {
     if (typeof image.decode !== "function") return;
     await Promise.race([image.decode().catch(() => {
     }), new Promise((resolve2) => setTimeout(resolve2, 2e3))]);
@@ -3011,7 +3019,7 @@
       }
     };
     const own = ownPixels(target);
-    if (own instanceof HTMLImageElement) await decoded(own);
+    if (own instanceof HTMLImageElement) await decoded$1(own);
     if (own && readable(own)) {
       const size = sourceSize(own);
       return { source: own, ...size, release: () => {
@@ -4314,6 +4322,7 @@
     reflowHorizontal: 0,
     bubbleShape: 0,
     fitToBox: 0,
+    keepMinSize: 0,
     lineSpacing: 0,
     textAlign: 0
   }).sort();
@@ -5080,6 +5089,7 @@
     const spacing = settings.lineSpacing > 0 ? settings.lineSpacing : 1.25;
     const perCharacter = wrapsPerCharacter(block);
     const measure = (candidate2) => ctx.measureText(candidate2).width;
+    const widestOf = (candidates) => candidates.reduce((max, line2) => Math.max(max, measure(line2)), 0);
     const setFont = (px2) => {
       ctx.font = fontOf(px2, fontFamily, fontWeight);
     };
@@ -5093,25 +5103,35 @@
       perCharacter,
       draw.maxFontPx
     );
+    const least = settings.keepMinSize ? Math.max(MIN_FONT_SIZE, draw.minFontPx) : MIN_FONT_SIZE;
     let fontSize = Math.max(size, draw.minFontPx);
     setFont(fontSize);
     let lines = wrapText(measure, text2, boxW, perCharacter);
-    const widest = lines.reduce((max, line2) => Math.max(max, measure(line2)), 0);
-    if (widest > boxW && widest > 0) {
-      fontSize = Math.max(MIN_FONT_SIZE, fontSize * boxW / widest);
+    const widest = widestOf(lines);
+    if (widest > boxW && fontSize > least) {
+      fontSize = Math.max(least, fontSize * boxW / widest);
       setFont(fontSize);
       lines = wrapText(measure, text2, boxW, perCharacter);
     }
     if (settings.fitToBox) {
       for (let pass = 0; pass < 3; pass += 1) {
         const needed = lines.length * fontSize * spacing;
-        if (needed <= boxH || fontSize <= MIN_FONT_SIZE) break;
-        fontSize = Math.max(MIN_FONT_SIZE, fontSize * boxH / needed);
+        if (needed <= boxH || fontSize <= least) break;
+        fontSize = Math.max(least, fontSize * boxH / needed);
         setFont(fontSize);
         lines = wrapText(measure, text2, boxW, perCharacter);
       }
     }
     const lineHeight = fontSize * spacing;
+    const blockW = Math.max(boxW, widestOf(lines));
+    const blockH = lines.length * lineHeight;
+    if (blockW > boxW || blockH > boxH) {
+      nudgeInside(
+        draw,
+        { w: blockW, h: blockH },
+        { cx: box.cx, cy: box.cy, angle: geometry.angle, rtl: isRtl(block) }
+      );
+    }
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
     const fill = settings.textColor || argbToCss(style.textColor);
@@ -5121,10 +5141,10 @@
     );
     const outlineColor = settings.outlineColor || argbToCss(style.bgColor);
     const justify = justification(block.alignment, isRtl(block), settings.textAlign);
-    let y = -Math.min(boxH, lines.length * lineHeight) / 2;
+    let y = -blockH / 2;
     for (const line2 of lines) {
       const advance = ctx.measureText(line2).width;
-      const x = justify === "flex-start" ? -boxW / 2 : justify === "flex-end" ? boxW / 2 - advance : -advance / 2;
+      const x = justify === "flex-start" ? -blockW / 2 : justify === "flex-end" ? blockW / 2 - advance : -advance / 2;
       strokeThenFill(ctx, line2, x, y, outline, outlineColor);
       ctx.fillStyle = fill;
       ctx.fillText(line2, x, y);
@@ -5210,7 +5230,7 @@
     ctx.rotate(frame2.angle * DEG);
     ctx.direction = isRtl(block) ? "rtl" : "ltr";
     const fit = fitShaped(setFont, measure, text2, shape, spacing, wrapsPerCharacter(block), ceiling);
-    if (!fit || fit.size < draw.minFontPx && !settings.fitToBox) {
+    if (!fit || fit.size < draw.minFontPx && (!settings.fitToBox || settings.keepMinSize)) {
       ctx.restore();
       return false;
     }
@@ -5263,6 +5283,27 @@
     const sn = Math.sin(radians);
     draw.ctx.translate(dx * c + dy * sn, dy * c - dx * sn);
   }
+  const DECODED_PIXELS = 8e6;
+  const DECODED_IDLE_MS = 3e4;
+  const decoded = /* @__PURE__ */ new Map();
+  let decodedPixels = 0;
+  let decodedTimer;
+  async function decodePatch(bytes2) {
+    clearTimeout(decodedTimer);
+    decodedTimer = setTimeout(() => {
+      decoded.clear();
+      decodedPixels = 0;
+    }, DECODED_IDLE_MS);
+    const known = decoded.get(bytes2);
+    if (known) return known;
+    const bitmap = await createImageBitmap(new Blob([bytes2], { type: "image/webp" }));
+    const pixels = bitmap.width * bitmap.height;
+    if (!decoded.has(bytes2) && decodedPixels + pixels <= DECODED_PIXELS) {
+      decoded.set(bytes2, bitmap);
+      decodedPixels += pixels;
+    }
+    return bitmap;
+  }
   async function drawLine(draw, block, line2, nextLine, settings, backgroundOnly = false, skipBackground = false) {
     const geometry = line2.geometry;
     if (!geometry || geometry.w <= 0 || geometry.h <= 0) return;
@@ -5280,9 +5321,8 @@
       const padW = patch.hPad * boxH * settings.patchPadding;
       const padH = patch.vPad * boxH * settings.patchPadding;
       try {
-        const bitmap = await createImageBitmap(new Blob([patch.bytes], { type: "image/webp" }));
+        const bitmap = await decodePatch(patch.bytes);
         ctx.drawImage(bitmap, -(boxW + padW) / 2, -(boxH + padH) / 2, boxW + padW, boxH + padH);
-        bitmap.close();
       } catch {
         ctx.fillStyle = flat;
         ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
@@ -5306,8 +5346,9 @@
       ctx.font = fontOf(size, fontFamily, fontWeight);
       ctx.direction = isRtl(block) ? "rtl" : "ltr";
       const fill = settings.textColor || argbToCss(line2.textColor);
-      const outline = patch ? Math.max(1, Math.round(size * OUTLINE_RATIO * settings.outlineScale)) : 0;
-      const outlineColor = patch ? settings.outlineColor || argbToCss(line2.bgColor) : null;
+      const erased = settings.drawBackground;
+      const outline = erased && settings.outlineScale > 0 ? Math.max(1, Math.round(size * OUTLINE_RATIO * settings.outlineScale)) : 0;
+      const outlineColor = erased ? settings.outlineColor || argbToCss(line2.bgColor) : null;
       const enlarged = size > fitted;
       const advance = ctx.measureText(text2).width;
       const drawW = enlarged ? Math.min(Math.max(boxW, advance + size * 0.4), width) : boxW;
@@ -5333,7 +5374,13 @@
     }
     ctx.restore();
   }
-  async function renderToBlob(source, naturalWidth, naturalHeight, blocks, settings, displayedWidth = naturalWidth, edits) {
+  async function renderToBlob(...args) {
+    const canvas = await renderToCanvas(...args);
+    const blob = await new Promise((resolve2) => canvas.toBlob(resolve2, "image/png"));
+    if (!blob) throw new Error("Could not encode the translated image");
+    return blob;
+  }
+  async function renderToCanvas(source, naturalWidth, naturalHeight, blocks, settings, displayedWidth = naturalWidth, edits) {
     const scale = Math.min(
       Math.max(1, Math.round(settings.supersample)),
       Math.max(1, Math.floor(settings.maxCanvasSide / Math.max(naturalWidth, naturalHeight)))
@@ -5465,9 +5512,7 @@
       }
       if (shifted) ctx.restore();
     }
-    const blob = await new Promise((resolve2) => canvas.toBlob(resolve2, "image/png"));
-    if (!blob) throw new Error("Could not encode the translated image");
-    return blob;
+    return canvas;
   }
   const registry = /* @__PURE__ */ new Map();
   const covers = /* @__PURE__ */ new WeakMap();
@@ -6388,6 +6433,7 @@ ${OVERLAY_CSS}`);
     reflowHorizontal: 0,
     bubbleShape: 0,
     fitToBox: 0,
+    keepMinSize: 0,
     lineSpacing: 0,
     textAlign: 0
   });
@@ -6559,7 +6605,7 @@ ${OVERLAY_CSS}`);
         scene ??= buildScene();
         const made = await scene;
         if (!made) return;
-        const blob = await renderToBlob(
+        const drawn = await renderToCanvas(
           made.picture,
           SAMPLE_W,
           SAMPLE_H,
@@ -6567,21 +6613,19 @@ ${OVERLAY_CSS}`);
           settings,
           width
         );
-        const bitmap = await createImageBitmap(blob);
         if (mine === generation2 && !disposed) {
           const ctx = canvas.getContext("2d");
           if (ctx) {
-            canvas.width = bitmap.width;
-            canvas.height = bitmap.height;
+            canvas.width = drawn.width;
+            canvas.height = drawn.height;
             ctx.imageSmoothingQuality = "high";
             ctx.drawImage(made.picture, 0, 0, canvas.width, canvas.height);
             ctx.globalAlpha = Math.min(1, Math.max(0, settings.coverOpacity / 100));
-            ctx.drawImage(bitmap, 0, 0);
+            ctx.drawImage(drawn, 0, 0);
             ctx.globalAlpha = 1;
             shown2 = signature;
           }
         }
-        bitmap.close();
       } catch {
       }
     };

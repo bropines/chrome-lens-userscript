@@ -301,6 +301,7 @@ const DRAWN = Object.keys({
   reflowHorizontal: 0,
   bubbleShape: 0,
   fitToBox: 0,
+  keepMinSize: 0,
   lineSpacing: 0,
   textAlign: 0,
 } satisfies Record<keyof RenderOptions, 0>) as Array<keyof RenderOptions>;

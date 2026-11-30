@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "다시 줄바꿈한 텍스트를 이미지에서 읽어낸 말풍선 윤곽에 맞춥니다. 끄면 직사각형 영역을 씁니다",
   "set.fitToBox.label": "옆 말풍선을 침범하지 않기",
   "set.fitToBox.hint": "공간을 넘치는 문단을 줄입니다. 끄면 글자는 더 크지만 겹칠 수 있습니다",
+  "set.keepMinSize.label": "최소 크기 항상 지키기",
+  "set.keepMinSize.hint": "말풍선을 벗어나더라도 글자를 최소 크기보다 작게 하지 않습니다",
   "set.lineSpacing.label": "줄 간격",
   "set.lineSpacing.hint": "줄바꿈을 다시 한 텍스트에만 적용됩니다. 넓을수록 읽기 편하지만 글자가 작아집니다",
   "set.minReadablePx.label": "최소 글자 크기 (px)",

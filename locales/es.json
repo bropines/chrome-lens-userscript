@@ -240,6 +240,8 @@
   "set.bubbleShape.hint": "el texto reajustado sigue el contorno del bocadillo, leído de la imagen; desactivado, recibe un rectángulo",
   "set.fitToBox.label": "No invadir el bocadillo contiguo",
   "set.fitToBox.hint": "reduce el párrafo que no cabe en su espacio; desactivado, el texto queda más grande pero puede solaparse",
+  "set.keepMinSize.label": "Respetar siempre el tamaño mínimo",
+  "set.keepMinSize.hint": "el texto nunca baja del tamaño mínimo, aunque se salga del bocadillo",
   "set.lineSpacing.label": "Interlineado",
   "set.lineSpacing.hint": "solo para texto reajustado; más holgado se lee mejor pero reduce la fuente",
   "set.minReadablePx.label": "Tamaño mínimo del texto (px)",
