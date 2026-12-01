@@ -366,6 +366,54 @@ export async function prepareImage(
 }
 
 /**
+ * Cheap test for whether this source can be read back out of a canvas.
+ *
+ * A canvas of its own each time: taint is for the life of a canvas, so one
+ * shared probe that met a cross-origin picture said "unreadable" about every
+ * clean one after it. And the picture must be decoded first - drawing one
+ * that is not yet is a silent no-op, which taints nothing, so the test passed
+ * and the real encode then threw "Tainted canvases may not be exported".
+ */
+function readable(candidate: Source): boolean {
+  try {
+    const probe = document.createElement('canvas');
+    probe.width = 1;
+    probe.height = 1;
+    const ctx = probe.getContext('2d');
+    if (!ctx) return false;
+    ctx.drawImage(candidate, 0, 0, 1, 1);
+    ctx.getImageData(0, 0, 1, 1);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The pixels, if they are to be had for next to nothing; null if not.
+ *
+ * For a question about a picture nobody has asked to translate. The element as
+ * it stands costs nothing, and the CORS request usually comes out of the HTTP
+ * cache and is allowed wherever the picture was; `network: false` leaves even
+ * that out. Never the transport, which can ask the person for permission.
+ */
+export async function peekSource(
+  target: Target,
+  options: { network: boolean }
+): Promise<{ source: Source; width: number; height: number } | null> {
+  const own = ownPixels(target);
+  if (own instanceof HTMLImageElement) await decoded(own);
+  if (own && readable(own)) return { source: own, ...sourceSize(own) };
+  if (!options.network || !target.url) return null;
+  try {
+    const cors = await loadWithCors(target.url);
+    return readable(cors) ? { source: cors, ...sourceSize(cors) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Decoded pixels only, without the JPEG encode.
  *
  * On a cache hit the bytes are never uploaded, so encoding them is pure waste -
@@ -378,30 +426,6 @@ export async function acquireSource(
 ): Promise<{ source: Source; width: number; height: number; release(): void }> {
   // Asked again after an encode came out tainted: straight to the clean rung.
   if (options.bytes && target.url) return sourceFromBytes(target.url);
-
-  /**
-   * Cheap test for whether this source can be read back out of a canvas.
-   *
-   * A canvas of its own each time: taint is for the life of a canvas, so one
-   * shared probe that met a cross-origin picture said "unreadable" about every
-   * clean one after it. And the picture must be decoded first - drawing one
-   * that is not yet is a silent no-op, which taints nothing, so the test passed
-   * and the real encode then threw "Tainted canvases may not be exported".
-   */
-  const readable = (candidate: Source): boolean => {
-    try {
-      const probe = document.createElement('canvas');
-      probe.width = 1;
-      probe.height = 1;
-      const ctx = probe.getContext('2d');
-      if (!ctx) return false;
-      ctx.drawImage(candidate, 0, 0, 1, 1);
-      ctx.getImageData(0, 0, 1, 1);
-      return true;
-    } catch {
-      return false;
-    }
-  };
 
   const own = ownPixels(target);
   if (own instanceof HTMLImageElement) await decoded(own);

@@ -55,6 +55,8 @@ src/
   engine.ts             the engine's public entry - everything below the line
   boot.ts               the userscript's entry: start now, or sleep in a frame
   main.ts               the front end, as one function: start()
+  offer.ts              what the pinned button may go on unasked (adverts, the
+                        site's own furniture, what is not showing) and where
   frame.ts              when a frame wakes; nothing before that but listeners
   protobuf.ts           minimal wire codec: varint, length-delimited, fixed32
   types.ts              shared domain types; every cross-module shape lives here
@@ -622,6 +624,50 @@ answers from layout, which is always there, and a few hundred rects once per
 animation frame cost nothing next to that. The one thing it gives up is images
 inside a site's own shadow root, which the hover path reaches via
 `composedPath`.
+
+### What the pinned button goes on, and where on it
+
+On hover the person points. A pinned button points by itself, and "most screen
+area among everything over 50 pixels" always had an answer: with no picture
+being read in view it was a share icon, an avatar, a banner, the spinner in a
+site's header. `pinnedPicture` in main.ts walks what is in view, largest first,
+and `offer.ts` holds the tests. "Nothing" is now an ordinary answer.
+
+- **Being in the layout is not being on screen.** A closed menu
+  (`height: 0; overflow: hidden`), the next slide of a carousel and whatever is
+  behind a dialog all have a rectangle. `isShowing` hit-tests five points and
+  wants the picture in two of the stacks with nothing opaque above it. A clear
+  layer for clicks (a stretched link, a reader's tap zones) is not opaque. A
+  fade-in ends without any event we listen for, so a picture refused for this
+  asks for the bounded retry; nothing else refused does.
+- **An advert is named by what is made for it.** Ids and classes are compared
+  as whole words (`ad`, not `header`), not next to a word like `no` or `has`,
+  and only on a container at most three times the picture's area: `<main
+  class="ads">` holds the whole page. A banner's shape counts only with a link
+  off the site. Batches and automatic translation skip adverts too.
+- **The text test is the one in textlike.ts, with its bias.** It passes by only
+  the plainly bare, so many photographs still get a button. Pixels come from
+  `peekSource`: the element, then the CORS request (not with data saver on),
+  never the transport, which may prompt. Unreadable, or slower than 900 ms, is
+  "may have text". A picture must hold its place for 200 ms first, so a fling
+  reads nothing. A strip is looked at in pieces (`textPieces`): scaled whole, an
+  800x11352 page is 72 pixels wide and automatic translation called it bare.
+- **A tap is turned into `mouseover`**, so a tap on a share icon took the
+  button there. While pinned, after a touch, a small picture or a piece of
+  furniture is ignored; any other picture is `summoned`, past the advert and text
+  tests. That is the way out of a wrong guess, so do not put those tests in it.
+- **The row keeps off the site's controls** (`wouldCover`): the other corners,
+  then down the side. What holds the picture is not in the way, nor is a control
+  over a quarter of it, or a reader's tap zones would leave nowhere. It stays in
+  the corner it moved to while that is clear, or it would hop all through a
+  scroll. The menu opens from `spot.corner`, not from the setting.
+- **`{ ...rect }` of a DOMRect is empty**; its sides are getters on the
+  prototype. The hover path passes one and the pinned path a plain object, so
+  this put the row at the left edge on desktop only.
+
+Checked with a phone-sized page per situation, and by scrolling live pages with
+the old build and the new one and comparing screenshots. Do the second as well:
+a log of "no button" reads the same whether it is right or a missed picture.
 
 ### The cache has two levels, and their order matters
 

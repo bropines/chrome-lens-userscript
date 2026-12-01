@@ -40,6 +40,7 @@ const APPLICATION = [
   'src/boot.ts',
   'src/main.ts',
   'src/frame.ts',
+  'src/offer.ts',
   'src/gm.ts',
   'src/settings.ts',
   'src/languages.ts',

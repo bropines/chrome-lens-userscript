@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { looksLikeText } from '../src/textlike.js';
+import { looksLikeText, textPieces } from '../src/textlike.js';
 
 const W = 1024;
 const H = 576;
@@ -50,5 +50,22 @@ describe('a picture that could have text in it', () => {
 
   test('a picture too small to have cells says no rather than guessing', () => {
     expect(looksLikeText(new Uint8Array(4 * 4), 4, 4)).toBe(false);
+  });
+});
+
+describe('the pieces of a picture that are looked at', () => {
+  test('a page is looked at whole', () => {
+    expect(textPieces(800, 1200)).toEqual([{ x: 0, y: 0, width: 800, height: 1200 }]);
+  });
+
+  test('a strip is cut along its length, whichever way it runs, with nothing left out', () => {
+    for (const [width, height] of [[800, 11352], [5000, 600], [700, 60000]] as const) {
+      const pieces = textPieces(width, height);
+      expect(pieces.length).toBeGreaterThan(1);
+      expect(pieces.length).toBeLessThanOrEqual(12);
+      expect(pieces.reduce((sum, p) => sum + p.width * p.height, 0)).toBe(width * height);
+      const last = pieces[pieces.length - 1]!;
+      expect([last.x + last.width, last.y + last.height]).toEqual([width, height]);
+    }
   });
 });

@@ -393,6 +393,17 @@ export interface AppSettings {
    *   'pinned' - always, over whichever image fills most of the viewport.
    */
   buttonMode: ButtonMode;
+  /**
+   * The four below are about the pinned button, which picks its picture itself
+   * (see offer.ts): the shorter displayed side it settles for, in CSS pixels,
+   */
+  pinMinPx: number;
+  /** whether it stays off adverts, which batches and automatic translation then skip too, */
+  skipAds: boolean;
+  /** whether it looks at the pixels first and passes by what has nothing like text in it, */
+  buttonTextCheck: boolean;
+  /** and whether it moves to another corner rather than cover the site's own controls. */
+  dodgeControls: boolean;
   hotkey: HotkeyModifier;
   /**
    * Key chords, one per action, written as `Alt+Shift+KeyT` (see

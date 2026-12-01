@@ -6,10 +6,12 @@ import { diagnose } from './diagnose.js';
 import { askLens } from './lens/ask.js';
 import { tilingTag } from './lens/tiles.js';
 import { mayHaveText } from './textlike.js';
+import { anchorFor, isShowing, judgementOf, spotsFrom, wouldCover } from './offer.js';
+import type { Spot } from './offer.js';
 import { ImageSearch, textSearchUrl } from './lens/search.js';
 import type { Selection } from './lens/search.js';
 import { ocrText, translationText } from './lens/text.js';
-import { acquireSource, encodeForUpload, encodeRegion, identify, isTainted, markStrips, targetSize } from './image.js';
+import { acquireSource, encodeForUpload, encodeRegion, identify, isTainted, markStrips, peekSource, targetSize } from './image.js';
 import { paintRect } from './render/background.js';
 import { clearStored, getStored, putEdits, putStored, storedStats } from './store.js';
 import type { Near } from './store.js';
@@ -675,6 +677,7 @@ export function start({ framed, hovered }: StartOptions): void {
       (target) =>
         target.kind !== 'video' &&
         inView(target) &&
+        !(settings.skipAds && judgementOf(target).ad) &&
         !isTranslated(target.element) &&
         !busy.has(target.element)
     );
@@ -739,7 +742,9 @@ export function start({ framed, hovered }: StartOptions): void {
     // strip is never half on screen, and should not have to be.
     const part = visiblePart(target.element);
     const whole = Math.min(rect.width * rect.height, window.innerWidth * window.innerHeight);
-    return whole > 0 && part.width * part.height >= settings.autoVisible * whole;
+    if (!(whole > 0 && part.width * part.height >= settings.autoVisible * whole)) return false;
+    // Last, being the one that reads styles all the way up.
+    return !(settings.skipAds && judgementOf(target).ad);
   }
 
   /**
@@ -885,7 +890,7 @@ export function start({ framed, hovered }: StartOptions): void {
    * and kept on it. Measured rather than assumed: the row is whatever buttons
    * were pinned, at whatever size, with or without their names.
    */
-  function placeControls(rect: Anchor): void {
+  function placeControls(target: Target, rect: Anchor): void {
     const view = visibleViewport();
     const margin = 4;
     const gap = Number.parseFloat(getComputedStyle(controls).columnGap) || 0;
@@ -896,17 +901,38 @@ export function start({ framed, hovered }: StartOptions): void {
     // would wrap its last control for nothing.
     const width = Math.ceil(wrapWidth(widths, gap, view.width - margin * 2)) + 1;
     controls.style.width = `${width}px`;
-    const at = placeRow(
-      settings.buttonCorner,
-      rect,
-      { width, height: controls.offsetHeight },
-      view,
-      margin,
-      6
-    );
+    const size = { width, height: controls.offsetHeight };
+    const put = (where: Spot): { x: number; y: number } =>
+      placeRow(where.corner, anchorFor(where, rect), size, view, margin, 6);
+
+    const preferred: Spot = { corner: settings.buttonCorner, along: 0 };
+    let next = preferred;
+    if (pinned && settings.dodgeControls) {
+      // A cursor can go round the row; a thumb has only the place the row is in.
+      const clear = (where: Spot): boolean => {
+        const at = put(where);
+        return !wouldCover({ left: at.x, top: at.y, ...size }, target, rect, notPage);
+      };
+      // Where it already is, while that stays clear: a row that went back to its
+      // corner the moment it could would hop about for the whole of a scroll.
+      const held = spotFor?.deref() === target.element ? spot : preferred;
+      next = clear(held) ? held : (spotsFrom(settings.buttonCorner).find(clear) ?? preferred);
+    }
+    spot = next;
+    spotFor = new WeakRef(target.element);
+    // The sheet lists the controls from this corner, so the main one is in it.
+    controls.dataset['corner'] = spot.corner;
+    const at = put(spot);
     controls.style.left = `${at.x}px`;
     controls.style.top = `${at.y}px`;
   }
+
+  /** Where the row hangs now, and on which picture; not always the corner that was asked for. */
+  let spot: Spot = { corner: settings.buttonCorner, along: 0 };
+  let spotFor: WeakRef<HTMLElement> | null = null;
+
+  /** Our own UI and our own drawings, which are in every hit test and never the answer. */
+  const notPage = (element: Element): boolean => isOurs(element) || isCover(element);
 
   /**
    * Whether this picture is a video, or sits on one.
@@ -946,7 +972,7 @@ export function start({ framed, hovered }: StartOptions): void {
     // Viewport coordinates: the shadow host is fixed and covers the viewport.
     // The row hangs from the chosen corner by its own matching corner.
     const rect = anchor ?? img.getBoundingClientRect();
-    placeControls(rect);
+    placeControls(target, rect);
     controls.classList.add('lt-on');
     markTranslated(isTranslated(img));
 
@@ -1068,6 +1094,115 @@ export function start({ framed, hovered }: StartOptions): void {
     return best;
   }
 
+  /**
+   * Whether pictures have anything like text in them, by address, oldest out.
+   * A canvas or a video has no address and changes as it likes, so it is never
+   * asked about. Nor is a picture the person tapped, or a translated one.
+   */
+  const textVerdicts = new Map<string, boolean>();
+  const VERDICTS = 300;
+  /** A picture has to hold its place this long before its pixels are read: a fling reads none. */
+  const LOOK_AFTER_MS = 200;
+  /** A button kept waiting longer than this comes up without the answer. */
+  const LOOK_LIMIT_MS = 900;
+  let lookTimer = 0;
+  let lookingAt = '';
+
+  const verdict = (url: string, has: boolean): void => {
+    textVerdicts.delete(url);
+    textVerdicts.set(url, has);
+    const oldest = textVerdicts.keys().next();
+    if (textVerdicts.size > VERDICTS && !oldest.done) textVerdicts.delete(oldest.value);
+  };
+
+  function stopLooking(): void {
+    window.clearTimeout(lookTimer);
+    lookingAt = '';
+  }
+
+  function lookForText(target: Target): void {
+    const url = target.url;
+    if (lookingAt === url) return;
+    stopLooking();
+    lookingAt = url;
+    lookTimer = window.setTimeout(() => {
+      const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+      const look = async (): Promise<boolean> => {
+        const pixels = await peekSource(target, { network: !saving });
+        // Nothing to read it from is no reason to keep the button away.
+        return !pixels || (await mayHaveText(pixels.source, pixels.width, pixels.height));
+      };
+      const enough = new Promise<boolean>((resolve) => window.setTimeout(() => resolve(true), LOOK_LIMIT_MS));
+      void Promise.race([look().catch(() => true), enough]).then((has) => {
+        // A tap in the meantime has already answered.
+        if (!textVerdicts.has(url)) verdict(url, has);
+        if (lookingAt === url) lookingAt = '';
+        updatePinned();
+      });
+    }, LOOK_AFTER_MS);
+  }
+
+  /** The picture a tap brought the button to, whatever the tests below say of it. */
+  let summoned: { element: WeakRef<HTMLElement>; url: string } | null = null;
+  const wasSummoned = (target: Target): boolean =>
+    summoned !== null && summoned.element.deref() === target.element && summoned.url === target.url;
+
+  /** How much of a picture, or of the screen if that is smaller, must be in view. */
+  const PIN_SHARE = 0.3;
+
+  /**
+   * What the pinned button goes on, if anything: the most on screen of those
+   * worth offering (offer.ts), one that is being asked about for text, or
+   * nothing. `again` says a picture was refused only for not showing, which a
+   * fade-in ends without any event this listens for.
+   *
+   * Walked largest first and stopped at the first that will do, because the
+   * tests read styles and hit-test and the answer is usually the first.
+   */
+  function pinnedPicture(): { found: (Anchor & { target: Target }) | null; again: boolean } {
+    const inSight = known
+      .filter((target) => target.element.isConnected && isBigEnough(target, settings.minImageSize))
+      .map((target) => ({ target, ...visiblePart(target.element) }))
+      .filter((each) => each.width * each.height > 0)
+      .sort(
+        (a, b) =>
+          Number(b.target.pointable) - Number(a.target.pointable) || b.width * b.height - a.width * a.height
+      );
+    let again = inSight.length === 0;
+
+    for (const each of inSight) {
+      const { target } = each;
+      if (!settings.videoButton && onVideo(target)) continue;
+      const rect = target.element.getBoundingClientRect();
+      const whole = Math.min(rect.width * rect.height, window.innerWidth * window.innerHeight);
+      if (each.width * each.height < whole * PIN_SHARE) continue;
+      // Its translation has to stay within reach to be taken down.
+      if (isTranslated(target.element)) return { found: each, again };
+      const asked = wasSummoned(target);
+      if (!asked && Math.min(rect.width, rect.height) < settings.pinMinPx) continue;
+      if (!isShowing(target, each, notPage)) {
+        again = true;
+        continue;
+      }
+      if (!asked) {
+        const { ad, furniture } = judgementOf(target);
+        if (furniture || (ad && settings.skipAds)) continue;
+        if (settings.buttonTextCheck && target.url) {
+          const has = textVerdicts.get(target.url);
+          if (has === undefined) {
+            lookForText(target);
+            return { found: null, again: false };
+          }
+          if (!has) continue;
+        }
+      }
+      stopLooking();
+      return { found: each, again };
+    }
+    stopLooking();
+    return { found: null, again };
+  }
+
   function updatePinned(): void {
     // Scrolling fires far faster than the screen refreshes, and the answer only
     // has to be right once per frame.
@@ -1075,10 +1210,13 @@ export function start({ framed, hovered }: StartOptions): void {
     pinnedFrame = window.requestAnimationFrame(() => {
       pinnedFrame = 0;
       if (!pinned) return;
-      const found = settings.showButton && site !== 'off' ? mostVisible() : null;
+      const { found, again } =
+        settings.showButton && site !== 'off' ? pinnedPicture() : { found: null, again: true };
       if (!found) {
         hideButton();
-        if (emptyRetries < EMPTY_RETRIES) {
+        // A page whose pictures were all turned down will say so again; only
+        // one that may have changed in silence is worth another walk.
+        if (again && emptyRetries < EMPTY_RETRIES) {
           emptyRetries += 1;
           scheduleRefresh();
         }
@@ -1163,11 +1301,35 @@ export function start({ framed, hovered }: StartOptions): void {
     (event) => {
       const found = targetFromEvent(event, settings.minImageSize, isOurs);
       if (!found) return;
+      if (pinned && touching) {
+        // Not a cursor: the click a tap turns into is preceded by this event.
+        // A tap on a share icon took the button there. A tap on a real picture
+        // still does, and outranks the advert and text tests until another.
+        const box = found.element.getBoundingClientRect();
+        if (Math.min(box.width, box.height) < settings.pinMinPx || judgementOf(found).furniture) return;
+        summoned = { element: new WeakRef(found.element), url: found.url };
+        if (found.url) verdict(found.url, true);
+        updatePinned();
+        return;
+      }
       window.clearTimeout(hideTimer);
       showButton(found);
     },
     true
   );
+
+  // Whether the last pointer was a finger. The mouse events a tap is turned
+  // into do not say so themselves in every browser.
+  let touching = false;
+  for (const type of ['pointerdown', 'pointermove'] as const) {
+    document.addEventListener(
+      type,
+      (event) => {
+        touching = event.pointerType === 'touch';
+      },
+      { capture: true, passive: true }
+    );
+  }
 
   document.addEventListener(
     'mouseout',
@@ -1338,6 +1500,8 @@ export function start({ framed, hovered }: StartOptions): void {
     const main = mainButton();
     const ids = rowOf(parseButtons(settings.buttons), main);
     controls.textContent = '';
+    // A corner just chosen in the settings is where to start again from.
+    spotFor = null;
     controls.dataset['corner'] = settings.buttonCorner;
     controls.dataset['size'] = settings.buttonSize;
     const idle = Math.min(100, Math.max(20, Number(settings.idleOpacity) || 100));
@@ -2156,7 +2320,7 @@ export function start({ framed, hovered }: StartOptions): void {
     add('settings', { id: 'settings', label: t('menu.settings'), icon: 'settings', run: () => showSettings() });
 
     const rect = menuControl.getBoundingClientRect();
-    const onLeft = settings.buttonCorner === 'tl' || settings.buttonCorner === 'bl';
+    const onLeft = spot.corner === 'tl' || spot.corner === 'bl';
     openMenu({ top: rect.bottom + 6, left: onLeft ? rect.left : rect.right - 260 }, items, menuControl);
   }
 

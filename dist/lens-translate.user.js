@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.15.0
+// @version      2.16.0
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -711,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.15.0";
+  const VERSION = "2.16.0";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -1055,6 +1055,14 @@
     "set.autoTextCheck.hint": "looks at the pixels first; refuses only the plainly bare - skies, flat graphics - and never asks Google about them",
     "set.autoPerMinute.label": "Translate as you scroll: requests per minute",
     "set.autoPerMinute.hint": "the rest wait their turn; pictures answered before cost nothing and do not count",
+    "set.pinMinPx.label": "Pinned button: smallest picture (px)",
+    "set.pinMinPx.hint": "its shorter side as shown; keeps the button off icons and avatars. A tap on a smaller picture does not bring it either",
+    "set.buttonTextCheck.label": "Pinned button: skip pictures with no text",
+    "set.buttonTextCheck.hint": "looks at the pixels before offering; only the plainly bare are skipped, and a tap on the picture still brings the button. May load a picture a second time, except with the browser's data saver on",
+    "set.skipAds.label": "Skip ads",
+    "set.skipAds.hint": "the pinned button, translating as you scroll and translating everything in view leave adverts alone; a tap on one still brings the button",
+    "set.dodgeControls.label": "Pinned button: keep off the site's buttons",
+    "set.dodgeControls.hint": "moves to another corner when it would cover a control or a bar of the page",
     "set.videoButton.label": "Buttons over videos too",
     "set.videoButton.hint": "and over the poster or preview a player lays on top; the shortcuts work on a video either way",
     "set.buttonMode.label": "When to show them",
@@ -1588,6 +1596,10 @@
     autoTextCheck: true,
     autoPerMinute: 20,
     buttonMode: "auto",
+    pinMinPx: 100,
+    skipAds: true,
+    buttonTextCheck: true,
+    dodgeControls: true,
     hotkey: "alt",
     keyTranslateAll: "Alt+Shift+KeyT",
     keyTranslate: "",
@@ -1742,6 +1754,10 @@
     { key: "showButton", tab: "buttons", type: "checkbox" },
     { key: "videoButton", tab: "buttons", type: "checkbox" },
     { key: "buttonMode", tab: "buttons", essential: true, type: "select", options: ["auto", "hover", "pinned"] },
+    { key: "pinMinPx", tab: "buttons", type: "number", min: 50, max: 1e3, step: 10 },
+    { key: "buttonTextCheck", tab: "buttons", type: "checkbox" },
+    { key: "skipAds", tab: "buttons", type: "checkbox" },
+    { key: "dodgeControls", tab: "buttons", type: "checkbox" },
     { key: "buttons", tab: "buttons", type: "buttons", wide: true },
     { key: "mainAction", tab: "buttons", type: "select", options: ["translate", "search", "ask", "area", "menu"] },
     {
@@ -3002,22 +3018,34 @@
       probe2.src = url;
     });
   }
+  function readable(candidate2) {
+    try {
+      const probe2 = document.createElement("canvas");
+      probe2.width = 1;
+      probe2.height = 1;
+      const ctx = probe2.getContext("2d");
+      if (!ctx) return false;
+      ctx.drawImage(candidate2, 0, 0, 1, 1);
+      ctx.getImageData(0, 0, 1, 1);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function peekSource(target, options) {
+    const own = ownPixels(target);
+    if (own instanceof HTMLImageElement) await decoded$1(own);
+    if (own && readable(own)) return { source: own, ...sourceSize(own) };
+    if (!options.network || !target.url) return null;
+    try {
+      const cors = await loadWithCors(target.url);
+      return readable(cors) ? { source: cors, ...sourceSize(cors) } : null;
+    } catch {
+      return null;
+    }
+  }
   async function acquireSource(target, options = {}) {
     if (options.bytes && target.url) return sourceFromBytes(target.url);
-    const readable = (candidate2) => {
-      try {
-        const probe2 = document.createElement("canvas");
-        probe2.width = 1;
-        probe2.height = 1;
-        const ctx = probe2.getContext("2d");
-        if (!ctx) return false;
-        ctx.drawImage(candidate2, 0, 0, 1, 1);
-        ctx.getImageData(0, 0, 1, 1);
-        return true;
-      } catch {
-        return false;
-      }
-    };
     const own = ownPixels(target);
     if (own instanceof HTMLImageElement) await decoded$1(own);
     if (own && readable(own)) {
@@ -3376,6 +3404,19 @@
     }
     return joined >= tuning.cells;
   }
+  const STRIP = 2;
+  const MAX_PIECES = 12;
+  function textPieces(width, height) {
+    const long = Math.max(width, height);
+    const short = Math.min(width, height);
+    if (!(short > 0) || long / short <= STRIP) return [{ x: 0, y: 0, width, height }];
+    const count = Math.min(MAX_PIECES, Math.ceil(long / (short * 1.5)));
+    return Array.from({ length: count }, (_, i) => {
+      const from = Math.round(long * i / count);
+      const size = Math.round(long * (i + 1) / count) - from;
+      return width > height ? { x: from, y: 0, width: size, height } : { x: 0, y: from, width, height: size };
+    });
+  }
   let native;
   function nativeDetector() {
     if (native !== void 0) return native;
@@ -3396,9 +3437,12 @@
         native = null;
       }
     }
-    const scale = Math.min(1, tuning.side / Math.max(width, height));
-    const w = Math.max(1, Math.round(width * scale));
-    const h = Math.max(1, Math.round(height * scale));
+    return textPieces(width, height).some((piece) => pieceMayHaveText(source, piece, tuning));
+  }
+  function pieceMayHaveText(source, piece, tuning) {
+    const scale = Math.min(1, tuning.side / Math.max(piece.width, piece.height));
+    const w = Math.max(1, Math.round(piece.width * scale));
+    const h = Math.max(1, Math.round(piece.height * scale));
     try {
       const canvas = document.createElement("canvas");
       canvas.width = w;
@@ -3406,7 +3450,7 @@
       const ctx = canvas.getContext("2d", { willReadFrequently: true });
       if (!ctx) return true;
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(source, 0, 0, w, h);
+      ctx.drawImage(source, piece.x, piece.y, piece.width, piece.height, 0, 0, w, h);
       const { data } = ctx.getImageData(0, 0, w, h);
       const gray = new Uint8Array(w * h);
       for (let i = 0; i < gray.length; i += 1) {
@@ -3416,6 +3460,235 @@
     } catch {
       return true;
     }
+  }
+  const AD_WORDS = /* @__PURE__ */ new Set([
+    "ad",
+    "ads",
+    "adv",
+    "advert",
+    "adverts",
+    "advertisement",
+    "advertising",
+    "adsense",
+    "adsbygoogle",
+    "adbox",
+    "adslot",
+    "adunit",
+    "adfox",
+    "adriver",
+    "sponsored",
+    "reklama",
+    "taboola",
+    "outbrain",
+    "mgid"
+  ]);
+  const ABOUT_WORDS = /* @__PURE__ */ new Set(["no", "non", "not", "has", "with", "without", "hide", "remove", "after", "before"]);
+  const AD_PREFIX = /^(google_ads_|div-gpt-ad|yandex_rtb|adfox_|begun)/i;
+  function namesAnAd(name) {
+    if (AD_PREFIX.test(name)) return true;
+    const words = name.replace(/([a-z])([A-Z])/g, "$1-$2").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+    return words.some((word) => AD_WORDS.has(word)) && !words.some((word) => ABOUT_WORDS.has(word));
+  }
+  const AD_HOSTS = [
+    "doubleclick.net",
+    "googlesyndication.com",
+    "googleadservices.com",
+    "an.yandex.ru",
+    "yabs.yandex.ru",
+    "adfox.ru",
+    "adriver.ru",
+    "taboola.com",
+    "outbrain.com",
+    "criteo.com",
+    "criteo.net",
+    "adnxs.com",
+    "amazon-adsystem.com",
+    "mgid.com",
+    "exoclick.com",
+    "exosrv.com",
+    "juicyads.com",
+    "trafficjunky.net",
+    "propellerads.com",
+    "adsterra.com",
+    "popads.net"
+  ];
+  function isAdAddress(address) {
+    try {
+      const host2 = new URL(address).hostname;
+      return AD_HOSTS.some((known) => host2 === known || host2.endsWith(`.${known}`));
+    } catch {
+      return false;
+    }
+  }
+  const BANNERS = [
+    [300, 250],
+    [336, 280],
+    [728, 90],
+    [970, 90],
+    [970, 250],
+    [468, 60],
+    [320, 50],
+    [320, 100],
+    [160, 600],
+    [300, 600],
+    [120, 600]
+  ];
+  function isBannerShape(width, height) {
+    if (height > 0 && width / height >= 3) return true;
+    return BANNERS.some(([w, h]) => Math.abs(w - width) <= 1 && Math.abs(h - height) <= 1);
+  }
+  function leavesSite(href, page) {
+    const site = (host2) => {
+      const labels = host2.split(".");
+      const short = labels.length > 2 && (labels[labels.length - 2] ?? "").length <= 3;
+      return labels.slice(short ? -3 : -2).join(".");
+    };
+    try {
+      const to = new URL(href, page);
+      if (!/^https?:$/.test(to.protocol)) return false;
+      return site(to.hostname) !== site(new URL(page).hostname);
+    } catch {
+      return false;
+    }
+  }
+  function parentOf(element) {
+    if (element.parentElement) return element.parentElement;
+    const root = element.getRootNode();
+    return root instanceof ShadowRoot ? root.host : null;
+  }
+  function holds(outer, inner) {
+    for (let node = inner; node; node = parentOf(node)) if (node === outer) return true;
+    return false;
+  }
+  const HUGS = 3;
+  const BAR = 0.35;
+  const AVATAR_PX = 250;
+  function judge(target) {
+    const { element } = target;
+    const box = element.getBoundingClientRect();
+    const area = box.width * box.height;
+    const short = Math.min(box.width, box.height);
+    let ad = isAdAddress(target.url);
+    let furniture = false;
+    if (short <= AVATAR_PX && Math.abs(box.width - box.height) <= 2) {
+      const radius = window.getComputedStyle(element).borderTopLeftRadius;
+      const size = Number.parseFloat(radius);
+      furniture = radius.includes("%") ? size >= 45 : size >= short * 0.45;
+    }
+    for (let node = element; node && node !== document.body && node !== document.documentElement; node = parentOf(node)) {
+      const around = node.getBoundingClientRect();
+      if (!ad && around.width * around.height <= area * HUGS) {
+        ad = [node.id, ...node.classList].some((name) => name !== "" && namesAnAd(name)) || node.hasAttribute("data-ad-slot") || node.hasAttribute("data-ad-client") || node.hasAttribute("data-google-query-id") || /^(advertisement|реклама)$/i.test((node.getAttribute("aria-label") ?? "").trim());
+      }
+      if (!ad && node instanceof HTMLAnchorElement && node.href) {
+        ad = node.relList.contains("sponsored") || isAdAddress(node.href) || isBannerShape(box.width, box.height) && leavesSite(node.href, window.location.href);
+      }
+      if (!furniture) {
+        const role = node.getAttribute("role");
+        const position = window.getComputedStyle(node).position;
+        furniture = node.tagName === "NAV" || role === "navigation" || role === "toolbar" || (position === "fixed" || position === "sticky") && (around.height < window.innerHeight * BAR || // A layer drawn over the whole page that no pointer can touch: a
+        // devtools highlighter, a snow effect. Outranked while anything
+        // pointable is in view, which is no longer a given.
+        target.kind === "canvas" && !target.pointable);
+      }
+      if (ad && furniture) break;
+    }
+    return { ad, furniture };
+  }
+  const JUDGED_MS = 2e3;
+  const judged = /* @__PURE__ */ new WeakMap();
+  function judgementOf(target) {
+    const now = Date.now();
+    const known = judged.get(target.element);
+    if (known && known.url === target.url && now - known.at < JUDGED_MS) return known;
+    const fresh = { ...judge(target), url: target.url, at: now };
+    judged.set(target.element, fresh);
+    return fresh;
+  }
+  function stackAt(x, y, ours) {
+    const read = (root, seen) => {
+      const out = [];
+      for (const element of root.elementsFromPoint(x, y)) {
+        if (seen.has(element) || ours(element)) continue;
+        seen.add(element);
+        if (element.shadowRoot) out.push(...read(element.shadowRoot, seen));
+        out.push(element);
+      }
+      return out;
+    };
+    return read(document, /* @__PURE__ */ new Set());
+  }
+  function covers$1(element) {
+    if (/^(IMG|VIDEO|CANVAS|IFRAME)$/.test(element.tagName)) {
+      return Number(window.getComputedStyle(element).opacity) > 0.5;
+    }
+    const style = window.getComputedStyle(element);
+    if (Number(style.opacity) <= 0.5) return false;
+    const colour = style.backgroundColor;
+    if (colour === "transparent") return false;
+    const alpha = (colour.startsWith("rgba") ? /,\s*([\d.]+)\)$/ : /\/\s*([\d.]+)\)$/).exec(colour);
+    return Number(alpha?.[1] ?? 1) > 0.5;
+  }
+  function isShowing(target, part, ours) {
+    const { element } = target;
+    if (typeof element.checkVisibility === "function" && !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) {
+      return false;
+    }
+    if (!target.pointable) return true;
+    let clear = 0;
+    for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+      const stack = stackAt(part.left + part.width * fx, part.top + part.height * fy, ours);
+      const at = stack.indexOf(element);
+      if (at < 0) continue;
+      if (stack.slice(0, at).some((above) => !holds(element, above) && covers$1(above))) continue;
+      clear += 1;
+      if (clear === 2) return true;
+    }
+    return false;
+  }
+  const CONTROLS = 'a[href],button,input,select,textarea,summary,label,[role="button"],[role="link"],[role="menuitem"],[role="tab"],[role="checkbox"],[role="switch"],[role="slider"],[onclick],[contenteditable="true"]';
+  const SMALL_CONTROL_PX = 100;
+  const OWN_SHARE = 0.25;
+  function wouldCover(row2, target, part, ours) {
+    const limit = part.width * part.height * OWN_SHARE;
+    const seen = /* @__PURE__ */ new Map();
+    const inTheWay = (element) => {
+      const known = seen.get(element);
+      if (known !== void 0) return known;
+      const box = element.getBoundingClientRect();
+      const style = window.getComputedStyle(element);
+      const control = element.matches(CONTROLS) || style.cursor === "pointer" && box.width <= SMALL_CONTROL_PX && box.height <= SMALL_CONTROL_PX;
+      const bar = (style.position === "fixed" || style.position === "sticky") && box.height < window.innerHeight * BAR;
+      const answer = bar || control && box.width * box.height <= limit;
+      seen.set(element, answer);
+      return answer;
+    };
+    for (const fx of [0.1, 0.5, 0.9]) {
+      for (const fy of [0.15, 0.85]) {
+        const top = stackAt(row2.left + row2.width * fx, row2.top + row2.height * fy, ours)[0];
+        for (let node = top ?? null; node && !holds(node, target.element); node = parentOf(node)) {
+          if (inTheWay(node)) return true;
+        }
+      }
+    }
+    return false;
+  }
+  function spotsFrom(corner) {
+    const across = (c) => `${c[0]}${c[1] === "l" ? "r" : "l"}`;
+    const opposite = (c) => `${c[0] === "t" ? "b" : "t"}${c[1]}`;
+    return [
+      ...[corner, across(corner), opposite(corner), opposite(across(corner))].map((c) => ({ corner: c, along: 0 })),
+      ...[0.25, 0.5, 0.75].map((along) => ({ corner, along }))
+    ];
+  }
+  function anchorFor(spot, part) {
+    const skipped = part.height * spot.along;
+    return {
+      left: part.left,
+      width: part.width,
+      top: spot.corner[0] === "t" ? part.top + skipped : part.top,
+      height: part.height - skipped
+    };
   }
   const CLUSTER_INFO_ENDPOINT = "https://lensfrontend-pa.googleapis.com/v1/gsessionid";
   const RESULTS_URL = "https://www.google.com/search";
@@ -8826,7 +9099,7 @@ ${OVERLAY_CSS}`);
     }
     function untranslatedInView(candidates) {
       return candidates.filter(
-        (target) => target.kind !== "video" && inView(target) && !isTranslated(target.element) && !busy.has(target.element)
+        (target) => target.kind !== "video" && inView(target) && !(settings.skipAds && judgementOf(target).ad) && !isTranslated(target.element) && !busy.has(target.element)
       );
     }
     function summarise(tally, total2) {
@@ -8861,7 +9134,8 @@ ${OVERLAY_CSS}`);
       if (Math.min(rect2.width, rect2.height) < settings.autoMinPx) return false;
       const part = visiblePart(target.element);
       const whole = Math.min(rect2.width * rect2.height, window.innerWidth * window.innerHeight);
-      return whole > 0 && part.width * part.height >= settings.autoVisible * whole;
+      if (!(whole > 0 && part.width * part.height >= settings.autoVisible * whole)) return false;
+      return !(settings.skipAds && judgementOf(target).ad);
     }
     let requestTokens = -1;
     let requestsAt = 0;
@@ -8949,24 +9223,35 @@ ${OVERLAY_CSS}`);
       }
       return { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
     }
-    function placeControls(rect2) {
+    function placeControls(target, rect2) {
       const view = visibleViewport();
       const margin = 4;
       const gap = Number.parseFloat(getComputedStyle(controls2).columnGap) || 0;
       const widths = [...controls2.children].map((child) => child.offsetWidth);
       const width = Math.ceil(wrapWidth(widths, gap, view.width - margin * 2)) + 1;
       controls2.style.width = `${width}px`;
-      const at = placeRow(
-        settings.buttonCorner,
-        rect2,
-        { width, height: controls2.offsetHeight },
-        view,
-        margin,
-        6
-      );
+      const size = { width, height: controls2.offsetHeight };
+      const put = (where) => placeRow(where.corner, anchorFor(where, rect2), size, view, margin, 6);
+      const preferred = { corner: settings.buttonCorner, along: 0 };
+      let next = preferred;
+      if (pinned && settings.dodgeControls) {
+        const clear = (where) => {
+          const at2 = put(where);
+          return !wouldCover({ left: at2.x, top: at2.y, ...size }, target, rect2, notPage);
+        };
+        const held = spotFor?.deref() === target.element ? spot : preferred;
+        next = clear(held) ? held : spotsFrom(settings.buttonCorner).find(clear) ?? preferred;
+      }
+      spot = next;
+      spotFor = new WeakRef(target.element);
+      controls2.dataset["corner"] = spot.corner;
+      const at = put(spot);
       controls2.style.left = `${at.x}px`;
       controls2.style.top = `${at.y}px`;
     }
+    let spot = { corner: settings.buttonCorner, along: 0 };
+    let spotFor = null;
+    const notPage = (element) => isOurs(element) || isCover(element);
     function onVideo(target) {
       if (target.kind === "video") return true;
       const videos = document.getElementsByTagName("video");
@@ -8988,7 +9273,7 @@ ${OVERLAY_CSS}`);
       const img = target.element;
       currentTarget = target;
       const rect2 = anchor ?? img.getBoundingClientRect();
-      placeControls(rect2);
+      placeControls(target, rect2);
       controls2.classList.add("lt-on");
       markTranslated(isTranslated(img));
       window.clearTimeout(gearTimer);
@@ -9054,15 +9339,89 @@ ${OVERLAY_CSS}`);
       }
       return best;
     }
+    const textVerdicts = /* @__PURE__ */ new Map();
+    const VERDICTS = 300;
+    const LOOK_AFTER_MS = 200;
+    const LOOK_LIMIT_MS = 900;
+    let lookTimer = 0;
+    let lookingAt = "";
+    const verdict2 = (url, has) => {
+      textVerdicts.delete(url);
+      textVerdicts.set(url, has);
+      const oldest = textVerdicts.keys().next();
+      if (textVerdicts.size > VERDICTS && !oldest.done) textVerdicts.delete(oldest.value);
+    };
+    function stopLooking() {
+      window.clearTimeout(lookTimer);
+      lookingAt = "";
+    }
+    function lookForText(target) {
+      const url = target.url;
+      if (lookingAt === url) return;
+      stopLooking();
+      lookingAt = url;
+      lookTimer = window.setTimeout(() => {
+        const saving = navigator.connection?.saveData === true;
+        const look = async () => {
+          const pixels = await peekSource(target, { network: !saving });
+          return !pixels || await mayHaveText(pixels.source, pixels.width, pixels.height);
+        };
+        const enough = new Promise((resolve2) => window.setTimeout(() => resolve2(true), LOOK_LIMIT_MS));
+        void Promise.race([look().catch(() => true), enough]).then((has) => {
+          if (!textVerdicts.has(url)) verdict2(url, has);
+          if (lookingAt === url) lookingAt = "";
+          updatePinned();
+        });
+      }, LOOK_AFTER_MS);
+    }
+    let summoned = null;
+    const wasSummoned = (target) => summoned !== null && summoned.element.deref() === target.element && summoned.url === target.url;
+    const PIN_SHARE = 0.3;
+    function pinnedPicture() {
+      const inSight = known.filter((target) => target.element.isConnected && isBigEnough(target, settings.minImageSize)).map((target) => ({ target, ...visiblePart(target.element) })).filter((each) => each.width * each.height > 0).sort(
+        (a, b) => Number(b.target.pointable) - Number(a.target.pointable) || b.width * b.height - a.width * a.height
+      );
+      let again = inSight.length === 0;
+      for (const each of inSight) {
+        const { target } = each;
+        if (!settings.videoButton && onVideo(target)) continue;
+        const rect2 = target.element.getBoundingClientRect();
+        const whole = Math.min(rect2.width * rect2.height, window.innerWidth * window.innerHeight);
+        if (each.width * each.height < whole * PIN_SHARE) continue;
+        if (isTranslated(target.element)) return { found: each, again };
+        const asked = wasSummoned(target);
+        if (!asked && Math.min(rect2.width, rect2.height) < settings.pinMinPx) continue;
+        if (!isShowing(target, each, notPage)) {
+          again = true;
+          continue;
+        }
+        if (!asked) {
+          const { ad, furniture } = judgementOf(target);
+          if (furniture || ad && settings.skipAds) continue;
+          if (settings.buttonTextCheck && target.url) {
+            const has = textVerdicts.get(target.url);
+            if (has === void 0) {
+              lookForText(target);
+              return { found: null, again: false };
+            }
+            if (!has) continue;
+          }
+        }
+        stopLooking();
+        return { found: each, again };
+      }
+      stopLooking();
+      return { found: null, again };
+    }
     function updatePinned() {
       if (!pinned || pinnedFrame) return;
       pinnedFrame = window.requestAnimationFrame(() => {
         pinnedFrame = 0;
         if (!pinned) return;
-        const found = settings.showButton && site !== "off" ? mostVisible() : null;
+        const { found, again } = settings.showButton && site !== "off" ? pinnedPicture() : { found: null, again: true };
         if (!found) {
           hideButton();
-          if (emptyRetries < EMPTY_RETRIES) {
+          if (again && emptyRetries < EMPTY_RETRIES) {
             emptyRetries += 1;
             scheduleRefresh();
           }
@@ -9116,11 +9475,29 @@ ${OVERLAY_CSS}`);
       (event) => {
         const found = targetFromEvent(event, settings.minImageSize, isOurs);
         if (!found) return;
+        if (pinned && touching) {
+          const box = found.element.getBoundingClientRect();
+          if (Math.min(box.width, box.height) < settings.pinMinPx || judgementOf(found).furniture) return;
+          summoned = { element: new WeakRef(found.element), url: found.url };
+          if (found.url) verdict2(found.url, true);
+          updatePinned();
+          return;
+        }
         window.clearTimeout(hideTimer);
         showButton(found);
       },
       true
     );
+    let touching = false;
+    for (const type of ["pointerdown", "pointermove"]) {
+      document.addEventListener(
+        type,
+        (event) => {
+          touching = event.pointerType === "touch";
+        },
+        { capture: true, passive: true }
+      );
+    }
     document.addEventListener(
       "mouseout",
       (event) => {
@@ -9230,6 +9607,7 @@ ${OVERLAY_CSS}`);
       const main = mainButton();
       const ids = rowOf(parseButtons(settings.buttons), main);
       controls2.textContent = "";
+      spotFor = null;
       controls2.dataset["corner"] = settings.buttonCorner;
       controls2.dataset["size"] = settings.buttonSize;
       const idle = Math.min(100, Math.max(20, Number(settings.idleOpacity) || 100));
@@ -9777,7 +10155,7 @@ ${OVERLAY_CSS}`);
       }
       add("settings", { id: "settings", label: t("menu.settings"), icon: "settings", run: () => showSettings() });
       const rect2 = menuControl.getBoundingClientRect();
-      const onLeft = settings.buttonCorner === "tl" || settings.buttonCorner === "bl";
+      const onLeft = spot.corner === "tl" || spot.corner === "bl";
       openMenu({ top: rect2.bottom + 6, left: onLeft ? rect2.left : rect2.right - 260 }, items, menuControl);
     }
     const peek = (element, peeking) => peekCover(element, peeking) || peekOverlay(element, peeking);

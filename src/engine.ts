@@ -100,7 +100,7 @@ export {
 } from './cache.js';
 
 export { clearStored, getStored, putEdits, putStored, storedStats } from './store.js';
-export { looksLikeText, mayHaveText } from './textlike.js';
+export { looksLikeText, mayHaveText, textPieces } from './textlike.js';
 export type { Near } from './store.js';
 export type { Face } from './likeness.js';
 export { sameFrame } from './likeness.js';

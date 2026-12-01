@@ -96,6 +96,32 @@ export function looksLikeText(gray: Uint8Array, width: number, height: number, t
   return joined >= tuning.cells;
 }
 
+/** Longer than this against its short side, a picture is looked at in pieces. */
+const STRIP = 2;
+const MAX_PIECES = 12;
+
+/**
+ * What to look at, as rectangles of the picture. All of it, unless it is a
+ * strip: scaled by its long side, an 800x11352 page is 72 pixels across and
+ * its lettering is gone, so every strip was turned away as bare.
+ */
+export function textPieces(
+  width: number,
+  height: number
+): Array<{ x: number; y: number; width: number; height: number }> {
+  const long = Math.max(width, height);
+  const short = Math.min(width, height);
+  if (!(short > 0) || long / short <= STRIP) return [{ x: 0, y: 0, width, height }];
+  const count = Math.min(MAX_PIECES, Math.ceil(long / (short * 1.5)));
+  return Array.from({ length: count }, (_, i) => {
+    const from = Math.round((long * i) / count);
+    const size = Math.round((long * (i + 1)) / count) - from;
+    return width > height
+      ? { x: from, y: 0, width: size, height }
+      : { x: 0, y: from, width, height: size };
+  });
+}
+
 interface DetectedText {
   boundingBox: DOMRectReadOnly;
 }
@@ -137,9 +163,17 @@ export async function mayHaveText(
       native = null;
     }
   }
-  const scale = Math.min(1, tuning.side / Math.max(width, height));
-  const w = Math.max(1, Math.round(width * scale));
-  const h = Math.max(1, Math.round(height * scale));
+  return textPieces(width, height).some((piece) => pieceMayHaveText(source, piece, tuning));
+}
+
+function pieceMayHaveText(
+  source: Source,
+  piece: { x: number; y: number; width: number; height: number },
+  tuning: Tuning
+): boolean {
+  const scale = Math.min(1, tuning.side / Math.max(piece.width, piece.height));
+  const w = Math.max(1, Math.round(piece.width * scale));
+  const h = Math.max(1, Math.round(piece.height * scale));
   try {
     const canvas = document.createElement('canvas');
     canvas.width = w;
@@ -147,7 +181,7 @@ export async function mayHaveText(
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) return true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(source, 0, 0, w, h);
+    ctx.drawImage(source, piece.x, piece.y, piece.width, piece.height, 0, 0, w, h);
     const { data } = ctx.getImageData(0, 0, w, h);
     const gray = new Uint8Array(w * h);
     for (let i = 0; i < gray.length; i += 1) {
