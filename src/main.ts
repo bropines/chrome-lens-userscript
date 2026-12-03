@@ -6,6 +6,8 @@ import { diagnose } from './diagnose.js';
 import { askLens } from './lens/ask.js';
 import { tilingTag } from './lens/tiles.js';
 import { mayHaveText } from './textlike.js';
+import { findCodes, opensUnseen, readCode } from './qr.js';
+import type { Crop, Found } from './qr.js';
 import { anchorFor, isShowing, judgementOf, spotsFrom, wouldCover } from './offer.js';
 import type { Spot } from './offer.js';
 import { ImageSearch, textSearchUrl } from './lens/search.js';
@@ -68,6 +70,7 @@ import { HOST_ID, applyLook, applyPopupOpacity, isOurs, tendHost, uiRoot } from 
 import { fittedRect, insetRect, placeRow, wrapWidth } from './ui/geometry.js';
 import type { Rect, Size } from './ui/geometry.js';
 import { icon } from './ui/icons.js';
+import { fillCodes } from './ui/codes.js';
 import { closeTool, openObjectsTool, openRegionTool, openTextTool, repositionTool } from './ui/tools.js';
 import type { Edits, LensResult, NormalizedBox, OcrParagraph, PeekKey, Settings } from './types.js';
 
@@ -206,6 +209,7 @@ export function start({ framed, hovered }: StartOptions): void {
    */
   function toast(message: string, ms = 3200, link?: ToastLink): void {
     toastEl.textContent = '';
+    toastEl.classList.remove('lt-codes');
     const text = document.createElement('span');
     text.textContent = message;
     toastEl.appendChild(text);
@@ -896,7 +900,7 @@ export function start({ framed, hovered }: StartOptions): void {
     const gap = Number.parseFloat(getComputedStyle(controls).columnGap) || 0;
     // offsetWidth, not the bounding box: a control not yet shown is scaled down
     // by a transform, and the space it takes is its untransformed size.
-    const widths = [...controls.children].map((child) => (child as HTMLElement).offsetWidth);
+    const widths = [...controls.children].map((child) => (child as HTMLElement).offsetWidth).filter((width) => width > 0);
     // A pixel of slack, since offsetWidth rounds and a row a fraction too narrow
     // would wrap its last control for nothing.
     const width = Math.ceil(wrapWidth(widths, gap, view.width - margin * 2)) + 1;
@@ -975,6 +979,7 @@ export function start({ framed, hovered }: StartOptions): void {
     placeControls(target, rect);
     controls.classList.add('lt-on');
     markTranslated(isTranslated(img));
+    lookForCode(target);
 
     window.clearTimeout(gearTimer);
     if (!extrasShown) {
@@ -1395,7 +1400,7 @@ export function start({ framed, hovered }: StartOptions): void {
   }
 
   /** The actions a main button set to repeat may take over. */
-  const REPEATABLE: readonly ButtonId[] = ['translate', 'search', 'ask', 'area', 'objects', 'text', 'copy'];
+  const REPEATABLE: readonly ButtonId[] = ['translate', 'search', 'ask', 'area', 'objects', 'text', 'qr', 'copy'];
 
   /**
    * What the main button does right now: the setting, or - when it is set to
@@ -1450,6 +1455,9 @@ export function start({ framed, hovered }: StartOptions): void {
         break;
       case 'text':
         void pickText(target);
+        break;
+      case 'qr':
+        void scanCodes(target);
         break;
       case 'copy':
         void copyAny(target);
@@ -1558,9 +1566,21 @@ export function start({ framed, hovered }: StartOptions): void {
       }
       controls.appendChild(element);
     }
+    codeHint = null;
+    if (!ids.includes('qr')) {
+      const hint = control('lt-act-qr', t('qr.hint'), icon(BUTTON_ICONS.qr, 16));
+      hint.className = 'lt-ctl lt-found';
+      hint.dataset['action'] = 'qr';
+      hint.style.display = 'none';
+      hint.addEventListener('click', (event) => pressed('qr', false, event), true);
+      // The main one stays in the corner; the hint goes next to it.
+      button.after(hint);
+      codeHint = hint;
+    }
     menuControl = menuFound ?? button;
     button.classList.toggle('lt-busy', working > 0);
     if (currentTarget) markTranslated(isTranslated(currentTarget.element));
+    showCodeHint();
     // A different set of buttons is a different width; the one on screen was
     // measured for the old row.
     if (controls.classList.contains('lt-on')) reposition();
@@ -2143,6 +2163,7 @@ export function start({ framed, hovered }: StartOptions): void {
     openRegionTool({
       rect,
       onSearch: (box, mode, text) => searchPicture(target, { kind: 'region', box }, mode, text),
+      onScan: (box) => void scanCodes(target, box),
     });
   }
 
@@ -2186,6 +2207,131 @@ export function start({ framed, hovered }: StartOptions): void {
     done: 'toast.copiedTranslation' | 'toast.copiedOriginal' | 'toast.copiedText'
   ): Promise<void> {
     toast((await copyText(text)) ? t(done, { count: text.length }) : t('toast.clipboardDenied'));
+  }
+
+  /**
+   * Look for QR codes in a picture, or in the part of it given, and show what
+   * they say. Everything is local: Lens has no field for a barcode.
+   */
+  async function scanCodes(target: Target, box?: NormalizedBox): Promise<void> {
+    closeMenu();
+    // Asked for in the press, like a search's tab - though only a host that
+    // opens tabs itself can use it this late, and no blank tab is opened ahead:
+    // most scans find nothing to open, and a tab for nothing is worse than a link.
+    const tab = settings.qrOpen ? prepareTab(false) : null;
+    toast(t('qr.looking'), 60_000);
+    let found: Found[];
+    try {
+      const acquired = await acquireSource(target);
+      try {
+        const { width, height } = acquired;
+        const crop: Crop | undefined = box && {
+          x: Math.max(0, (box.cx - box.w / 2) * width),
+          y: Math.max(0, (box.cy - box.h / 2) * height),
+          width: Math.min(width, box.w * width),
+          height: Math.min(height, box.h * height),
+        };
+        found = await findCodes(acquired.source, width, height, crop ? { crop } : {});
+      } finally {
+        acquired.release();
+      }
+    } catch (error) {
+      toast(t('qr.unreadable', { message: (error as Error).message }), 5000);
+      return;
+    }
+    // Asked for and found: the hint has been proven right for this picture.
+    if (!box && target.url) codeVerdict(target.url, found.length > 0);
+    if (!found.length) {
+      toast(t('qr.none'));
+      return;
+    }
+    const only = found.length === 1 && found[0] ? readCode(found[0].text) : null;
+    if (tab && only && opensUnseen(only) && tab.go(only.href)) {
+      // Said, with the address, so a wrong code is seen at once and a tab
+      // that a host claims to have opened and did not is one press away.
+      toast(t('qr.opened', { host: only.host }), 6000, { href: only.href, label: t('toast.openAgain') });
+      return;
+    }
+    showCodes(found);
+  }
+
+  function showCodes(found: readonly Found[]): void {
+    hideToast();
+    fillCodes(toastEl, found, { copy: copyText, close: hideToast });
+    toastEl.classList.remove('lt-has-link');
+    toastEl.classList.add('lt-codes', 'lt-show');
+  }
+
+  /**
+   * Whether a picture holds a QR code, by address, from looking at it unasked.
+   *
+   * The look is the small, quick one (`findCodes` with `quick`) on pixels
+   * that cost no prompt (`peekSource`), after the picture has held still under
+   * the buttons for a moment, and its answer is kept so a picture is looked at
+   * once. What it buys is the scan button in the row, over a picture that has
+   * something to scan, without that button taking room over every other one.
+   */
+  const codeVerdicts = new Map<string, boolean>();
+  let codeTimer = 0;
+  let codeLookingAt = '';
+  /**
+   * The look runs on the page's own thread, and a picture of fine noise is
+   * jsQR's worst case: measured on a desktop, 15-50 ms for a photograph or a
+   * page of print at the quick size and 230 ms for noise. A device that takes
+   * longer than this on one look is told to stop looking unasked; a scan that
+   * is asked for still works.
+   */
+  const CODE_LOOK_BUDGET_MS = 250;
+  let codeLooksTooSlow = false;
+
+  const codeVerdict = (url: string, has: boolean): void => {
+    codeVerdicts.delete(url);
+    codeVerdicts.set(url, has);
+    const oldest = codeVerdicts.keys().next();
+    if (codeVerdicts.size > VERDICTS && !oldest.done) codeVerdicts.delete(oldest.value);
+    if (currentTarget?.url === url) showCodeHint();
+  };
+
+  /** The scan button that is not in the row, shown while the picture under it has a code. */
+  let codeHint: HTMLElement | null = null;
+
+  function showCodeHint(): void {
+    if (!codeHint) return;
+    const url = currentTarget?.url;
+    const on = Boolean(settings.qrHint && url && codeVerdicts.get(url));
+    const was = codeHint.style.display !== 'none';
+    codeHint.style.display = on ? '' : 'none';
+    if (on !== was && currentTarget && controls.classList.contains('lt-on')) reposition();
+  }
+
+  function lookForCode(target: Target): void {
+    if (!settings.qrHint || !codeHint || codeLooksTooSlow) return;
+    const url = target.url;
+    showCodeHint();
+    if (!url || codeVerdicts.has(url) || codeLookingAt === url) return;
+    window.clearTimeout(codeTimer);
+    codeLookingAt = url;
+    codeTimer = window.setTimeout(() => {
+      if (currentTarget?.url !== url) {
+        codeLookingAt = '';
+        return;
+      }
+      const saving = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+      void (async () => {
+        const pixels = await peekSource(target, { network: !saving });
+        if (!pixels) return null;
+        const started = performance.now();
+        const found = await findCodes(pixels.source, pixels.width, pixels.height, { quick: true });
+        if (performance.now() - started > CODE_LOOK_BUDGET_MS) codeLooksTooSlow = true;
+        return found.length > 0;
+      })()
+        .catch(() => null)
+        .then((has) => {
+          if (codeLookingAt === url) codeLookingAt = '';
+          // Unreadable is not "no code": it may be read when asked.
+          if (has !== null) codeVerdict(url, has);
+        });
+    }, LOOK_AFTER_MS + 150);
   }
 
   /**
@@ -2275,6 +2421,8 @@ export function start({ framed, hovered }: StartOptions): void {
         add('tools', { id, label: t('menu.objects'), icon: 'objects', run: act(id) });
       } else if (id === 'text' && pro) {
         add('tools', { id, label: t('menu.text'), icon: 'text', run: act(id) });
+      } else if (id === 'qr') {
+        add('qr', { id, label: t('menu.qr'), icon: 'qr', run: act(id) });
       } else if (id === 'edit') {
         // Only for a picture that has a drawing to edit, copy or save: three
         // greyed-out entries on every untranslated picture are only noise.

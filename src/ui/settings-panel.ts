@@ -52,6 +52,7 @@ export const BUTTON_ICONS: Record<ButtonId, IconName> = {
   area: 'area',
   objects: 'objects',
   text: 'text',
+  qr: 'qr',
   copy: 'copy',
   edit: 'edit',
   settings: 'settings',

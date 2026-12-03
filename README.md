@@ -20,7 +20,7 @@ It updates itself. Works on desktop and on Android.
 - **Alt+click** a picture translates it too; **Alt+Shift+T** translates everything on screen.
 - **Translate the page with the browser** (Chrome's translate bar) and the pictures are translated too, into the same language.
 - On a **phone** the button sits over the picture you are reading. Tap it.
-- The **`...` button** has the rest: search the image, ask AI about it, copy the text, copy or save the translated picture, fix the translation by hand.
+- The **`...` button** has the rest: search the image, ask AI about it, copy the text, scan a QR code, copy or save the translated picture, fix the translation by hand.
 
 ![The buttons over a picture](docs/images/buttons.png)
 
@@ -44,7 +44,7 @@ The interface is in English, Russian, Ukrainian, German, Spanish, French, Portug
 
 ## Privacy
 
-- Translating or searching sends **the picture** to Google Lens. Nothing else from the page.
+- Translating or searching sends **the picture** to Google Lens. Nothing else from the page. QR codes are read in the browser and sent nowhere.
 - If **Remember across reloads** is on (the default), answers are kept in the browser, in the storage of the site where you translated them. **Clear cache** in the menu empties it.
 - The interface translation for your language is downloaded once per version from this repository on GitHub. In English, nothing is downloaded.
 

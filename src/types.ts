@@ -404,6 +404,10 @@ export interface AppSettings {
   buttonTextCheck: boolean;
   /** and whether it moves to another corner rather than cover the site's own controls. */
   dodgeControls: boolean;
+  /** Whether the row gains the scan button over a picture found to hold a QR code. */
+  qrHint: boolean;
+  /** Whether a scanned plain web address is opened at once rather than shown. */
+  qrOpen: boolean;
   hotkey: HotkeyModifier;
   /**
    * Key chords, one per action, written as `Alt+Shift+KeyT` (see

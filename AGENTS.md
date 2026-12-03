@@ -48,6 +48,8 @@ scripts/gen-fields.ts   descriptors -> typed field-number table (build time only
 scripts/check-layers.ts the engine may not import the application; the host
                         is only named in gm.ts; no dynamic import()
 scripts/locales-check.ts every locales/*.json has exactly the English keys
+scripts/slim-jsqr.ts    build-time plugin: jsQR with the browser's Shift-JIS decoder
+                        in place of its 140 kB table
 locales/                the interface in other languages - downloaded at run
                         time from this repo, never bundled
 test/                   bun test; setup.ts stubs the page with a predictable ruler
@@ -76,6 +78,8 @@ src/
   store.ts              the same answers kept across reloads, keyed by content
   likeness.ts           the same frame at another size: a grey copy, then the
                         lines that were read, compared where they are (pure)
+  qr.ts                 QR codes: BarcodeDetector, else jsQR; what a code says
+                        and whether it may open unseen (pure apart from the find)
   textlike.ts           could this picture have text in it, from its pixels
                         and language, with recency in a store of its own
   image.ts              fetch, downscale, JPEG encode
@@ -104,6 +108,7 @@ src/
     schematics.ts       small pictures for spatial choices, as lists of shapes
     tools.ts            the layer over a picture: area, objects, words
     editor.ts           the quick editor: the drawing, a box per paragraph
+    codes.ts            the card a scanned code is shown on
     icons.ts            stroke icons as path data
 ```
 
@@ -971,6 +976,47 @@ A trap in the browser test: an emulated touch drag lifted mid-flight starts a
 fling, and Chrome swallows the next tap as the one that stops it. Come to rest
 before `touchEnd` or the tap after a drag "does nothing".
 
+### A QR code is read here, not by Lens
+
+Nothing in the Lens protocol carries a barcode, so `qr.ts` reads codes
+locally. Things about it that were decided, not defaulted:
+
+- **The browser first, jsQR after.** `BarcodeDetector` exists on Chrome for
+  Android, macOS and ChromeOS, is free and reads several codes at once; present
+  is not working, so it is used only if `getSupportedFormats` lists
+  `qr_code`. Everywhere else jsQR, **bundled**: fetched at run time it would
+  have to be evaluated, which a page's CSP often refuses and a reviewer cannot
+  read. It is a package, so `qr.ts` is above the engine's line.
+- **jsQR is 257 kB as published, 140 kB of it a Shift-JIS table** for the
+  kanji mode. `scripts/slim-jsqr.ts` replaces that literal at build time with
+  `TextDecoder('shift_jis')`, which every engine has. The Encoding Standard
+  differs from the table in seven punctuation marks (Microsoft's mapping
+  against JIS); those seven are pinned, and `test/qr.test.ts` holds every
+  two-byte entry of the original table to the replacement, and decodes a kanji
+  code through the transformed file. If an update moves the table, the plugin
+  fails the build. The bundle still grew by about 150 kB, most of it jsQR
+  indented by the bundler; it is not minified, on purpose.
+- **jsQR runs on the page's thread and noise is its worst case.** Measured in
+  Chrome on a desktop: 15-50 ms for a photograph or a page of print at 800 on
+  the long side, 230 ms for noise, 1.3 s for noise at 1200 trying both
+  polarities. So the look nobody asked for - the hint that adds the scan button
+  to the row over a picture with a code - is one pass at 800, once per address,
+  after the picture holds still; a device on which one look takes over 250 ms
+  stops looking unasked for the page. A scan that is asked for tries 1200 and
+  480, light on dark as well.
+- **A small code on a large picture needs the area tool.** A 60-pixel code on
+  a 2400-pixel picture is 27 pixels at 1200 and is not found; cut out with
+  *Select an area*, it is. A crop gets a white quiet zone added, because a hand
+  drawn box tends to end flush with the code.
+- **Nothing a code says is trusted.** It is shown whole, as `textContent`.
+  Only `http`, `https`, `mailto`, `tel` and `sms` get an Open link, a real
+  anchor with `noopener noreferrer`; `javascript:`, `data:`, `intent:`, an
+  app's own scheme are copied, never opened. Punycode, credentials before an
+  `@`, a bare IP and plain `http` are said on the card. *Open at once*
+  (`qrOpen`, off) skips the card only for one web address with none of those
+  warnings (`opensUnseen`), and only through a host that opens tabs itself:
+  no blank tab is opened ahead, since most scans find nothing to open.
+
 ### Deliberate departures from Chromium
 
 - **Minimum readable size.** Lens fits text to the original line box, so fine
@@ -1340,7 +1386,8 @@ there), background geometry, the IndexedDB store, `gm.ts`, the per-site rules,
 the settings schema and import (`test/settings.test.ts`), the button list and
 key chords (`test/controls.test.ts`), the settings preview's sample answer and
 the schematics (`test/preview.test.ts`), the editor's edits as data
-(`test/edits.test.ts`) and the locales (`test/i18n.test.ts`).
+(`test/edits.test.ts`), reading QR codes and the slimmed jsQR (`test/qr.test.ts`)
+and the locales (`test/i18n.test.ts`).
 
 - `test/setup.ts` stands in for the page with a ruler anyone can do in their
   head (a Latin glyph is half an em, a CJK one a full em, the font box one em

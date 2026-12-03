@@ -41,6 +41,7 @@ const APPLICATION = [
   'src/main.ts',
   'src/frame.ts',
   'src/offer.ts',
+  'src/qr.ts',
   'src/gm.ts',
   'src/settings.ts',
   'src/languages.ts',

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import monkey from 'vite-plugin-monkey';
+import { slimJsQR } from './scripts/slim-jsqr.js';
 
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as {
   version: string;
@@ -12,6 +13,7 @@ export default defineConfig({
   // the only other place a script can read it - is not on every host.
   define: { __LT_VERSION__: JSON.stringify(version) },
   plugins: [
+    slimJsQR(),
     monkey({
       // boot.ts decides between starting now and sleeping in a frame.
       entry: 'src/boot.ts',
@@ -78,7 +80,8 @@ export default defineConfig({
         // dist/lens-translate.meta.js: the same header with no code, which is
         // what updateURL above points at.
         metaFileName: true,
-        // Everything is hand-rolled, so there is nothing to pull from a CDN.
+        // Everything is bundled (jsQR included, see src/qr.ts), so there is
+        // nothing to pull from a CDN.
         externalGlobals: {},
       },
     }),

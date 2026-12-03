@@ -199,6 +199,8 @@ function openFrame(options: ToolOptions, kind: string, onLayout: () => void): Fr
 export interface RegionToolOptions extends ToolOptions {
   /** `text` is whatever was typed, trimmed; it may be empty for either mode. */
   onSearch(box: NormalizedBox, mode: 'visual' | 'ai', text: string): void;
+  /** Look for a QR code in the area: a small code on a large picture is found far more easily cut out. */
+  onScan?(box: NormalizedBox): void;
 }
 
 export function openRegionTool(options: RegionToolOptions): boolean {
@@ -237,6 +239,18 @@ export function openRegionTool(options: RegionToolOptions): boolean {
           run: () => send('visual'),
         },
         { label: t('tool.askAi'), icon: 'sparkles', run: () => send('ai') },
+        ...(options.onScan
+          ? [
+              {
+                label: t('tool.scanQr'),
+                icon: 'qr' as const,
+                run: () => {
+                  closeTool();
+                  options.onScan?.(chosenBox);
+                },
+              },
+            ]
+          : []),
       ],
     });
     const send = (mode: 'visual' | 'ai'): void => {

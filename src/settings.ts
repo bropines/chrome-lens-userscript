@@ -42,6 +42,8 @@ export const DEFAULTS: Settings = {
   skipAds: true,
   buttonTextCheck: true,
   dodgeControls: true,
+  qrHint: true,
+  qrOpen: false,
   hotkey: 'alt',
   keyTranslateAll: 'Alt+Shift+KeyT',
   keyTranslate: '',
@@ -240,6 +242,8 @@ export const FIELDS: ReadonlyArray<Field> = [
   { key: 'buttonTextCheck', tab: 'buttons', type: 'checkbox' },
   { key: 'skipAds', tab: 'buttons', type: 'checkbox' },
   { key: 'dodgeControls', tab: 'buttons', type: 'checkbox' },
+  { key: 'qrHint', tab: 'buttons', type: 'checkbox' },
+  { key: 'qrOpen', tab: 'buttons', type: 'checkbox' },
   { key: 'buttons', tab: 'buttons', type: 'buttons', wide: true },
   { key: 'mainAction', tab: 'buttons', type: 'select', options: ['translate', 'search', 'ask', 'area', 'menu'] },
   {

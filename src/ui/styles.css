@@ -263,6 +263,11 @@
   background: var(--destructive);
   border-color: transparent;
 }
+/* The scan button that came up because the picture has a code: news, like green. */
+.lt-ctl.lt-found {
+  background: #2563eb;
+  border-color: transparent;
+}
 
 /* -------------------------------------------------------- buttons, fields */
 
@@ -540,6 +545,60 @@
   -webkit-user-select: text;
 }
 /* While a tool's bar has the bottom of the screen, messages go to the top. */
+/* What a scanned code says: a card to read and press, not a passing message. */
+#lt-toast.lt-show.lt-codes {
+  pointer-events: auto;
+  align-items: flex-start;
+  width: min(460px, calc(100% - 24px));
+  padding: 10px 8px 10px 14px;
+}
+.lt-codes-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: min(60vh, 420px);
+  overflow-y: auto;
+}
+.lt-code {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lt-code + .lt-code {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.lt-code-host {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* Shown whole, never cut short: what is hidden in an address is what matters. */
+.lt-code-text {
+  color: var(--muted-foreground);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.lt-code-long {
+  max-height: 8.5em;
+  overflow-y: auto;
+}
+.lt-code-warn {
+  color: var(--destructive);
+  font-size: 12px;
+}
+.lt-code-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
 :host([data-tool]) #lt-toast {
   bottom: auto;
   top: calc(12px + env(safe-area-inset-top, 0px));

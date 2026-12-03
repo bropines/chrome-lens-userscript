@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.16.0
+// @version      2.17.0
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -711,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.16.0";
+  const VERSION = "2.17.0";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -1161,7 +1161,32 @@
     "set.region.hint": "sent to Lens as the locale region",
     "set.timeZone.label": "Client time zone",
     "set.apiKey.label": "API key",
-    "set.apiKey.hint": "only change if you have your own"
+    "set.apiKey.hint": "only change if you have your own",
+    "act.qr": "Scan QR code",
+    "menu.qr": "Scan QR code",
+    "tool.scanQr": "Scan QR",
+    "qr.looking": "Looking for a code...",
+    "qr.none": "No QR code found here",
+    "qr.unreadable": "This picture cannot be read: {message}",
+    "qr.open": "Open",
+    "qr.copy": "Copy",
+    "qr.copied": "Copied",
+    "qr.copyFailed": "Could not copy; select the text by hand",
+    "qr.wifi": "Wi-Fi network: {name}",
+    "qr.password": "Password: {password}",
+    "qr.copyName": "Copy name",
+    "qr.copyPassword": "Copy password",
+    "qr.notOpened": "A {scheme}: link is not opened, only copied",
+    "qr.warn.punycode": "The address has letters from another alphabet that may imitate a familiar site",
+    "qr.warn.credentials": "The real address is after the @; what comes before it is a disguise",
+    "qr.warn.ip": "The address is a bare IP rather than a site name",
+    "qr.warn.insecure": "Not encrypted (http)",
+    "qr.hint": "This picture has a QR code",
+    "set.qrHint.label": "Offer to scan QR codes",
+    "set.qrHint.hint": "looks for a QR code in the picture under the buttons and adds the scan button to the row when it finds one",
+    "qr.opened": "Opened {host}",
+    "set.qrOpen.label": "Scanned links: open at once",
+    "set.qrOpen.hint": "a plain web address opens in a new tab straight away; anything the card would warn about, or that is not a web address, is still only shown. Needs a userscript manager that opens tabs itself, such as Tampermonkey"
   };
   const LOCALES = ["ru", "uk", "de", "es", "fr", "pt-BR", "ja", "zh-CN", "ko", "tr"];
   function placeholdersOf(text2) {
@@ -1462,12 +1487,13 @@
     "area",
     "objects",
     "text",
+    "qr",
     "copy",
     "edit",
     "settings",
     "menu"
   ];
-  const DEFAULT_BUTTONS = "translate*,search,ask,area,objects,text,copy,edit,settings*,menu*";
+  const DEFAULT_BUTTONS = "translate*,search,ask,area,objects,text,qr,copy,edit,settings*,menu*";
   const isButtonId = (value) => BUTTON_IDS.includes(value);
   function parseButtons(raw) {
     const out = [];
@@ -1600,6 +1626,8 @@
     skipAds: true,
     buttonTextCheck: true,
     dodgeControls: true,
+    qrHint: true,
+    qrOpen: false,
     hotkey: "alt",
     keyTranslateAll: "Alt+Shift+KeyT",
     keyTranslate: "",
@@ -1758,6 +1786,8 @@
     { key: "buttonTextCheck", tab: "buttons", type: "checkbox" },
     { key: "skipAds", tab: "buttons", type: "checkbox" },
     { key: "dodgeControls", tab: "buttons", type: "checkbox" },
+    { key: "qrHint", tab: "buttons", type: "checkbox" },
+    { key: "qrOpen", tab: "buttons", type: "checkbox" },
     { key: "buttons", tab: "buttons", type: "buttons", wide: true },
     { key: "mainAction", tab: "buttons", type: "select", options: ["translate", "search", "ask", "area", "menu"] },
     {
@@ -2173,39 +2203,39 @@
   }
   function writer() {
     const parts = [];
-    const self = {
+    const self2 = {
       raw(bytes2) {
         parts.push(bytes2);
-        return self;
+        return self2;
       },
       tag(field, wire) {
-        return self.raw(encodeVarint(field * 8 + wire));
+        return self2.raw(encodeVarint(field * 8 + wire));
       },
       int(field, value) {
-        if (!value) return self;
-        return self.tag(field, Wire.Varint).raw(encodeVarint(value));
+        if (!value) return self2;
+        return self2.tag(field, Wire.Varint).raw(encodeVarint(value));
       },
       str(field, value) {
-        if (!value) return self;
+        if (!value) return self2;
         const bytes2 = new TextEncoder().encode(value);
-        return self.tag(field, Wire.Length).raw(encodeVarint(bytes2.length)).raw(bytes2);
+        return self2.tag(field, Wire.Length).raw(encodeVarint(bytes2.length)).raw(bytes2);
       },
       bytes(field, value) {
-        if (!value || !value.length) return self;
-        return self.tag(field, Wire.Length).raw(encodeVarint(value.length)).raw(value);
+        if (!value || !value.length) return self2;
+        return self2.tag(field, Wire.Length).raw(encodeVarint(value.length)).raw(value);
       },
       float(field, value) {
-        if (!value) return self;
+        if (!value) return self2;
         const out = new Uint8Array(4);
         new DataView(out.buffer).setFloat32(0, value, true);
-        return self.tag(field, Wire.Fixed32).raw(out);
+        return self2.tag(field, Wire.Fixed32).raw(out);
       },
       sub(field, build) {
         const inner = writer();
         build(inner);
         const bytes2 = inner.finish();
-        if (!bytes2.length) return self;
-        return self.tag(field, Wire.Length).raw(encodeVarint(bytes2.length)).raw(bytes2);
+        if (!bytes2.length) return self2;
+        return self2.tag(field, Wire.Length).raw(encodeVarint(bytes2.length)).raw(bytes2);
       },
       finish() {
         let length2 = 0;
@@ -2219,7 +2249,7 @@
         return out;
       }
     };
-    return self;
+    return self2;
   }
   const MAX_VARINT_BYTES = 10;
   function decode(buf) {
@@ -3418,7 +3448,7 @@
     });
   }
   let native;
-  function nativeDetector() {
+  function nativeDetector$1() {
     if (native !== void 0) return native;
     native = null;
     try {
@@ -3429,10 +3459,10 @@
     return native;
   }
   async function mayHaveText(source, width, height, tuning = TUNING) {
-    const detector = tuning === TUNING ? nativeDetector() : null;
-    if (detector) {
+    const detector2 = tuning === TUNING ? nativeDetector$1() : null;
+    if (detector2) {
       try {
-        return (await detector.detect(source)).length > 0;
+        return (await detector2.detect(source)).length > 0;
       } catch {
         native = null;
       }
@@ -3460,6 +3490,3131 @@
     } catch {
       return true;
     }
+  }
+  function getDefaultExportFromCjs(x) {
+    return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
+  }
+  var jsQR$2 = { exports: {} };
+  var jsQR$1 = jsQR$2.exports;
+  var hasRequiredJsQR;
+  function requireJsQR() {
+    if (hasRequiredJsQR) return jsQR$2.exports;
+    hasRequiredJsQR = 1;
+    (function(module, exports) {
+      (function webpackUniversalModuleDefinition(root, factory) {
+        module.exports = factory();
+      })(typeof self !== "undefined" ? self : jsQR$1, function() {
+        return (
+          /******/
+          (function(modules) {
+            var installedModules = {};
+            function __webpack_require__(moduleId) {
+              if (installedModules[moduleId]) {
+                return installedModules[moduleId].exports;
+              }
+              var module2 = installedModules[moduleId] = {
+                /******/
+                i: moduleId,
+                /******/
+                l: false,
+                /******/
+                exports: {}
+                /******/
+              };
+              modules[moduleId].call(module2.exports, module2, module2.exports, __webpack_require__);
+              module2.l = true;
+              return module2.exports;
+            }
+            __webpack_require__.m = modules;
+            __webpack_require__.c = installedModules;
+            __webpack_require__.d = function(exports2, name, getter) {
+              if (!__webpack_require__.o(exports2, name)) {
+                Object.defineProperty(exports2, name, {
+                  /******/
+                  configurable: false,
+                  /******/
+                  enumerable: true,
+                  /******/
+                  get: getter
+                  /******/
+                });
+              }
+            };
+            __webpack_require__.n = function(module2) {
+              var getter = module2 && module2.__esModule ? (
+                /******/
+                function getDefault() {
+                  return module2["default"];
+                }
+              ) : (
+                /******/
+                function getModuleExports() {
+                  return module2;
+                }
+              );
+              __webpack_require__.d(getter, "a", getter);
+              return getter;
+            };
+            __webpack_require__.o = function(object, property) {
+              return Object.prototype.hasOwnProperty.call(object, property);
+            };
+            __webpack_require__.p = "";
+            return __webpack_require__(__webpack_require__.s = 3);
+          })([
+            /* 0 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var BitMatrix = (
+                /** @class */
+                (function() {
+                  function BitMatrix2(data, width) {
+                    this.width = width;
+                    this.height = data.length / width;
+                    this.data = data;
+                  }
+                  BitMatrix2.createEmpty = function(width, height) {
+                    return new BitMatrix2(new Uint8ClampedArray(width * height), width);
+                  };
+                  BitMatrix2.prototype.get = function(x, y) {
+                    if (x < 0 || x >= this.width || y < 0 || y >= this.height) {
+                      return false;
+                    }
+                    return !!this.data[y * this.width + x];
+                  };
+                  BitMatrix2.prototype.set = function(x, y, v) {
+                    this.data[y * this.width + x] = v ? 1 : 0;
+                  };
+                  BitMatrix2.prototype.setRegion = function(left, top, width, height, v) {
+                    for (var y = top; y < top + height; y++) {
+                      for (var x = left; x < left + width; x++) {
+                        this.set(x, y, !!v);
+                      }
+                    }
+                  };
+                  return BitMatrix2;
+                })()
+              );
+              exports2.BitMatrix = BitMatrix;
+            }),
+            /* 1 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var GenericGFPoly_1 = __webpack_require__(2);
+              function addOrSubtractGF(a, b) {
+                return a ^ b;
+              }
+              exports2.addOrSubtractGF = addOrSubtractGF;
+              var GenericGF = (
+                /** @class */
+                (function() {
+                  function GenericGF2(primitive, size, genBase) {
+                    this.primitive = primitive;
+                    this.size = size;
+                    this.generatorBase = genBase;
+                    this.expTable = new Array(this.size);
+                    this.logTable = new Array(this.size);
+                    var x = 1;
+                    for (var i = 0; i < this.size; i++) {
+                      this.expTable[i] = x;
+                      x = x * 2;
+                      if (x >= this.size) {
+                        x = (x ^ this.primitive) & this.size - 1;
+                      }
+                    }
+                    for (var i = 0; i < this.size - 1; i++) {
+                      this.logTable[this.expTable[i]] = i;
+                    }
+                    this.zero = new GenericGFPoly_1.default(this, Uint8ClampedArray.from([0]));
+                    this.one = new GenericGFPoly_1.default(this, Uint8ClampedArray.from([1]));
+                  }
+                  GenericGF2.prototype.multiply = function(a, b) {
+                    if (a === 0 || b === 0) {
+                      return 0;
+                    }
+                    return this.expTable[(this.logTable[a] + this.logTable[b]) % (this.size - 1)];
+                  };
+                  GenericGF2.prototype.inverse = function(a) {
+                    if (a === 0) {
+                      throw new Error("Can't invert 0");
+                    }
+                    return this.expTable[this.size - this.logTable[a] - 1];
+                  };
+                  GenericGF2.prototype.buildMonomial = function(degree, coefficient) {
+                    if (degree < 0) {
+                      throw new Error("Invalid monomial degree less than 0");
+                    }
+                    if (coefficient === 0) {
+                      return this.zero;
+                    }
+                    var coefficients = new Uint8ClampedArray(degree + 1);
+                    coefficients[0] = coefficient;
+                    return new GenericGFPoly_1.default(this, coefficients);
+                  };
+                  GenericGF2.prototype.log = function(a) {
+                    if (a === 0) {
+                      throw new Error("Can't take log(0)");
+                    }
+                    return this.logTable[a];
+                  };
+                  GenericGF2.prototype.exp = function(a) {
+                    return this.expTable[a];
+                  };
+                  return GenericGF2;
+                })()
+              );
+              exports2.default = GenericGF;
+            }),
+            /* 2 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var GenericGF_1 = __webpack_require__(1);
+              var GenericGFPoly = (
+                /** @class */
+                (function() {
+                  function GenericGFPoly2(field, coefficients) {
+                    if (coefficients.length === 0) {
+                      throw new Error("No coefficients.");
+                    }
+                    this.field = field;
+                    var coefficientsLength = coefficients.length;
+                    if (coefficientsLength > 1 && coefficients[0] === 0) {
+                      var firstNonZero = 1;
+                      while (firstNonZero < coefficientsLength && coefficients[firstNonZero] === 0) {
+                        firstNonZero++;
+                      }
+                      if (firstNonZero === coefficientsLength) {
+                        this.coefficients = field.zero.coefficients;
+                      } else {
+                        this.coefficients = new Uint8ClampedArray(coefficientsLength - firstNonZero);
+                        for (var i = 0; i < this.coefficients.length; i++) {
+                          this.coefficients[i] = coefficients[firstNonZero + i];
+                        }
+                      }
+                    } else {
+                      this.coefficients = coefficients;
+                    }
+                  }
+                  GenericGFPoly2.prototype.degree = function() {
+                    return this.coefficients.length - 1;
+                  };
+                  GenericGFPoly2.prototype.isZero = function() {
+                    return this.coefficients[0] === 0;
+                  };
+                  GenericGFPoly2.prototype.getCoefficient = function(degree) {
+                    return this.coefficients[this.coefficients.length - 1 - degree];
+                  };
+                  GenericGFPoly2.prototype.addOrSubtract = function(other) {
+                    var _a;
+                    if (this.isZero()) {
+                      return other;
+                    }
+                    if (other.isZero()) {
+                      return this;
+                    }
+                    var smallerCoefficients = this.coefficients;
+                    var largerCoefficients = other.coefficients;
+                    if (smallerCoefficients.length > largerCoefficients.length) {
+                      _a = [largerCoefficients, smallerCoefficients], smallerCoefficients = _a[0], largerCoefficients = _a[1];
+                    }
+                    var sumDiff = new Uint8ClampedArray(largerCoefficients.length);
+                    var lengthDiff = largerCoefficients.length - smallerCoefficients.length;
+                    for (var i = 0; i < lengthDiff; i++) {
+                      sumDiff[i] = largerCoefficients[i];
+                    }
+                    for (var i = lengthDiff; i < largerCoefficients.length; i++) {
+                      sumDiff[i] = GenericGF_1.addOrSubtractGF(smallerCoefficients[i - lengthDiff], largerCoefficients[i]);
+                    }
+                    return new GenericGFPoly2(this.field, sumDiff);
+                  };
+                  GenericGFPoly2.prototype.multiply = function(scalar) {
+                    if (scalar === 0) {
+                      return this.field.zero;
+                    }
+                    if (scalar === 1) {
+                      return this;
+                    }
+                    var size = this.coefficients.length;
+                    var product = new Uint8ClampedArray(size);
+                    for (var i = 0; i < size; i++) {
+                      product[i] = this.field.multiply(this.coefficients[i], scalar);
+                    }
+                    return new GenericGFPoly2(this.field, product);
+                  };
+                  GenericGFPoly2.prototype.multiplyPoly = function(other) {
+                    if (this.isZero() || other.isZero()) {
+                      return this.field.zero;
+                    }
+                    var aCoefficients = this.coefficients;
+                    var aLength = aCoefficients.length;
+                    var bCoefficients = other.coefficients;
+                    var bLength = bCoefficients.length;
+                    var product = new Uint8ClampedArray(aLength + bLength - 1);
+                    for (var i = 0; i < aLength; i++) {
+                      var aCoeff = aCoefficients[i];
+                      for (var j = 0; j < bLength; j++) {
+                        product[i + j] = GenericGF_1.addOrSubtractGF(product[i + j], this.field.multiply(aCoeff, bCoefficients[j]));
+                      }
+                    }
+                    return new GenericGFPoly2(this.field, product);
+                  };
+                  GenericGFPoly2.prototype.multiplyByMonomial = function(degree, coefficient) {
+                    if (degree < 0) {
+                      throw new Error("Invalid degree less than 0");
+                    }
+                    if (coefficient === 0) {
+                      return this.field.zero;
+                    }
+                    var size = this.coefficients.length;
+                    var product = new Uint8ClampedArray(size + degree);
+                    for (var i = 0; i < size; i++) {
+                      product[i] = this.field.multiply(this.coefficients[i], coefficient);
+                    }
+                    return new GenericGFPoly2(this.field, product);
+                  };
+                  GenericGFPoly2.prototype.evaluateAt = function(a) {
+                    var result = 0;
+                    if (a === 0) {
+                      return this.getCoefficient(0);
+                    }
+                    var size = this.coefficients.length;
+                    if (a === 1) {
+                      this.coefficients.forEach(function(coefficient) {
+                        result = GenericGF_1.addOrSubtractGF(result, coefficient);
+                      });
+                      return result;
+                    }
+                    result = this.coefficients[0];
+                    for (var i = 1; i < size; i++) {
+                      result = GenericGF_1.addOrSubtractGF(this.field.multiply(a, result), this.coefficients[i]);
+                    }
+                    return result;
+                  };
+                  return GenericGFPoly2;
+                })()
+              );
+              exports2.default = GenericGFPoly;
+            }),
+            /* 3 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var binarizer_1 = __webpack_require__(4);
+              var decoder_1 = __webpack_require__(5);
+              var extractor_1 = __webpack_require__(11);
+              var locator_1 = __webpack_require__(12);
+              function scan(matrix) {
+                var locations = locator_1.locate(matrix);
+                if (!locations) {
+                  return null;
+                }
+                for (var _i = 0, locations_1 = locations; _i < locations_1.length; _i++) {
+                  var location_1 = locations_1[_i];
+                  var extracted = extractor_1.extract(matrix, location_1);
+                  var decoded2 = decoder_1.decode(extracted.matrix);
+                  if (decoded2) {
+                    return {
+                      binaryData: decoded2.bytes,
+                      data: decoded2.text,
+                      chunks: decoded2.chunks,
+                      version: decoded2.version,
+                      location: {
+                        topRightCorner: extracted.mappingFunction(location_1.dimension, 0),
+                        topLeftCorner: extracted.mappingFunction(0, 0),
+                        bottomRightCorner: extracted.mappingFunction(location_1.dimension, location_1.dimension),
+                        bottomLeftCorner: extracted.mappingFunction(0, location_1.dimension),
+                        topRightFinderPattern: location_1.topRight,
+                        topLeftFinderPattern: location_1.topLeft,
+                        bottomLeftFinderPattern: location_1.bottomLeft,
+                        bottomRightAlignmentPattern: location_1.alignmentPattern
+                      }
+                    };
+                  }
+                }
+                return null;
+              }
+              var defaultOptions = {
+                inversionAttempts: "attemptBoth"
+              };
+              function jsQR2(data, width, height, providedOptions) {
+                if (providedOptions === void 0) {
+                  providedOptions = {};
+                }
+                var options = defaultOptions;
+                Object.keys(options || {}).forEach(function(opt) {
+                  options[opt] = providedOptions[opt] || options[opt];
+                });
+                var shouldInvert = options.inversionAttempts === "attemptBoth" || options.inversionAttempts === "invertFirst";
+                var tryInvertedFirst = options.inversionAttempts === "onlyInvert" || options.inversionAttempts === "invertFirst";
+                var _a = binarizer_1.binarize(data, width, height, shouldInvert), binarized = _a.binarized, inverted = _a.inverted;
+                var result = scan(tryInvertedFirst ? inverted : binarized);
+                if (!result && (options.inversionAttempts === "attemptBoth" || options.inversionAttempts === "invertFirst")) {
+                  result = scan(tryInvertedFirst ? binarized : inverted);
+                }
+                return result;
+              }
+              jsQR2.default = jsQR2;
+              exports2.default = jsQR2;
+            }),
+            /* 4 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var BitMatrix_1 = __webpack_require__(0);
+              var REGION_SIZE = 8;
+              var MIN_DYNAMIC_RANGE = 24;
+              function numBetween(value, min, max) {
+                return value < min ? min : value > max ? max : value;
+              }
+              var Matrix = (
+                /** @class */
+                (function() {
+                  function Matrix2(width, height) {
+                    this.width = width;
+                    this.data = new Uint8ClampedArray(width * height);
+                  }
+                  Matrix2.prototype.get = function(x, y) {
+                    return this.data[y * this.width + x];
+                  };
+                  Matrix2.prototype.set = function(x, y, value) {
+                    this.data[y * this.width + x] = value;
+                  };
+                  return Matrix2;
+                })()
+              );
+              function binarize(data, width, height, returnInverted) {
+                if (data.length !== width * height * 4) {
+                  throw new Error("Malformed data passed to binarizer.");
+                }
+                var greyscalePixels = new Matrix(width, height);
+                for (var x = 0; x < width; x++) {
+                  for (var y = 0; y < height; y++) {
+                    var r = data[(y * width + x) * 4 + 0];
+                    var g = data[(y * width + x) * 4 + 1];
+                    var b = data[(y * width + x) * 4 + 2];
+                    greyscalePixels.set(x, y, 0.2126 * r + 0.7152 * g + 0.0722 * b);
+                  }
+                }
+                var horizontalRegionCount = Math.ceil(width / REGION_SIZE);
+                var verticalRegionCount = Math.ceil(height / REGION_SIZE);
+                var blackPoints = new Matrix(horizontalRegionCount, verticalRegionCount);
+                for (var verticalRegion = 0; verticalRegion < verticalRegionCount; verticalRegion++) {
+                  for (var hortizontalRegion = 0; hortizontalRegion < horizontalRegionCount; hortizontalRegion++) {
+                    var sum = 0;
+                    var min = Infinity;
+                    var max = 0;
+                    for (var y = 0; y < REGION_SIZE; y++) {
+                      for (var x = 0; x < REGION_SIZE; x++) {
+                        var pixelLumosity = greyscalePixels.get(hortizontalRegion * REGION_SIZE + x, verticalRegion * REGION_SIZE + y);
+                        sum += pixelLumosity;
+                        min = Math.min(min, pixelLumosity);
+                        max = Math.max(max, pixelLumosity);
+                      }
+                    }
+                    var average = sum / Math.pow(REGION_SIZE, 2);
+                    if (max - min <= MIN_DYNAMIC_RANGE) {
+                      average = min / 2;
+                      if (verticalRegion > 0 && hortizontalRegion > 0) {
+                        var averageNeighborBlackPoint = (blackPoints.get(hortizontalRegion, verticalRegion - 1) + 2 * blackPoints.get(hortizontalRegion - 1, verticalRegion) + blackPoints.get(hortizontalRegion - 1, verticalRegion - 1)) / 4;
+                        if (min < averageNeighborBlackPoint) {
+                          average = averageNeighborBlackPoint;
+                        }
+                      }
+                    }
+                    blackPoints.set(hortizontalRegion, verticalRegion, average);
+                  }
+                }
+                var binarized = BitMatrix_1.BitMatrix.createEmpty(width, height);
+                var inverted = null;
+                if (returnInverted) {
+                  inverted = BitMatrix_1.BitMatrix.createEmpty(width, height);
+                }
+                for (var verticalRegion = 0; verticalRegion < verticalRegionCount; verticalRegion++) {
+                  for (var hortizontalRegion = 0; hortizontalRegion < horizontalRegionCount; hortizontalRegion++) {
+                    var left = numBetween(hortizontalRegion, 2, horizontalRegionCount - 3);
+                    var top_1 = numBetween(verticalRegion, 2, verticalRegionCount - 3);
+                    var sum = 0;
+                    for (var xRegion = -2; xRegion <= 2; xRegion++) {
+                      for (var yRegion = -2; yRegion <= 2; yRegion++) {
+                        sum += blackPoints.get(left + xRegion, top_1 + yRegion);
+                      }
+                    }
+                    var threshold = sum / 25;
+                    for (var xRegion = 0; xRegion < REGION_SIZE; xRegion++) {
+                      for (var yRegion = 0; yRegion < REGION_SIZE; yRegion++) {
+                        var x = hortizontalRegion * REGION_SIZE + xRegion;
+                        var y = verticalRegion * REGION_SIZE + yRegion;
+                        var lum = greyscalePixels.get(x, y);
+                        binarized.set(x, y, lum <= threshold);
+                        if (returnInverted) {
+                          inverted.set(x, y, !(lum <= threshold));
+                        }
+                      }
+                    }
+                  }
+                }
+                if (returnInverted) {
+                  return { binarized, inverted };
+                }
+                return { binarized };
+              }
+              exports2.binarize = binarize;
+            }),
+            /* 5 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var BitMatrix_1 = __webpack_require__(0);
+              var decodeData_1 = __webpack_require__(6);
+              var reedsolomon_1 = __webpack_require__(9);
+              var version_1 = __webpack_require__(10);
+              function numBitsDiffering(x, y) {
+                var z = x ^ y;
+                var bitCount = 0;
+                while (z) {
+                  bitCount++;
+                  z &= z - 1;
+                }
+                return bitCount;
+              }
+              function pushBit(bit, byte) {
+                return byte << 1 | bit;
+              }
+              var FORMAT_INFO_TABLE = [
+                { bits: 21522, formatInfo: { errorCorrectionLevel: 1, dataMask: 0 } },
+                { bits: 20773, formatInfo: { errorCorrectionLevel: 1, dataMask: 1 } },
+                { bits: 24188, formatInfo: { errorCorrectionLevel: 1, dataMask: 2 } },
+                { bits: 23371, formatInfo: { errorCorrectionLevel: 1, dataMask: 3 } },
+                { bits: 17913, formatInfo: { errorCorrectionLevel: 1, dataMask: 4 } },
+                { bits: 16590, formatInfo: { errorCorrectionLevel: 1, dataMask: 5 } },
+                { bits: 20375, formatInfo: { errorCorrectionLevel: 1, dataMask: 6 } },
+                { bits: 19104, formatInfo: { errorCorrectionLevel: 1, dataMask: 7 } },
+                { bits: 30660, formatInfo: { errorCorrectionLevel: 0, dataMask: 0 } },
+                { bits: 29427, formatInfo: { errorCorrectionLevel: 0, dataMask: 1 } },
+                { bits: 32170, formatInfo: { errorCorrectionLevel: 0, dataMask: 2 } },
+                { bits: 30877, formatInfo: { errorCorrectionLevel: 0, dataMask: 3 } },
+                { bits: 26159, formatInfo: { errorCorrectionLevel: 0, dataMask: 4 } },
+                { bits: 25368, formatInfo: { errorCorrectionLevel: 0, dataMask: 5 } },
+                { bits: 27713, formatInfo: { errorCorrectionLevel: 0, dataMask: 6 } },
+                { bits: 26998, formatInfo: { errorCorrectionLevel: 0, dataMask: 7 } },
+                { bits: 5769, formatInfo: { errorCorrectionLevel: 3, dataMask: 0 } },
+                { bits: 5054, formatInfo: { errorCorrectionLevel: 3, dataMask: 1 } },
+                { bits: 7399, formatInfo: { errorCorrectionLevel: 3, dataMask: 2 } },
+                { bits: 6608, formatInfo: { errorCorrectionLevel: 3, dataMask: 3 } },
+                { bits: 1890, formatInfo: { errorCorrectionLevel: 3, dataMask: 4 } },
+                { bits: 597, formatInfo: { errorCorrectionLevel: 3, dataMask: 5 } },
+                { bits: 3340, formatInfo: { errorCorrectionLevel: 3, dataMask: 6 } },
+                { bits: 2107, formatInfo: { errorCorrectionLevel: 3, dataMask: 7 } },
+                { bits: 13663, formatInfo: { errorCorrectionLevel: 2, dataMask: 0 } },
+                { bits: 12392, formatInfo: { errorCorrectionLevel: 2, dataMask: 1 } },
+                { bits: 16177, formatInfo: { errorCorrectionLevel: 2, dataMask: 2 } },
+                { bits: 14854, formatInfo: { errorCorrectionLevel: 2, dataMask: 3 } },
+                { bits: 9396, formatInfo: { errorCorrectionLevel: 2, dataMask: 4 } },
+                { bits: 8579, formatInfo: { errorCorrectionLevel: 2, dataMask: 5 } },
+                { bits: 11994, formatInfo: { errorCorrectionLevel: 2, dataMask: 6 } },
+                { bits: 11245, formatInfo: { errorCorrectionLevel: 2, dataMask: 7 } }
+              ];
+              var DATA_MASKS = [
+                function(p) {
+                  return (p.y + p.x) % 2 === 0;
+                },
+                function(p) {
+                  return p.y % 2 === 0;
+                },
+                function(p) {
+                  return p.x % 3 === 0;
+                },
+                function(p) {
+                  return (p.y + p.x) % 3 === 0;
+                },
+                function(p) {
+                  return (Math.floor(p.y / 2) + Math.floor(p.x / 3)) % 2 === 0;
+                },
+                function(p) {
+                  return p.x * p.y % 2 + p.x * p.y % 3 === 0;
+                },
+                function(p) {
+                  return (p.y * p.x % 2 + p.y * p.x % 3) % 2 === 0;
+                },
+                function(p) {
+                  return ((p.y + p.x) % 2 + p.y * p.x % 3) % 2 === 0;
+                }
+              ];
+              function buildFunctionPatternMask(version) {
+                var dimension = 17 + 4 * version.versionNumber;
+                var matrix = BitMatrix_1.BitMatrix.createEmpty(dimension, dimension);
+                matrix.setRegion(0, 0, 9, 9, true);
+                matrix.setRegion(dimension - 8, 0, 8, 9, true);
+                matrix.setRegion(0, dimension - 8, 9, 8, true);
+                for (var _i = 0, _a = version.alignmentPatternCenters; _i < _a.length; _i++) {
+                  var x = _a[_i];
+                  for (var _b = 0, _c = version.alignmentPatternCenters; _b < _c.length; _b++) {
+                    var y = _c[_b];
+                    if (!(x === 6 && y === 6 || x === 6 && y === dimension - 7 || x === dimension - 7 && y === 6)) {
+                      matrix.setRegion(x - 2, y - 2, 5, 5, true);
+                    }
+                  }
+                }
+                matrix.setRegion(6, 9, 1, dimension - 17, true);
+                matrix.setRegion(9, 6, dimension - 17, 1, true);
+                if (version.versionNumber > 6) {
+                  matrix.setRegion(dimension - 11, 0, 3, 6, true);
+                  matrix.setRegion(0, dimension - 11, 6, 3, true);
+                }
+                return matrix;
+              }
+              function readCodewords(matrix, version, formatInfo) {
+                var dataMask = DATA_MASKS[formatInfo.dataMask];
+                var dimension = matrix.height;
+                var functionPatternMask = buildFunctionPatternMask(version);
+                var codewords = [];
+                var currentByte = 0;
+                var bitsRead = 0;
+                var readingUp = true;
+                for (var columnIndex = dimension - 1; columnIndex > 0; columnIndex -= 2) {
+                  if (columnIndex === 6) {
+                    columnIndex--;
+                  }
+                  for (var i = 0; i < dimension; i++) {
+                    var y = readingUp ? dimension - 1 - i : i;
+                    for (var columnOffset = 0; columnOffset < 2; columnOffset++) {
+                      var x = columnIndex - columnOffset;
+                      if (!functionPatternMask.get(x, y)) {
+                        bitsRead++;
+                        var bit = matrix.get(x, y);
+                        if (dataMask({ y, x })) {
+                          bit = !bit;
+                        }
+                        currentByte = pushBit(bit, currentByte);
+                        if (bitsRead === 8) {
+                          codewords.push(currentByte);
+                          bitsRead = 0;
+                          currentByte = 0;
+                        }
+                      }
+                    }
+                  }
+                  readingUp = !readingUp;
+                }
+                return codewords;
+              }
+              function readVersion(matrix) {
+                var dimension = matrix.height;
+                var provisionalVersion = Math.floor((dimension - 17) / 4);
+                if (provisionalVersion <= 6) {
+                  return version_1.VERSIONS[provisionalVersion - 1];
+                }
+                var topRightVersionBits = 0;
+                for (var y = 5; y >= 0; y--) {
+                  for (var x = dimension - 9; x >= dimension - 11; x--) {
+                    topRightVersionBits = pushBit(matrix.get(x, y), topRightVersionBits);
+                  }
+                }
+                var bottomLeftVersionBits = 0;
+                for (var x = 5; x >= 0; x--) {
+                  for (var y = dimension - 9; y >= dimension - 11; y--) {
+                    bottomLeftVersionBits = pushBit(matrix.get(x, y), bottomLeftVersionBits);
+                  }
+                }
+                var bestDifference = Infinity;
+                var bestVersion;
+                for (var _i = 0, VERSIONS_1 = version_1.VERSIONS; _i < VERSIONS_1.length; _i++) {
+                  var version = VERSIONS_1[_i];
+                  if (version.infoBits === topRightVersionBits || version.infoBits === bottomLeftVersionBits) {
+                    return version;
+                  }
+                  var difference2 = numBitsDiffering(topRightVersionBits, version.infoBits);
+                  if (difference2 < bestDifference) {
+                    bestVersion = version;
+                    bestDifference = difference2;
+                  }
+                  difference2 = numBitsDiffering(bottomLeftVersionBits, version.infoBits);
+                  if (difference2 < bestDifference) {
+                    bestVersion = version;
+                    bestDifference = difference2;
+                  }
+                }
+                if (bestDifference <= 3) {
+                  return bestVersion;
+                }
+              }
+              function readFormatInformation(matrix) {
+                var topLeftFormatInfoBits = 0;
+                for (var x = 0; x <= 8; x++) {
+                  if (x !== 6) {
+                    topLeftFormatInfoBits = pushBit(matrix.get(x, 8), topLeftFormatInfoBits);
+                  }
+                }
+                for (var y = 7; y >= 0; y--) {
+                  if (y !== 6) {
+                    topLeftFormatInfoBits = pushBit(matrix.get(8, y), topLeftFormatInfoBits);
+                  }
+                }
+                var dimension = matrix.height;
+                var topRightBottomRightFormatInfoBits = 0;
+                for (var y = dimension - 1; y >= dimension - 7; y--) {
+                  topRightBottomRightFormatInfoBits = pushBit(matrix.get(8, y), topRightBottomRightFormatInfoBits);
+                }
+                for (var x = dimension - 8; x < dimension; x++) {
+                  topRightBottomRightFormatInfoBits = pushBit(matrix.get(x, 8), topRightBottomRightFormatInfoBits);
+                }
+                var bestDifference = Infinity;
+                var bestFormatInfo = null;
+                for (var _i = 0, FORMAT_INFO_TABLE_1 = FORMAT_INFO_TABLE; _i < FORMAT_INFO_TABLE_1.length; _i++) {
+                  var _a = FORMAT_INFO_TABLE_1[_i], bits2 = _a.bits, formatInfo = _a.formatInfo;
+                  if (bits2 === topLeftFormatInfoBits || bits2 === topRightBottomRightFormatInfoBits) {
+                    return formatInfo;
+                  }
+                  var difference2 = numBitsDiffering(topLeftFormatInfoBits, bits2);
+                  if (difference2 < bestDifference) {
+                    bestFormatInfo = formatInfo;
+                    bestDifference = difference2;
+                  }
+                  if (topLeftFormatInfoBits !== topRightBottomRightFormatInfoBits) {
+                    difference2 = numBitsDiffering(topRightBottomRightFormatInfoBits, bits2);
+                    if (difference2 < bestDifference) {
+                      bestFormatInfo = formatInfo;
+                      bestDifference = difference2;
+                    }
+                  }
+                }
+                if (bestDifference <= 3) {
+                  return bestFormatInfo;
+                }
+                return null;
+              }
+              function getDataBlocks(codewords, version, ecLevel) {
+                var ecInfo = version.errorCorrectionLevels[ecLevel];
+                var dataBlocks = [];
+                var totalCodewords = 0;
+                ecInfo.ecBlocks.forEach(function(block) {
+                  for (var i2 = 0; i2 < block.numBlocks; i2++) {
+                    dataBlocks.push({ numDataCodewords: block.dataCodewordsPerBlock, codewords: [] });
+                    totalCodewords += block.dataCodewordsPerBlock + ecInfo.ecCodewordsPerBlock;
+                  }
+                });
+                if (codewords.length < totalCodewords) {
+                  return null;
+                }
+                codewords = codewords.slice(0, totalCodewords);
+                var shortBlockSize = ecInfo.ecBlocks[0].dataCodewordsPerBlock;
+                for (var i = 0; i < shortBlockSize; i++) {
+                  for (var _i = 0, dataBlocks_1 = dataBlocks; _i < dataBlocks_1.length; _i++) {
+                    var dataBlock = dataBlocks_1[_i];
+                    dataBlock.codewords.push(codewords.shift());
+                  }
+                }
+                if (ecInfo.ecBlocks.length > 1) {
+                  var smallBlockCount = ecInfo.ecBlocks[0].numBlocks;
+                  var largeBlockCount = ecInfo.ecBlocks[1].numBlocks;
+                  for (var i = 0; i < largeBlockCount; i++) {
+                    dataBlocks[smallBlockCount + i].codewords.push(codewords.shift());
+                  }
+                }
+                while (codewords.length > 0) {
+                  for (var _a = 0, dataBlocks_2 = dataBlocks; _a < dataBlocks_2.length; _a++) {
+                    var dataBlock = dataBlocks_2[_a];
+                    dataBlock.codewords.push(codewords.shift());
+                  }
+                }
+                return dataBlocks;
+              }
+              function decodeMatrix(matrix) {
+                var version = readVersion(matrix);
+                if (!version) {
+                  return null;
+                }
+                var formatInfo = readFormatInformation(matrix);
+                if (!formatInfo) {
+                  return null;
+                }
+                var codewords = readCodewords(matrix, version, formatInfo);
+                var dataBlocks = getDataBlocks(codewords, version, formatInfo.errorCorrectionLevel);
+                if (!dataBlocks) {
+                  return null;
+                }
+                var totalBytes2 = dataBlocks.reduce(function(a, b) {
+                  return a + b.numDataCodewords;
+                }, 0);
+                var resultBytes = new Uint8ClampedArray(totalBytes2);
+                var resultIndex = 0;
+                for (var _i = 0, dataBlocks_3 = dataBlocks; _i < dataBlocks_3.length; _i++) {
+                  var dataBlock = dataBlocks_3[_i];
+                  var correctedBytes = reedsolomon_1.decode(dataBlock.codewords, dataBlock.codewords.length - dataBlock.numDataCodewords);
+                  if (!correctedBytes) {
+                    return null;
+                  }
+                  for (var i = 0; i < dataBlock.numDataCodewords; i++) {
+                    resultBytes[resultIndex++] = correctedBytes[i];
+                  }
+                }
+                try {
+                  return decodeData_1.decode(resultBytes, version.versionNumber);
+                } catch (_a) {
+                  return null;
+                }
+              }
+              function decode2(matrix) {
+                if (matrix == null) {
+                  return null;
+                }
+                var result = decodeMatrix(matrix);
+                if (result) {
+                  return result;
+                }
+                for (var x = 0; x < matrix.width; x++) {
+                  for (var y = x + 1; y < matrix.height; y++) {
+                    if (matrix.get(x, y) !== matrix.get(y, x)) {
+                      matrix.set(x, y, !matrix.get(x, y));
+                      matrix.set(y, x, !matrix.get(y, x));
+                    }
+                  }
+                }
+                return decodeMatrix(matrix);
+              }
+              exports2.decode = decode2;
+            }),
+            /* 6 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var BitStream_1 = __webpack_require__(7);
+              var shiftJISTable_1 = __webpack_require__(8);
+              var Mode;
+              (function(Mode2) {
+                Mode2["Numeric"] = "numeric";
+                Mode2["Alphanumeric"] = "alphanumeric";
+                Mode2["Byte"] = "byte";
+                Mode2["Kanji"] = "kanji";
+                Mode2["ECI"] = "eci";
+              })(Mode = exports2.Mode || (exports2.Mode = {}));
+              var ModeByte;
+              (function(ModeByte2) {
+                ModeByte2[ModeByte2["Terminator"] = 0] = "Terminator";
+                ModeByte2[ModeByte2["Numeric"] = 1] = "Numeric";
+                ModeByte2[ModeByte2["Alphanumeric"] = 2] = "Alphanumeric";
+                ModeByte2[ModeByte2["Byte"] = 4] = "Byte";
+                ModeByte2[ModeByte2["Kanji"] = 8] = "Kanji";
+                ModeByte2[ModeByte2["ECI"] = 7] = "ECI";
+              })(ModeByte || (ModeByte = {}));
+              function decodeNumeric(stream, size) {
+                var bytes2 = [];
+                var text2 = "";
+                var characterCountSize = [10, 12, 14][size];
+                var length2 = stream.readBits(characterCountSize);
+                while (length2 >= 3) {
+                  var num2 = stream.readBits(10);
+                  if (num2 >= 1e3) {
+                    throw new Error("Invalid numeric value above 999");
+                  }
+                  var a = Math.floor(num2 / 100);
+                  var b = Math.floor(num2 / 10) % 10;
+                  var c = num2 % 10;
+                  bytes2.push(48 + a, 48 + b, 48 + c);
+                  text2 += a.toString() + b.toString() + c.toString();
+                  length2 -= 3;
+                }
+                if (length2 === 2) {
+                  var num2 = stream.readBits(7);
+                  if (num2 >= 100) {
+                    throw new Error("Invalid numeric value above 99");
+                  }
+                  var a = Math.floor(num2 / 10);
+                  var b = num2 % 10;
+                  bytes2.push(48 + a, 48 + b);
+                  text2 += a.toString() + b.toString();
+                } else if (length2 === 1) {
+                  var num2 = stream.readBits(4);
+                  if (num2 >= 10) {
+                    throw new Error("Invalid numeric value above 9");
+                  }
+                  bytes2.push(48 + num2);
+                  text2 += num2.toString();
+                }
+                return { bytes: bytes2, text: text2 };
+              }
+              var AlphanumericCharacterCodes = [
+                "0",
+                "1",
+                "2",
+                "3",
+                "4",
+                "5",
+                "6",
+                "7",
+                "8",
+                "9",
+                "A",
+                "B",
+                "C",
+                "D",
+                "E",
+                "F",
+                "G",
+                "H",
+                "I",
+                "J",
+                "K",
+                "L",
+                "M",
+                "N",
+                "O",
+                "P",
+                "Q",
+                "R",
+                "S",
+                "T",
+                "U",
+                "V",
+                "W",
+                "X",
+                "Y",
+                "Z",
+                " ",
+                "$",
+                "%",
+                "*",
+                "+",
+                "-",
+                ".",
+                "/",
+                ":"
+              ];
+              function decodeAlphanumeric(stream, size) {
+                var bytes2 = [];
+                var text2 = "";
+                var characterCountSize = [9, 11, 13][size];
+                var length2 = stream.readBits(characterCountSize);
+                while (length2 >= 2) {
+                  var v = stream.readBits(11);
+                  var a = Math.floor(v / 45);
+                  var b = v % 45;
+                  bytes2.push(AlphanumericCharacterCodes[a].charCodeAt(0), AlphanumericCharacterCodes[b].charCodeAt(0));
+                  text2 += AlphanumericCharacterCodes[a] + AlphanumericCharacterCodes[b];
+                  length2 -= 2;
+                }
+                if (length2 === 1) {
+                  var a = stream.readBits(6);
+                  bytes2.push(AlphanumericCharacterCodes[a].charCodeAt(0));
+                  text2 += AlphanumericCharacterCodes[a];
+                }
+                return { bytes: bytes2, text: text2 };
+              }
+              function decodeByte(stream, size) {
+                var bytes2 = [];
+                var text2 = "";
+                var characterCountSize = [8, 16, 16][size];
+                var length2 = stream.readBits(characterCountSize);
+                for (var i = 0; i < length2; i++) {
+                  var b = stream.readBits(8);
+                  bytes2.push(b);
+                }
+                try {
+                  text2 += decodeURIComponent(bytes2.map(function(b2) {
+                    return "%" + ("0" + b2.toString(16)).substr(-2);
+                  }).join(""));
+                } catch (_a) {
+                }
+                return { bytes: bytes2, text: text2 };
+              }
+              function decodeKanji(stream, size) {
+                var bytes2 = [];
+                var text2 = "";
+                var characterCountSize = [8, 10, 12][size];
+                var length2 = stream.readBits(characterCountSize);
+                for (var i = 0; i < length2; i++) {
+                  var k = stream.readBits(13);
+                  var c = Math.floor(k / 192) << 8 | k % 192;
+                  if (c < 7936) {
+                    c += 33088;
+                  } else {
+                    c += 49472;
+                  }
+                  bytes2.push(c >> 8, c & 255);
+                  text2 += String.fromCharCode(shiftJISTable_1.shiftJISTable[c]);
+                }
+                return { bytes: bytes2, text: text2 };
+              }
+              function decode2(data, version) {
+                var _a, _b, _c, _d;
+                var stream = new BitStream_1.BitStream(data);
+                var size = version <= 9 ? 0 : version <= 26 ? 1 : 2;
+                var result = {
+                  text: "",
+                  bytes: [],
+                  chunks: [],
+                  version
+                };
+                while (stream.available() >= 4) {
+                  var mode = stream.readBits(4);
+                  if (mode === ModeByte.Terminator) {
+                    return result;
+                  } else if (mode === ModeByte.ECI) {
+                    if (stream.readBits(1) === 0) {
+                      result.chunks.push({
+                        type: Mode.ECI,
+                        assignmentNumber: stream.readBits(7)
+                      });
+                    } else if (stream.readBits(1) === 0) {
+                      result.chunks.push({
+                        type: Mode.ECI,
+                        assignmentNumber: stream.readBits(14)
+                      });
+                    } else if (stream.readBits(1) === 0) {
+                      result.chunks.push({
+                        type: Mode.ECI,
+                        assignmentNumber: stream.readBits(21)
+                      });
+                    } else {
+                      result.chunks.push({
+                        type: Mode.ECI,
+                        assignmentNumber: -1
+                      });
+                    }
+                  } else if (mode === ModeByte.Numeric) {
+                    var numericResult = decodeNumeric(stream, size);
+                    result.text += numericResult.text;
+                    (_a = result.bytes).push.apply(_a, numericResult.bytes);
+                    result.chunks.push({
+                      type: Mode.Numeric,
+                      text: numericResult.text
+                    });
+                  } else if (mode === ModeByte.Alphanumeric) {
+                    var alphanumericResult = decodeAlphanumeric(stream, size);
+                    result.text += alphanumericResult.text;
+                    (_b = result.bytes).push.apply(_b, alphanumericResult.bytes);
+                    result.chunks.push({
+                      type: Mode.Alphanumeric,
+                      text: alphanumericResult.text
+                    });
+                  } else if (mode === ModeByte.Byte) {
+                    var byteResult = decodeByte(stream, size);
+                    result.text += byteResult.text;
+                    (_c = result.bytes).push.apply(_c, byteResult.bytes);
+                    result.chunks.push({
+                      type: Mode.Byte,
+                      bytes: byteResult.bytes,
+                      text: byteResult.text
+                    });
+                  } else if (mode === ModeByte.Kanji) {
+                    var kanjiResult = decodeKanji(stream, size);
+                    result.text += kanjiResult.text;
+                    (_d = result.bytes).push.apply(_d, kanjiResult.bytes);
+                    result.chunks.push({
+                      type: Mode.Kanji,
+                      bytes: kanjiResult.bytes,
+                      text: kanjiResult.text
+                    });
+                  }
+                }
+                if (stream.available() === 0 || stream.readBits(stream.available()) === 0) {
+                  return result;
+                }
+              }
+              exports2.decode = decode2;
+            }),
+            /* 7 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var BitStream = (
+                /** @class */
+                (function() {
+                  function BitStream2(bytes2) {
+                    this.byteOffset = 0;
+                    this.bitOffset = 0;
+                    this.bytes = bytes2;
+                  }
+                  BitStream2.prototype.readBits = function(numBits) {
+                    if (numBits < 1 || numBits > 32 || numBits > this.available()) {
+                      throw new Error("Cannot read " + numBits.toString() + " bits");
+                    }
+                    var result = 0;
+                    if (this.bitOffset > 0) {
+                      var bitsLeft = 8 - this.bitOffset;
+                      var toRead = numBits < bitsLeft ? numBits : bitsLeft;
+                      var bitsToNotRead = bitsLeft - toRead;
+                      var mask = 255 >> 8 - toRead << bitsToNotRead;
+                      result = (this.bytes[this.byteOffset] & mask) >> bitsToNotRead;
+                      numBits -= toRead;
+                      this.bitOffset += toRead;
+                      if (this.bitOffset === 8) {
+                        this.bitOffset = 0;
+                        this.byteOffset++;
+                      }
+                    }
+                    if (numBits > 0) {
+                      while (numBits >= 8) {
+                        result = result << 8 | this.bytes[this.byteOffset] & 255;
+                        this.byteOffset++;
+                        numBits -= 8;
+                      }
+                      if (numBits > 0) {
+                        var bitsToNotRead = 8 - numBits;
+                        var mask = 255 >> bitsToNotRead << bitsToNotRead;
+                        result = result << numBits | (this.bytes[this.byteOffset] & mask) >> bitsToNotRead;
+                        this.bitOffset += numBits;
+                      }
+                    }
+                    return result;
+                  };
+                  BitStream2.prototype.available = function() {
+                    return 8 * (this.bytes.length - this.byteOffset) - this.bitOffset;
+                  };
+                  return BitStream2;
+                })()
+              );
+              exports2.BitStream = BitStream;
+            }),
+            /* 8 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              exports2.shiftJISTable = (function() {
+                var decoder = null;
+                var jis = { 33119: 92, 33120: 12316, 33121: 8214, 33148: 8722, 33169: 162, 33170: 163, 33226: 172 };
+                var read = function(code2) {
+                  if (jis[code2] !== void 0) return jis[code2];
+                  try {
+                    decoder = decoder || new TextDecoder("shift_jis");
+                    var bytes2 = code2 > 255 ? [code2 >> 8, code2 & 255] : [code2];
+                    var text2 = decoder.decode(new Uint8Array(bytes2));
+                    return text2 && text2 !== "�" ? text2.codePointAt(0) : void 0;
+                  } catch (_a) {
+                    return void 0;
+                  }
+                };
+                return new Proxy({}, { get: function(_t, key) {
+                  return typeof key === "string" ? read(Number(key)) : void 0;
+                } });
+              })();
+            }),
+            /* 9 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var GenericGF_1 = __webpack_require__(1);
+              var GenericGFPoly_1 = __webpack_require__(2);
+              function runEuclideanAlgorithm(field, a, b, R) {
+                var _a;
+                if (a.degree() < b.degree()) {
+                  _a = [b, a], a = _a[0], b = _a[1];
+                }
+                var rLast = a;
+                var r = b;
+                var tLast = field.zero;
+                var t2 = field.one;
+                while (r.degree() >= R / 2) {
+                  var rLastLast = rLast;
+                  var tLastLast = tLast;
+                  rLast = r;
+                  tLast = t2;
+                  if (rLast.isZero()) {
+                    return null;
+                  }
+                  r = rLastLast;
+                  var q = field.zero;
+                  var denominatorLeadingTerm = rLast.getCoefficient(rLast.degree());
+                  var dltInverse = field.inverse(denominatorLeadingTerm);
+                  while (r.degree() >= rLast.degree() && !r.isZero()) {
+                    var degreeDiff = r.degree() - rLast.degree();
+                    var scale = field.multiply(r.getCoefficient(r.degree()), dltInverse);
+                    q = q.addOrSubtract(field.buildMonomial(degreeDiff, scale));
+                    r = r.addOrSubtract(rLast.multiplyByMonomial(degreeDiff, scale));
+                  }
+                  t2 = q.multiplyPoly(tLast).addOrSubtract(tLastLast);
+                  if (r.degree() >= rLast.degree()) {
+                    return null;
+                  }
+                }
+                var sigmaTildeAtZero = t2.getCoefficient(0);
+                if (sigmaTildeAtZero === 0) {
+                  return null;
+                }
+                var inverse = field.inverse(sigmaTildeAtZero);
+                return [t2.multiply(inverse), r.multiply(inverse)];
+              }
+              function findErrorLocations(field, errorLocator) {
+                var numErrors = errorLocator.degree();
+                if (numErrors === 1) {
+                  return [errorLocator.getCoefficient(1)];
+                }
+                var result = new Array(numErrors);
+                var errorCount = 0;
+                for (var i = 1; i < field.size && errorCount < numErrors; i++) {
+                  if (errorLocator.evaluateAt(i) === 0) {
+                    result[errorCount] = field.inverse(i);
+                    errorCount++;
+                  }
+                }
+                if (errorCount !== numErrors) {
+                  return null;
+                }
+                return result;
+              }
+              function findErrorMagnitudes(field, errorEvaluator, errorLocations) {
+                var s = errorLocations.length;
+                var result = new Array(s);
+                for (var i = 0; i < s; i++) {
+                  var xiInverse = field.inverse(errorLocations[i]);
+                  var denominator = 1;
+                  for (var j = 0; j < s; j++) {
+                    if (i !== j) {
+                      denominator = field.multiply(denominator, GenericGF_1.addOrSubtractGF(1, field.multiply(errorLocations[j], xiInverse)));
+                    }
+                  }
+                  result[i] = field.multiply(errorEvaluator.evaluateAt(xiInverse), field.inverse(denominator));
+                  if (field.generatorBase !== 0) {
+                    result[i] = field.multiply(result[i], xiInverse);
+                  }
+                }
+                return result;
+              }
+              function decode2(bytes2, twoS) {
+                var outputBytes = new Uint8ClampedArray(bytes2.length);
+                outputBytes.set(bytes2);
+                var field = new GenericGF_1.default(285, 256, 0);
+                var poly = new GenericGFPoly_1.default(field, outputBytes);
+                var syndromeCoefficients = new Uint8ClampedArray(twoS);
+                var error = false;
+                for (var s = 0; s < twoS; s++) {
+                  var evaluation = poly.evaluateAt(field.exp(s + field.generatorBase));
+                  syndromeCoefficients[syndromeCoefficients.length - 1 - s] = evaluation;
+                  if (evaluation !== 0) {
+                    error = true;
+                  }
+                }
+                if (!error) {
+                  return outputBytes;
+                }
+                var syndrome = new GenericGFPoly_1.default(field, syndromeCoefficients);
+                var sigmaOmega = runEuclideanAlgorithm(field, field.buildMonomial(twoS, 1), syndrome, twoS);
+                if (sigmaOmega === null) {
+                  return null;
+                }
+                var errorLocations = findErrorLocations(field, sigmaOmega[0]);
+                if (errorLocations == null) {
+                  return null;
+                }
+                var errorMagnitudes = findErrorMagnitudes(field, sigmaOmega[1], errorLocations);
+                for (var i = 0; i < errorLocations.length; i++) {
+                  var position = outputBytes.length - 1 - field.log(errorLocations[i]);
+                  if (position < 0) {
+                    return null;
+                  }
+                  outputBytes[position] = GenericGF_1.addOrSubtractGF(outputBytes[position], errorMagnitudes[i]);
+                }
+                return outputBytes;
+              }
+              exports2.decode = decode2;
+            }),
+            /* 10 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              exports2.VERSIONS = [
+                {
+                  infoBits: null,
+                  versionNumber: 1,
+                  alignmentPatternCenters: [],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 7,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 19 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 10,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 16 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 13,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 13 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 17,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 9 }]
+                    }
+                  ]
+                },
+                {
+                  infoBits: null,
+                  versionNumber: 2,
+                  alignmentPatternCenters: [6, 18],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 10,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 34 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 16,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 28 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 22 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 16 }]
+                    }
+                  ]
+                },
+                {
+                  infoBits: null,
+                  versionNumber: 3,
+                  alignmentPatternCenters: [6, 22],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 15,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 55 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 44 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 18,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 17 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 13 }]
+                    }
+                  ]
+                },
+                {
+                  infoBits: null,
+                  versionNumber: 4,
+                  alignmentPatternCenters: [6, 26],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 20,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 80 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 18,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 32 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 24 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 16,
+                      ecBlocks: [{ numBlocks: 4, dataCodewordsPerBlock: 9 }]
+                    }
+                  ]
+                },
+                {
+                  infoBits: null,
+                  versionNumber: 5,
+                  alignmentPatternCenters: [6, 30],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [{ numBlocks: 1, dataCodewordsPerBlock: 108 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 43 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 18,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 16 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 11 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 12 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: null,
+                  versionNumber: 6,
+                  alignmentPatternCenters: [6, 34],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 18,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 68 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 16,
+                      ecBlocks: [{ numBlocks: 4, dataCodewordsPerBlock: 27 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [{ numBlocks: 4, dataCodewordsPerBlock: 19 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [{ numBlocks: 4, dataCodewordsPerBlock: 15 }]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 31892,
+                  versionNumber: 7,
+                  alignmentPatternCenters: [6, 22, 38],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 20,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 78 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 18,
+                      ecBlocks: [{ numBlocks: 4, dataCodewordsPerBlock: 31 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 18,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 14 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 15 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 13 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 14 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 34236,
+                  versionNumber: 8,
+                  alignmentPatternCenters: [6, 24, 42],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 97 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 38 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 39 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 18 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 19 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 14 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 15 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 39577,
+                  versionNumber: 9,
+                  alignmentPatternCenters: [6, 26, 46],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [{ numBlocks: 2, dataCodewordsPerBlock: 116 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 36 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 37 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 20,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 16 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 17 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 12 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 13 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 42195,
+                  versionNumber: 10,
+                  alignmentPatternCenters: [6, 28, 50],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 18,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 68 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 69 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 43 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 44 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 6, dataCodewordsPerBlock: 19 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 20 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 6, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 48118,
+                  versionNumber: 11,
+                  alignmentPatternCenters: [6, 30, 54],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 20,
+                      ecBlocks: [{ numBlocks: 4, dataCodewordsPerBlock: 81 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 1, dataCodewordsPerBlock: 50 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 51 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 22 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 23 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 12 },
+                        { numBlocks: 8, dataCodewordsPerBlock: 13 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 51042,
+                  versionNumber: 12,
+                  alignmentPatternCenters: [6, 32, 58],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 92 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 93 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 6, dataCodewordsPerBlock: 36 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 37 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 20 },
+                        { numBlocks: 6, dataCodewordsPerBlock: 21 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 7, dataCodewordsPerBlock: 14 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 15 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 55367,
+                  versionNumber: 13,
+                  alignmentPatternCenters: [6, 34, 62],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [{ numBlocks: 4, dataCodewordsPerBlock: 107 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 8, dataCodewordsPerBlock: 37 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 38 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 8, dataCodewordsPerBlock: 20 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 21 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 12, dataCodewordsPerBlock: 11 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 12 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 58893,
+                  versionNumber: 14,
+                  alignmentPatternCenters: [6, 26, 46, 66],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 115 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 116 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 40 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 41 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 20,
+                      ecBlocks: [
+                        { numBlocks: 11, dataCodewordsPerBlock: 16 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 17 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 11, dataCodewordsPerBlock: 12 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 13 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 63784,
+                  versionNumber: 15,
+                  alignmentPatternCenters: [6, 26, 48, 70],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 22,
+                      ecBlocks: [
+                        { numBlocks: 5, dataCodewordsPerBlock: 87 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 88 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 5, dataCodewordsPerBlock: 41 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 42 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 5, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 11, dataCodewordsPerBlock: 12 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 13 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 68472,
+                  versionNumber: 16,
+                  alignmentPatternCenters: [6, 26, 50, 74],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 5, dataCodewordsPerBlock: 98 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 99 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 7, dataCodewordsPerBlock: 45 },
+                        { numBlocks: 3, dataCodewordsPerBlock: 46 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [
+                        { numBlocks: 15, dataCodewordsPerBlock: 19 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 20 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 13, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 70749,
+                  versionNumber: 17,
+                  alignmentPatternCenters: [6, 30, 54, 78],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 1, dataCodewordsPerBlock: 107 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 108 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 10, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 1, dataCodewordsPerBlock: 22 },
+                        { numBlocks: 15, dataCodewordsPerBlock: 23 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 14 },
+                        { numBlocks: 17, dataCodewordsPerBlock: 15 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 76311,
+                  versionNumber: 18,
+                  alignmentPatternCenters: [6, 30, 56, 82],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 5, dataCodewordsPerBlock: 120 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 121 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 9, dataCodewordsPerBlock: 43 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 44 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 17, dataCodewordsPerBlock: 22 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 23 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 14 },
+                        { numBlocks: 19, dataCodewordsPerBlock: 15 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 79154,
+                  versionNumber: 19,
+                  alignmentPatternCenters: [6, 30, 58, 86],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 113 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 114 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 44 },
+                        { numBlocks: 11, dataCodewordsPerBlock: 45 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 17, dataCodewordsPerBlock: 21 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 22 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 9, dataCodewordsPerBlock: 13 },
+                        { numBlocks: 16, dataCodewordsPerBlock: 14 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 84390,
+                  versionNumber: 20,
+                  alignmentPatternCenters: [6, 34, 62, 90],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 107 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 108 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 41 },
+                        { numBlocks: 13, dataCodewordsPerBlock: 42 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 15, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 15, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 10, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 87683,
+                  versionNumber: 21,
+                  alignmentPatternCenters: [6, 28, 50, 72, 94],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 116 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 117 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [{ numBlocks: 17, dataCodewordsPerBlock: 42 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 17, dataCodewordsPerBlock: 22 },
+                        { numBlocks: 6, dataCodewordsPerBlock: 23 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 19, dataCodewordsPerBlock: 16 },
+                        { numBlocks: 6, dataCodewordsPerBlock: 17 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 92361,
+                  versionNumber: 22,
+                  alignmentPatternCenters: [6, 26, 50, 74, 98],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 111 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 112 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [{ numBlocks: 17, dataCodewordsPerBlock: 46 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 7, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 16, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 24,
+                      ecBlocks: [{ numBlocks: 34, dataCodewordsPerBlock: 13 }]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 96236,
+                  versionNumber: 23,
+                  alignmentPatternCenters: [6, 30, 54, 74, 102],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 121 },
+                        { numBlocks: 5, dataCodewordsPerBlock: 122 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 47 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 48 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 11, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 16, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 102084,
+                  versionNumber: 24,
+                  alignmentPatternCenters: [6, 28, 54, 80, 106],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 6, dataCodewordsPerBlock: 117 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 118 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 6, dataCodewordsPerBlock: 45 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 46 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 11, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 16, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 30, dataCodewordsPerBlock: 16 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 17 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 102881,
+                  versionNumber: 25,
+                  alignmentPatternCenters: [6, 32, 58, 84, 110],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 26,
+                      ecBlocks: [
+                        { numBlocks: 8, dataCodewordsPerBlock: 106 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 107 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 8, dataCodewordsPerBlock: 47 },
+                        { numBlocks: 13, dataCodewordsPerBlock: 48 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 7, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 22, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 22, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 13, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 110507,
+                  versionNumber: 26,
+                  alignmentPatternCenters: [6, 30, 58, 86, 114],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 10, dataCodewordsPerBlock: 114 },
+                        { numBlocks: 2, dataCodewordsPerBlock: 115 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 19, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 28, dataCodewordsPerBlock: 22 },
+                        { numBlocks: 6, dataCodewordsPerBlock: 23 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 33, dataCodewordsPerBlock: 16 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 17 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 110734,
+                  versionNumber: 27,
+                  alignmentPatternCenters: [6, 34, 62, 90, 118],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 8, dataCodewordsPerBlock: 122 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 123 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 22, dataCodewordsPerBlock: 45 },
+                        { numBlocks: 3, dataCodewordsPerBlock: 46 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 8, dataCodewordsPerBlock: 23 },
+                        { numBlocks: 26, dataCodewordsPerBlock: 24 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 12, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 28, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 117786,
+                  versionNumber: 28,
+                  alignmentPatternCenters: [6, 26, 50, 74, 98, 122],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 117 },
+                        { numBlocks: 10, dataCodewordsPerBlock: 118 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 3, dataCodewordsPerBlock: 45 },
+                        { numBlocks: 23, dataCodewordsPerBlock: 46 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 31, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 11, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 31, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 119615,
+                  versionNumber: 29,
+                  alignmentPatternCenters: [6, 30, 54, 78, 102, 126],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 7, dataCodewordsPerBlock: 116 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 117 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 21, dataCodewordsPerBlock: 45 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 46 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 1, dataCodewordsPerBlock: 23 },
+                        { numBlocks: 37, dataCodewordsPerBlock: 24 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 19, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 26, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 126325,
+                  versionNumber: 30,
+                  alignmentPatternCenters: [6, 26, 52, 78, 104, 130],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 5, dataCodewordsPerBlock: 115 },
+                        { numBlocks: 10, dataCodewordsPerBlock: 116 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 19, dataCodewordsPerBlock: 47 },
+                        { numBlocks: 10, dataCodewordsPerBlock: 48 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 15, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 25, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 23, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 25, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 127568,
+                  versionNumber: 31,
+                  alignmentPatternCenters: [6, 30, 56, 82, 108, 134],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 13, dataCodewordsPerBlock: 115 },
+                        { numBlocks: 3, dataCodewordsPerBlock: 116 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 29, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 42, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 23, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 28, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 133589,
+                  versionNumber: 32,
+                  alignmentPatternCenters: [6, 34, 60, 86, 112, 138],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [{ numBlocks: 17, dataCodewordsPerBlock: 115 }]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 10, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 23, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 10, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 35, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 19, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 35, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 136944,
+                  versionNumber: 33,
+                  alignmentPatternCenters: [6, 30, 58, 86, 114, 142],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 17, dataCodewordsPerBlock: 115 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 116 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 14, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 21, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 29, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 19, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 11, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 46, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 141498,
+                  versionNumber: 34,
+                  alignmentPatternCenters: [6, 34, 62, 90, 118, 146],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 13, dataCodewordsPerBlock: 115 },
+                        { numBlocks: 6, dataCodewordsPerBlock: 116 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 14, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 23, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 44, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 59, dataCodewordsPerBlock: 16 },
+                        { numBlocks: 1, dataCodewordsPerBlock: 17 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 145311,
+                  versionNumber: 35,
+                  alignmentPatternCenters: [6, 30, 54, 78, 102, 126, 150],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 12, dataCodewordsPerBlock: 121 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 122 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 12, dataCodewordsPerBlock: 47 },
+                        { numBlocks: 26, dataCodewordsPerBlock: 48 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 39, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 22, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 41, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 150283,
+                  versionNumber: 36,
+                  alignmentPatternCenters: [6, 24, 50, 76, 102, 128, 154],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 6, dataCodewordsPerBlock: 121 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 122 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 6, dataCodewordsPerBlock: 47 },
+                        { numBlocks: 34, dataCodewordsPerBlock: 48 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 46, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 10, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 2, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 64, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 152622,
+                  versionNumber: 37,
+                  alignmentPatternCenters: [6, 28, 54, 80, 106, 132, 158],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 17, dataCodewordsPerBlock: 122 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 123 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 29, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 49, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 10, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 24, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 46, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 158308,
+                  versionNumber: 38,
+                  alignmentPatternCenters: [6, 32, 58, 84, 110, 136, 162],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 4, dataCodewordsPerBlock: 122 },
+                        { numBlocks: 18, dataCodewordsPerBlock: 123 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 13, dataCodewordsPerBlock: 46 },
+                        { numBlocks: 32, dataCodewordsPerBlock: 47 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 48, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 14, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 42, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 32, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 161089,
+                  versionNumber: 39,
+                  alignmentPatternCenters: [6, 26, 54, 82, 110, 138, 166],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 20, dataCodewordsPerBlock: 117 },
+                        { numBlocks: 4, dataCodewordsPerBlock: 118 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 40, dataCodewordsPerBlock: 47 },
+                        { numBlocks: 7, dataCodewordsPerBlock: 48 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 43, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 22, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 10, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 67, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  infoBits: 167017,
+                  versionNumber: 40,
+                  alignmentPatternCenters: [6, 30, 58, 86, 114, 142, 170],
+                  errorCorrectionLevels: [
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 19, dataCodewordsPerBlock: 118 },
+                        { numBlocks: 6, dataCodewordsPerBlock: 119 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 28,
+                      ecBlocks: [
+                        { numBlocks: 18, dataCodewordsPerBlock: 47 },
+                        { numBlocks: 31, dataCodewordsPerBlock: 48 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 34, dataCodewordsPerBlock: 24 },
+                        { numBlocks: 34, dataCodewordsPerBlock: 25 }
+                      ]
+                    },
+                    {
+                      ecCodewordsPerBlock: 30,
+                      ecBlocks: [
+                        { numBlocks: 20, dataCodewordsPerBlock: 15 },
+                        { numBlocks: 61, dataCodewordsPerBlock: 16 }
+                      ]
+                    }
+                  ]
+                }
+              ];
+            }),
+            /* 11 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var BitMatrix_1 = __webpack_require__(0);
+              function squareToQuadrilateral(p1, p2, p3, p4) {
+                var dx3 = p1.x - p2.x + p3.x - p4.x;
+                var dy3 = p1.y - p2.y + p3.y - p4.y;
+                if (dx3 === 0 && dy3 === 0) {
+                  return {
+                    a11: p2.x - p1.x,
+                    a12: p2.y - p1.y,
+                    a13: 0,
+                    a21: p3.x - p2.x,
+                    a22: p3.y - p2.y,
+                    a23: 0,
+                    a31: p1.x,
+                    a32: p1.y,
+                    a33: 1
+                  };
+                } else {
+                  var dx1 = p2.x - p3.x;
+                  var dx2 = p4.x - p3.x;
+                  var dy1 = p2.y - p3.y;
+                  var dy2 = p4.y - p3.y;
+                  var denominator = dx1 * dy2 - dx2 * dy1;
+                  var a13 = (dx3 * dy2 - dx2 * dy3) / denominator;
+                  var a23 = (dx1 * dy3 - dx3 * dy1) / denominator;
+                  return {
+                    a11: p2.x - p1.x + a13 * p2.x,
+                    a12: p2.y - p1.y + a13 * p2.y,
+                    a13,
+                    a21: p4.x - p1.x + a23 * p4.x,
+                    a22: p4.y - p1.y + a23 * p4.y,
+                    a23,
+                    a31: p1.x,
+                    a32: p1.y,
+                    a33: 1
+                  };
+                }
+              }
+              function quadrilateralToSquare(p1, p2, p3, p4) {
+                var sToQ = squareToQuadrilateral(p1, p2, p3, p4);
+                return {
+                  a11: sToQ.a22 * sToQ.a33 - sToQ.a23 * sToQ.a32,
+                  a12: sToQ.a13 * sToQ.a32 - sToQ.a12 * sToQ.a33,
+                  a13: sToQ.a12 * sToQ.a23 - sToQ.a13 * sToQ.a22,
+                  a21: sToQ.a23 * sToQ.a31 - sToQ.a21 * sToQ.a33,
+                  a22: sToQ.a11 * sToQ.a33 - sToQ.a13 * sToQ.a31,
+                  a23: sToQ.a13 * sToQ.a21 - sToQ.a11 * sToQ.a23,
+                  a31: sToQ.a21 * sToQ.a32 - sToQ.a22 * sToQ.a31,
+                  a32: sToQ.a12 * sToQ.a31 - sToQ.a11 * sToQ.a32,
+                  a33: sToQ.a11 * sToQ.a22 - sToQ.a12 * sToQ.a21
+                };
+              }
+              function times(a, b) {
+                return {
+                  a11: a.a11 * b.a11 + a.a21 * b.a12 + a.a31 * b.a13,
+                  a12: a.a12 * b.a11 + a.a22 * b.a12 + a.a32 * b.a13,
+                  a13: a.a13 * b.a11 + a.a23 * b.a12 + a.a33 * b.a13,
+                  a21: a.a11 * b.a21 + a.a21 * b.a22 + a.a31 * b.a23,
+                  a22: a.a12 * b.a21 + a.a22 * b.a22 + a.a32 * b.a23,
+                  a23: a.a13 * b.a21 + a.a23 * b.a22 + a.a33 * b.a23,
+                  a31: a.a11 * b.a31 + a.a21 * b.a32 + a.a31 * b.a33,
+                  a32: a.a12 * b.a31 + a.a22 * b.a32 + a.a32 * b.a33,
+                  a33: a.a13 * b.a31 + a.a23 * b.a32 + a.a33 * b.a33
+                };
+              }
+              function extract(image, location2) {
+                var qToS = quadrilateralToSquare({ x: 3.5, y: 3.5 }, { x: location2.dimension - 3.5, y: 3.5 }, { x: location2.dimension - 6.5, y: location2.dimension - 6.5 }, { x: 3.5, y: location2.dimension - 3.5 });
+                var sToQ = squareToQuadrilateral(location2.topLeft, location2.topRight, location2.alignmentPattern, location2.bottomLeft);
+                var transform = times(sToQ, qToS);
+                var matrix = BitMatrix_1.BitMatrix.createEmpty(location2.dimension, location2.dimension);
+                var mappingFunction = function(x2, y2) {
+                  var denominator = transform.a13 * x2 + transform.a23 * y2 + transform.a33;
+                  return {
+                    x: (transform.a11 * x2 + transform.a21 * y2 + transform.a31) / denominator,
+                    y: (transform.a12 * x2 + transform.a22 * y2 + transform.a32) / denominator
+                  };
+                };
+                for (var y = 0; y < location2.dimension; y++) {
+                  for (var x = 0; x < location2.dimension; x++) {
+                    var xValue = x + 0.5;
+                    var yValue = y + 0.5;
+                    var sourcePixel = mappingFunction(xValue, yValue);
+                    matrix.set(x, y, image.get(Math.floor(sourcePixel.x), Math.floor(sourcePixel.y)));
+                  }
+                }
+                return {
+                  matrix,
+                  mappingFunction
+                };
+              }
+              exports2.extract = extract;
+            }),
+            /* 12 */
+            /***/
+            (function(module2, exports2, __webpack_require__) {
+              Object.defineProperty(exports2, "__esModule", { value: true });
+              var MAX_FINDERPATTERNS_TO_SEARCH = 4;
+              var MIN_QUAD_RATIO = 0.5;
+              var MAX_QUAD_RATIO = 1.5;
+              var distance = function(a, b) {
+                return Math.sqrt(Math.pow(b.x - a.x, 2) + Math.pow(b.y - a.y, 2));
+              };
+              function sum(values) {
+                return values.reduce(function(a, b) {
+                  return a + b;
+                });
+              }
+              function reorderFinderPatterns(pattern1, pattern2, pattern3) {
+                var _a, _b, _c, _d;
+                var oneTwoDistance = distance(pattern1, pattern2);
+                var twoThreeDistance = distance(pattern2, pattern3);
+                var oneThreeDistance = distance(pattern1, pattern3);
+                var bottomLeft;
+                var topLeft;
+                var topRight;
+                if (twoThreeDistance >= oneTwoDistance && twoThreeDistance >= oneThreeDistance) {
+                  _a = [pattern2, pattern1, pattern3], bottomLeft = _a[0], topLeft = _a[1], topRight = _a[2];
+                } else if (oneThreeDistance >= twoThreeDistance && oneThreeDistance >= oneTwoDistance) {
+                  _b = [pattern1, pattern2, pattern3], bottomLeft = _b[0], topLeft = _b[1], topRight = _b[2];
+                } else {
+                  _c = [pattern1, pattern3, pattern2], bottomLeft = _c[0], topLeft = _c[1], topRight = _c[2];
+                }
+                if ((topRight.x - topLeft.x) * (bottomLeft.y - topLeft.y) - (topRight.y - topLeft.y) * (bottomLeft.x - topLeft.x) < 0) {
+                  _d = [topRight, bottomLeft], bottomLeft = _d[0], topRight = _d[1];
+                }
+                return { bottomLeft, topLeft, topRight };
+              }
+              function computeDimension(topLeft, topRight, bottomLeft, matrix) {
+                var moduleSize = (sum(countBlackWhiteRun(topLeft, bottomLeft, matrix, 5)) / 7 + // Divide by 7 since the ratio is 1:1:3:1:1
+                sum(countBlackWhiteRun(topLeft, topRight, matrix, 5)) / 7 + sum(countBlackWhiteRun(bottomLeft, topLeft, matrix, 5)) / 7 + sum(countBlackWhiteRun(topRight, topLeft, matrix, 5)) / 7) / 4;
+                if (moduleSize < 1) {
+                  throw new Error("Invalid module size");
+                }
+                var topDimension = Math.round(distance(topLeft, topRight) / moduleSize);
+                var sideDimension = Math.round(distance(topLeft, bottomLeft) / moduleSize);
+                var dimension = Math.floor((topDimension + sideDimension) / 2) + 7;
+                switch (dimension % 4) {
+                  case 0:
+                    dimension++;
+                    break;
+                  case 2:
+                    dimension--;
+                    break;
+                }
+                return { dimension, moduleSize };
+              }
+              function countBlackWhiteRunTowardsPoint(origin, end, matrix, length2) {
+                var switchPoints = [{ x: Math.floor(origin.x), y: Math.floor(origin.y) }];
+                var steep = Math.abs(end.y - origin.y) > Math.abs(end.x - origin.x);
+                var fromX;
+                var fromY;
+                var toX;
+                var toY;
+                if (steep) {
+                  fromX = Math.floor(origin.y);
+                  fromY = Math.floor(origin.x);
+                  toX = Math.floor(end.y);
+                  toY = Math.floor(end.x);
+                } else {
+                  fromX = Math.floor(origin.x);
+                  fromY = Math.floor(origin.y);
+                  toX = Math.floor(end.x);
+                  toY = Math.floor(end.y);
+                }
+                var dx = Math.abs(toX - fromX);
+                var dy = Math.abs(toY - fromY);
+                var error = Math.floor(-dx / 2);
+                var xStep = fromX < toX ? 1 : -1;
+                var yStep = fromY < toY ? 1 : -1;
+                var currentPixel = true;
+                for (var x = fromX, y = fromY; x !== toX + xStep; x += xStep) {
+                  var realX = steep ? y : x;
+                  var realY = steep ? x : y;
+                  if (matrix.get(realX, realY) !== currentPixel) {
+                    currentPixel = !currentPixel;
+                    switchPoints.push({ x: realX, y: realY });
+                    if (switchPoints.length === length2 + 1) {
+                      break;
+                    }
+                  }
+                  error += dy;
+                  if (error > 0) {
+                    if (y === toY) {
+                      break;
+                    }
+                    y += yStep;
+                    error -= dx;
+                  }
+                }
+                var distances = [];
+                for (var i = 0; i < length2; i++) {
+                  if (switchPoints[i] && switchPoints[i + 1]) {
+                    distances.push(distance(switchPoints[i], switchPoints[i + 1]));
+                  } else {
+                    distances.push(0);
+                  }
+                }
+                return distances;
+              }
+              function countBlackWhiteRun(origin, end, matrix, length2) {
+                var _a;
+                var rise = end.y - origin.y;
+                var run = end.x - origin.x;
+                var towardsEnd = countBlackWhiteRunTowardsPoint(origin, end, matrix, Math.ceil(length2 / 2));
+                var awayFromEnd = countBlackWhiteRunTowardsPoint(origin, { x: origin.x - run, y: origin.y - rise }, matrix, Math.ceil(length2 / 2));
+                var middleValue = towardsEnd.shift() + awayFromEnd.shift() - 1;
+                return (_a = awayFromEnd.concat(middleValue)).concat.apply(_a, towardsEnd);
+              }
+              function scoreBlackWhiteRun(sequence, ratios) {
+                var averageSize = sum(sequence) / sum(ratios);
+                var error = 0;
+                ratios.forEach(function(ratio, i) {
+                  error += Math.pow(sequence[i] - ratio * averageSize, 2);
+                });
+                return { averageSize, error };
+              }
+              function scorePattern(point, ratios, matrix) {
+                try {
+                  var horizontalRun = countBlackWhiteRun(point, { x: -1, y: point.y }, matrix, ratios.length);
+                  var verticalRun = countBlackWhiteRun(point, { x: point.x, y: -1 }, matrix, ratios.length);
+                  var topLeftPoint = {
+                    x: Math.max(0, point.x - point.y) - 1,
+                    y: Math.max(0, point.y - point.x) - 1
+                  };
+                  var topLeftBottomRightRun = countBlackWhiteRun(point, topLeftPoint, matrix, ratios.length);
+                  var bottomLeftPoint = {
+                    x: Math.min(matrix.width, point.x + point.y) + 1,
+                    y: Math.min(matrix.height, point.y + point.x) + 1
+                  };
+                  var bottomLeftTopRightRun = countBlackWhiteRun(point, bottomLeftPoint, matrix, ratios.length);
+                  var horzError = scoreBlackWhiteRun(horizontalRun, ratios);
+                  var vertError = scoreBlackWhiteRun(verticalRun, ratios);
+                  var diagDownError = scoreBlackWhiteRun(topLeftBottomRightRun, ratios);
+                  var diagUpError = scoreBlackWhiteRun(bottomLeftTopRightRun, ratios);
+                  var ratioError = Math.sqrt(horzError.error * horzError.error + vertError.error * vertError.error + diagDownError.error * diagDownError.error + diagUpError.error * diagUpError.error);
+                  var avgSize = (horzError.averageSize + vertError.averageSize + diagDownError.averageSize + diagUpError.averageSize) / 4;
+                  var sizeError = (Math.pow(horzError.averageSize - avgSize, 2) + Math.pow(vertError.averageSize - avgSize, 2) + Math.pow(diagDownError.averageSize - avgSize, 2) + Math.pow(diagUpError.averageSize - avgSize, 2)) / avgSize;
+                  return ratioError + sizeError;
+                } catch (_a) {
+                  return Infinity;
+                }
+              }
+              function recenterLocation(matrix, p) {
+                var leftX = Math.round(p.x);
+                while (matrix.get(leftX, Math.round(p.y))) {
+                  leftX--;
+                }
+                var rightX = Math.round(p.x);
+                while (matrix.get(rightX, Math.round(p.y))) {
+                  rightX++;
+                }
+                var x = (leftX + rightX) / 2;
+                var topY = Math.round(p.y);
+                while (matrix.get(Math.round(x), topY)) {
+                  topY--;
+                }
+                var bottomY = Math.round(p.y);
+                while (matrix.get(Math.round(x), bottomY)) {
+                  bottomY++;
+                }
+                var y = (topY + bottomY) / 2;
+                return { x, y };
+              }
+              function locate(matrix) {
+                var finderPatternQuads = [];
+                var activeFinderPatternQuads = [];
+                var alignmentPatternQuads = [];
+                var activeAlignmentPatternQuads = [];
+                var _loop_1 = function(y2) {
+                  var length_1 = 0;
+                  var lastBit = false;
+                  var scans = [0, 0, 0, 0, 0];
+                  var _loop_2 = function(x2) {
+                    var v = matrix.get(x2, y2);
+                    if (v === lastBit) {
+                      length_1++;
+                    } else {
+                      scans = [scans[1], scans[2], scans[3], scans[4], length_1];
+                      length_1 = 1;
+                      lastBit = v;
+                      var averageFinderPatternBlocksize = sum(scans) / 7;
+                      var validFinderPattern = Math.abs(scans[0] - averageFinderPatternBlocksize) < averageFinderPatternBlocksize && Math.abs(scans[1] - averageFinderPatternBlocksize) < averageFinderPatternBlocksize && Math.abs(scans[2] - 3 * averageFinderPatternBlocksize) < 3 * averageFinderPatternBlocksize && Math.abs(scans[3] - averageFinderPatternBlocksize) < averageFinderPatternBlocksize && Math.abs(scans[4] - averageFinderPatternBlocksize) < averageFinderPatternBlocksize && !v;
+                      var averageAlignmentPatternBlocksize = sum(scans.slice(-3)) / 3;
+                      var validAlignmentPattern = Math.abs(scans[2] - averageAlignmentPatternBlocksize) < averageAlignmentPatternBlocksize && Math.abs(scans[3] - averageAlignmentPatternBlocksize) < averageAlignmentPatternBlocksize && Math.abs(scans[4] - averageAlignmentPatternBlocksize) < averageAlignmentPatternBlocksize && v;
+                      if (validFinderPattern) {
+                        var endX_1 = x2 - scans[3] - scans[4];
+                        var startX_1 = endX_1 - scans[2];
+                        var line2 = { startX: startX_1, endX: endX_1, y: y2 };
+                        var matchingQuads = activeFinderPatternQuads.filter(function(q) {
+                          return startX_1 >= q.bottom.startX && startX_1 <= q.bottom.endX || endX_1 >= q.bottom.startX && startX_1 <= q.bottom.endX || startX_1 <= q.bottom.startX && endX_1 >= q.bottom.endX && (scans[2] / (q.bottom.endX - q.bottom.startX) < MAX_QUAD_RATIO && scans[2] / (q.bottom.endX - q.bottom.startX) > MIN_QUAD_RATIO);
+                        });
+                        if (matchingQuads.length > 0) {
+                          matchingQuads[0].bottom = line2;
+                        } else {
+                          activeFinderPatternQuads.push({ top: line2, bottom: line2 });
+                        }
+                      }
+                      if (validAlignmentPattern) {
+                        var endX_2 = x2 - scans[4];
+                        var startX_2 = endX_2 - scans[3];
+                        var line2 = { startX: startX_2, y: y2, endX: endX_2 };
+                        var matchingQuads = activeAlignmentPatternQuads.filter(function(q) {
+                          return startX_2 >= q.bottom.startX && startX_2 <= q.bottom.endX || endX_2 >= q.bottom.startX && startX_2 <= q.bottom.endX || startX_2 <= q.bottom.startX && endX_2 >= q.bottom.endX && (scans[2] / (q.bottom.endX - q.bottom.startX) < MAX_QUAD_RATIO && scans[2] / (q.bottom.endX - q.bottom.startX) > MIN_QUAD_RATIO);
+                        });
+                        if (matchingQuads.length > 0) {
+                          matchingQuads[0].bottom = line2;
+                        } else {
+                          activeAlignmentPatternQuads.push({ top: line2, bottom: line2 });
+                        }
+                      }
+                    }
+                  };
+                  for (var x = -1; x <= matrix.width; x++) {
+                    _loop_2(x);
+                  }
+                  finderPatternQuads.push.apply(finderPatternQuads, activeFinderPatternQuads.filter(function(q) {
+                    return q.bottom.y !== y2 && q.bottom.y - q.top.y >= 2;
+                  }));
+                  activeFinderPatternQuads = activeFinderPatternQuads.filter(function(q) {
+                    return q.bottom.y === y2;
+                  });
+                  alignmentPatternQuads.push.apply(alignmentPatternQuads, activeAlignmentPatternQuads.filter(function(q) {
+                    return q.bottom.y !== y2;
+                  }));
+                  activeAlignmentPatternQuads = activeAlignmentPatternQuads.filter(function(q) {
+                    return q.bottom.y === y2;
+                  });
+                };
+                for (var y = 0; y <= matrix.height; y++) {
+                  _loop_1(y);
+                }
+                finderPatternQuads.push.apply(finderPatternQuads, activeFinderPatternQuads.filter(function(q) {
+                  return q.bottom.y - q.top.y >= 2;
+                }));
+                alignmentPatternQuads.push.apply(alignmentPatternQuads, activeAlignmentPatternQuads);
+                var finderPatternGroups = finderPatternQuads.filter(function(q) {
+                  return q.bottom.y - q.top.y >= 2;
+                }).map(function(q) {
+                  var x = (q.top.startX + q.top.endX + q.bottom.startX + q.bottom.endX) / 4;
+                  var y2 = (q.top.y + q.bottom.y + 1) / 2;
+                  if (!matrix.get(Math.round(x), Math.round(y2))) {
+                    return;
+                  }
+                  var lengths = [q.top.endX - q.top.startX, q.bottom.endX - q.bottom.startX, q.bottom.y - q.top.y + 1];
+                  var size = sum(lengths) / lengths.length;
+                  var score = scorePattern({ x: Math.round(x), y: Math.round(y2) }, [1, 1, 3, 1, 1], matrix);
+                  return { score, x, y: y2, size };
+                }).filter(function(q) {
+                  return !!q;
+                }).sort(function(a, b) {
+                  return a.score - b.score;
+                }).map(function(point, i, finderPatterns) {
+                  if (i > MAX_FINDERPATTERNS_TO_SEARCH) {
+                    return null;
+                  }
+                  var otherPoints = finderPatterns.filter(function(p, ii) {
+                    return i !== ii;
+                  }).map(function(p) {
+                    return { x: p.x, y: p.y, score: p.score + Math.pow(p.size - point.size, 2) / point.size, size: p.size };
+                  }).sort(function(a, b) {
+                    return a.score - b.score;
+                  });
+                  if (otherPoints.length < 2) {
+                    return null;
+                  }
+                  var score = point.score + otherPoints[0].score + otherPoints[1].score;
+                  return { points: [point].concat(otherPoints.slice(0, 2)), score };
+                }).filter(function(q) {
+                  return !!q;
+                }).sort(function(a, b) {
+                  return a.score - b.score;
+                });
+                if (finderPatternGroups.length === 0) {
+                  return null;
+                }
+                var _a = reorderFinderPatterns(finderPatternGroups[0].points[0], finderPatternGroups[0].points[1], finderPatternGroups[0].points[2]), topRight = _a.topRight, topLeft = _a.topLeft, bottomLeft = _a.bottomLeft;
+                var alignment = findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, bottomLeft);
+                var result = [];
+                if (alignment) {
+                  result.push({
+                    alignmentPattern: { x: alignment.alignmentPattern.x, y: alignment.alignmentPattern.y },
+                    bottomLeft: { x: bottomLeft.x, y: bottomLeft.y },
+                    dimension: alignment.dimension,
+                    topLeft: { x: topLeft.x, y: topLeft.y },
+                    topRight: { x: topRight.x, y: topRight.y }
+                  });
+                }
+                var midTopRight = recenterLocation(matrix, topRight);
+                var midTopLeft = recenterLocation(matrix, topLeft);
+                var midBottomLeft = recenterLocation(matrix, bottomLeft);
+                var centeredAlignment = findAlignmentPattern(matrix, alignmentPatternQuads, midTopRight, midTopLeft, midBottomLeft);
+                if (centeredAlignment) {
+                  result.push({
+                    alignmentPattern: { x: centeredAlignment.alignmentPattern.x, y: centeredAlignment.alignmentPattern.y },
+                    bottomLeft: { x: midBottomLeft.x, y: midBottomLeft.y },
+                    topLeft: { x: midTopLeft.x, y: midTopLeft.y },
+                    topRight: { x: midTopRight.x, y: midTopRight.y },
+                    dimension: centeredAlignment.dimension
+                  });
+                }
+                if (result.length === 0) {
+                  return null;
+                }
+                return result;
+              }
+              exports2.locate = locate;
+              function findAlignmentPattern(matrix, alignmentPatternQuads, topRight, topLeft, bottomLeft) {
+                var _a;
+                var dimension;
+                var moduleSize;
+                try {
+                  _a = computeDimension(topLeft, topRight, bottomLeft, matrix), dimension = _a.dimension, moduleSize = _a.moduleSize;
+                } catch (e) {
+                  return null;
+                }
+                var bottomRightFinderPattern = {
+                  x: topRight.x - topLeft.x + bottomLeft.x,
+                  y: topRight.y - topLeft.y + bottomLeft.y
+                };
+                var modulesBetweenFinderPatterns = (distance(topLeft, bottomLeft) + distance(topLeft, topRight)) / 2 / moduleSize;
+                var correctionToTopLeft = 1 - 3 / modulesBetweenFinderPatterns;
+                var expectedAlignmentPattern = {
+                  x: topLeft.x + correctionToTopLeft * (bottomRightFinderPattern.x - topLeft.x),
+                  y: topLeft.y + correctionToTopLeft * (bottomRightFinderPattern.y - topLeft.y)
+                };
+                var alignmentPatterns = alignmentPatternQuads.map(function(q) {
+                  var x = (q.top.startX + q.top.endX + q.bottom.startX + q.bottom.endX) / 4;
+                  var y = (q.top.y + q.bottom.y + 1) / 2;
+                  if (!matrix.get(Math.floor(x), Math.floor(y))) {
+                    return;
+                  }
+                  var lengths = [q.top.endX - q.top.startX, q.bottom.endX - q.bottom.startX, q.bottom.y - q.top.y + 1];
+                  sum(lengths) / lengths.length;
+                  var sizeScore = scorePattern({ x: Math.floor(x), y: Math.floor(y) }, [1, 1, 1], matrix);
+                  var score = sizeScore + distance({ x, y }, expectedAlignmentPattern);
+                  return { x, y, score };
+                }).filter(function(v) {
+                  return !!v;
+                }).sort(function(a, b) {
+                  return a.score - b.score;
+                });
+                var alignmentPattern = modulesBetweenFinderPatterns >= 15 && alignmentPatterns.length ? alignmentPatterns[0] : expectedAlignmentPattern;
+                return { alignmentPattern, dimension };
+              }
+            })
+            /******/
+          ])["default"]
+        );
+      });
+    })(jsQR$2);
+    return jsQR$2.exports;
+  }
+  var jsQRExports = requireJsQR();
+  const jsQR = /* @__PURE__ */ getDefaultExportFromCjs(jsQRExports);
+  const LONG_SIDE = 1200;
+  const SMALL_SIDE = 480;
+  const QUICK_SIDE = 800;
+  let detector = null;
+  function nativeDetector() {
+    detector ??= (async () => {
+      const Native = globalThis.BarcodeDetector;
+      if (!Native) return null;
+      try {
+        const formats = await Native.getSupportedFormats?.() ?? [];
+        return formats.includes("qr_code") ? new Native() : null;
+      } catch {
+        return null;
+      }
+    })();
+    return detector;
+  }
+  function draw(source, width, height, crop, longSide) {
+    const area = crop ?? { x: 0, y: 0, width, height };
+    const scale = Math.min(1, longSide / Math.max(area.width, area.height));
+    const w = Math.max(1, Math.round(area.width * scale));
+    const h = Math.max(1, Math.round(area.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const context = canvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return null;
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, w, h);
+    context.drawImage(source, area.x, area.y, area.width, area.height, 0, 0, w, h);
+    return context.getImageData(0, 0, w, h);
+  }
+  function padded(image) {
+    const pad = Math.max(8, Math.round(Math.max(image.width, image.height) * 0.05));
+    const width = image.width + pad * 2;
+    const height = image.height + pad * 2;
+    const out = new ImageData(width, height);
+    out.data.fill(255);
+    for (let y = 0; y < image.height; y += 1) {
+      out.data.set(image.data.subarray(y * image.width * 4, (y + 1) * image.width * 4), ((y + pad) * width + pad) * 4);
+    }
+    return out;
+  }
+  async function findCodes(source, width, height, options = {}) {
+    const native2 = await nativeDetector();
+    if (native2) {
+      try {
+        const image = draw(source, width, height, options.crop, options.quick ? QUICK_SIDE : LONG_SIDE * 2);
+        if (image) {
+          const found = await native2.detect(image);
+          const unique = new Map(found.map((code2) => [code2.rawValue, code2.format]));
+          if (unique.size) return [...unique].map(([text2, format2]) => ({ text: text2, format: format2 }));
+          if (options.quick) return [];
+        }
+      } catch {
+      }
+    }
+    const sizes = options.quick ? [QUICK_SIDE] : [LONG_SIDE, SMALL_SIDE];
+    for (const side of sizes) {
+      const image = draw(source, width, height, options.crop, side);
+      if (!image) return [];
+      const looked = options.crop ? padded(image) : image;
+      const code2 = jsQR(looked.data, looked.width, looked.height, {
+        inversionAttempts: options.quick ? "dontInvert" : "attemptBoth"
+      });
+      if (code2?.data) return [{ text: code2.data, format: "qr_code" }];
+      if (Math.max(width, height) <= side) break;
+    }
+    return [];
+  }
+  const OPENS = /* @__PURE__ */ new Set(["http:", "https:", "mailto:", "tel:", "sms:"]);
+  const BARE_HOST = /^(?:www\.)?[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)*\.[a-z]{2,63}(?:[/:?#]\S*)?$/i;
+  function wifiField(body2, key) {
+    let at = 0;
+    while (at < body2.length) {
+      let end = at;
+      let value = "";
+      while (end < body2.length && body2[end] !== ";") {
+        if (body2[end] === "\\" && end + 1 < body2.length) {
+          value += body2[end + 1];
+          end += 2;
+        } else {
+          value += body2[end];
+          end += 1;
+        }
+      }
+      const colon = value.indexOf(":");
+      if (colon > 0 && value.slice(0, colon).toUpperCase() === key) return value.slice(colon + 1);
+      at = end + 1;
+    }
+    return null;
+  }
+  function opensUnseen(reading) {
+    return reading.kind === "link" && /^https?:/.test(reading.href) && reading.warnings.length === 0;
+  }
+  function readCode(raw) {
+    const text2 = raw.trim();
+    if (/^WIFI:/i.test(text2)) {
+      const body2 = text2.slice(5);
+      const ssid = wifiField(body2, "S");
+      if (ssid !== null) {
+        return {
+          kind: "wifi",
+          ssid,
+          password: wifiField(body2, "P") ?? "",
+          security: (wifiField(body2, "T") ?? "").toUpperCase() || "nopass",
+          hidden: (wifiField(body2, "H") ?? "").toLowerCase() === "true"
+        };
+      }
+    }
+    if (/\s/.test(text2)) return { kind: "text", text: text2 };
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(text2)?.[1]?.toLowerCase();
+    const explicit = scheme !== void 0 && (text2.includes("://") || OPENS.has(`${scheme}:`));
+    let candidate2 = text2;
+    if (!explicit && BARE_HOST.test(text2)) candidate2 = `https://${text2}`;
+    else if (!scheme) return { kind: "text", text: text2 };
+    let url;
+    try {
+      url = new URL(candidate2);
+    } catch {
+      return { kind: "text", text: text2 };
+    }
+    if (!OPENS.has(url.protocol)) return { kind: "text", text: text2, scheme: url.protocol.slice(0, -1) };
+    const warnings = [];
+    const web = url.protocol === "http:" || url.protocol === "https:";
+    if (web) {
+      if (url.username || url.password) warnings.push("credentials");
+      if (url.hostname.split(".").some((label) => label.startsWith("xn--"))) warnings.push("punycode");
+      if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(url.hostname) || url.hostname.startsWith("[")) warnings.push("ip");
+      if (url.protocol === "http:") warnings.push("insecure");
+    }
+    return {
+      kind: "link",
+      href: url.href,
+      host: web ? url.host : url.href.slice(url.protocol.length).split("?")[0] ?? "",
+      warnings
+    };
   }
   const AD_WORDS = /* @__PURE__ */ new Set([
     "ad",
@@ -5334,10 +8489,10 @@
       }
     }
   }
-  function drawReflowedParagraph(draw, block, settings, room) {
+  function drawReflowedParagraph(draw2, block, settings, room) {
     const geometry = block.geometry;
     if (!geometry || geometry.w <= 0 || geometry.h <= 0) return;
-    const { ctx, width, height, fontFamily, fontWeight } = draw;
+    const { ctx, width, height, fontFamily, fontWeight } = draw2;
     const box = fitInside(
       {
         cx: (room.left + room.right) / 2,
@@ -5374,10 +8529,10 @@
       boxW,
       boxH,
       perCharacter,
-      draw.maxFontPx
+      draw2.maxFontPx
     );
-    const least = settings.keepMinSize ? Math.max(MIN_FONT_SIZE, draw.minFontPx) : MIN_FONT_SIZE;
-    let fontSize = Math.max(size, draw.minFontPx);
+    const least = settings.keepMinSize ? Math.max(MIN_FONT_SIZE, draw2.minFontPx) : MIN_FONT_SIZE;
+    let fontSize = Math.max(size, draw2.minFontPx);
     setFont(fontSize);
     let lines = wrapText(measure, text2, boxW, perCharacter);
     const widest = widestOf(lines);
@@ -5400,7 +8555,7 @@
     const blockH = lines.length * lineHeight;
     if (blockW > boxW || blockH > boxH) {
       nudgeInside(
-        draw,
+        draw2,
         { w: blockW, h: blockH },
         { cx: box.cx, cy: box.cy, angle: geometry.angle, rtl: isRtl(block) }
       );
@@ -5483,27 +8638,27 @@
     );
     return mask ? { mask, x, y, scaleX, scaleY } : null;
   }
-  function drawShapedParagraph(draw, block, settings, shape, frame2) {
+  function drawShapedParagraph(draw2, block, settings, shape, frame2) {
     const style = block.lines[0];
     const text2 = block.translation.trim();
     if (!style || !text2) return false;
-    const { ctx, fontFamily, fontWeight } = draw;
+    const { ctx, fontFamily, fontWeight } = draw2;
     const spacing = settings.lineSpacing > 0 ? settings.lineSpacing : 1.25;
     const measure = (candidate2) => ctx.measureText(candidate2).width;
     const setFont = (px2) => {
       ctx.font = fontOf(px2, fontFamily, fontWeight);
     };
     const heights = block.lines.flatMap(
-      (line2) => line2.geometry ? [Math.min(line2.geometry.w * draw.width, line2.geometry.h * draw.height)] : []
+      (line2) => line2.geometry ? [Math.min(line2.geometry.w * draw2.width, line2.geometry.h * draw2.height)] : []
     ).sort((a, b) => a - b);
     const sourceSize2 = heights[heights.length >> 1] ?? 0;
-    const ceiling = sourceSize2 > 0 ? Math.min(draw.maxFontPx, Math.max(sourceSize2 * MAX_UPSCALE, draw.minFontPx)) : draw.maxFontPx;
+    const ceiling = sourceSize2 > 0 ? Math.min(draw2.maxFontPx, Math.max(sourceSize2 * MAX_UPSCALE, draw2.minFontPx)) : draw2.maxFontPx;
     ctx.save();
     ctx.translate(frame2.x, frame2.y);
     ctx.rotate(frame2.angle * DEG);
     ctx.direction = isRtl(block) ? "rtl" : "ltr";
     const fit = fitShaped(setFont, measure, text2, shape, spacing, wrapsPerCharacter(block), ceiling);
-    if (!fit || fit.size < draw.minFontPx && (!settings.fitToBox || settings.keepMinSize)) {
+    if (!fit || fit.size < draw2.minFontPx && (!settings.fitToBox || settings.keepMinSize)) {
       ctx.restore();
       return false;
     }
@@ -5522,8 +8677,8 @@
     ctx.restore();
     return true;
   }
-  function eraseTextArea(draw, block, settings) {
-    const { ctx, width, height } = draw;
+  function eraseTextArea(draw2, block, settings) {
+    const { ctx, width, height } = draw2;
     const points = [];
     let thinnest = Infinity;
     for (const line2 of block.lines) {
@@ -5537,7 +8692,7 @@
     const pad = Number.isFinite(thinnest) ? thinnest * settings.hullPadding : 0;
     fillHull(ctx, convexHull(points), settings.fillColor || argbToCss(style.bgColor), pad);
   }
-  function nudgeInside(draw, box, line2) {
+  function nudgeInside(draw2, box, line2) {
     const radians = line2.angle * DEG;
     const cos = Math.abs(Math.cos(radians));
     const sin = Math.abs(Math.sin(radians));
@@ -5549,12 +8704,12 @@
       if (centre + half > limit) return limit - half - centre;
       return 0;
     };
-    const dx = shift(line2.cx, halfW, draw.width, line2.rtl);
-    const dy = shift(line2.cy, halfH, draw.height, false);
+    const dx = shift(line2.cx, halfW, draw2.width, line2.rtl);
+    const dy = shift(line2.cy, halfH, draw2.height, false);
     if (dx === 0 && dy === 0) return;
     const c = Math.cos(radians);
     const sn = Math.sin(radians);
-    draw.ctx.translate(dx * c + dy * sn, dy * c - dx * sn);
+    draw2.ctx.translate(dx * c + dy * sn, dy * c - dx * sn);
   }
   const DECODED_PIXELS = 8e6;
   const DECODED_IDLE_MS = 3e4;
@@ -5577,10 +8732,10 @@
     }
     return bitmap;
   }
-  async function drawLine(draw, block, line2, nextLine, settings, backgroundOnly = false, skipBackground = false) {
+  async function drawLine(draw2, block, line2, nextLine, settings, backgroundOnly = false, skipBackground = false) {
     const geometry = line2.geometry;
     if (!geometry || geometry.w <= 0 || geometry.h <= 0) return;
-    const { ctx, width, height, fontFamily, fontWeight } = draw;
+    const { ctx, width, height, fontFamily, fontWeight } = draw2;
     const flat = settings.fillColor || argbToCss(line2.bgColor);
     const boxW = geometry.w * width;
     const boxH = geometry.h * height;
@@ -5612,10 +8767,10 @@
         vertical ? boxH : boxW,
         vertical ? boxW : boxH,
         fontFamily,
-        draw.maxFontPx,
+        draw2.maxFontPx,
         fontWeight
       );
-      const size = Math.max(fitted, draw.minFontPx);
+      const size = Math.max(fitted, draw2.minFontPx);
       ctx.font = fontOf(size, fontFamily, fontWeight);
       ctx.direction = isRtl(block) ? "rtl" : "ltr";
       const fill = settings.textColor || argbToCss(line2.textColor);
@@ -5626,14 +8781,14 @@
       const advance = ctx.measureText(text2).width;
       const drawW = enlarged ? Math.min(Math.max(boxW, advance + size * 0.4), width) : boxW;
       const drawH = enlarged ? Math.min(Math.max(boxH, size * 1.35), height) : boxH;
-      nudgeInside(draw, { w: drawW, h: drawH }, { cx, cy, angle: geometry.angle, rtl: isRtl(block) });
+      nudgeInside(draw2, { w: drawW, h: drawH }, { cx, cy, angle: geometry.angle, rtl: isRtl(block) });
       if (enlarged && settings.drawBackground && !skipBackground) {
         ctx.fillStyle = flat;
         ctx.fillRect(-drawW / 2, -drawH / 2, drawW, drawH);
       }
       ctx.translate(-drawW / 2, -drawH / 2);
       if (vertical) {
-        drawVertical(draw, text2, drawW, drawH, size, fill, outline, outlineColor);
+        drawVertical(draw2, text2, drawW, drawH, size, fill, outline, outlineColor);
       } else {
         const justify = justification(block.alignment, isRtl(block), settings.textAlign);
         const advance2 = ctx.measureText(text2).width;
@@ -5670,7 +8825,7 @@
     const fontFamily = settings.fontFamily || "system-ui, -apple-system, sans-serif";
     const canvasPerCssPx = width / Math.max(1, displayedWidth);
     const floorCssPx = settings.mangaMode ? Math.max(settings.minReadablePx, settings.mangaMinPx) : settings.minReadablePx;
-    const draw = {
+    const draw2 = {
       ctx,
       width,
       height,
@@ -5694,10 +8849,10 @@
       const vertical = block.writingDirection === 2;
       const stayVertical = !settings2.mangaMode && shouldStayVertical(block, settings2.verticalText);
       const hull = settings2.drawBackground && (settings2.eraseMode === "hull" || settings2.mangaMode);
-      if (hull) eraseTextArea(draw, block, settings2);
+      if (hull) eraseTextArea(draw2, block, settings2);
       if (edit?.hidden) {
         if (!hull) {
-          for (const line2 of block.lines) await drawLine(draw, block, line2, void 0, settings2, true);
+          for (const line2 of block.lines) await drawLine(draw2, block, line2, void 0, settings2, true);
         }
         continue;
       }
@@ -5707,7 +8862,7 @@
       const lineRects = block.lines.flatMap(
         (line2) => line2.geometry ? [rectOf(line2.geometry, width, height)] : []
       );
-      if (!reflow && !vertical && mode === "auto" && own && lineRects.length >= 2 && draw.minFontPx > 0) {
+      if (!reflow && !vertical && mode === "auto" && own && lineRects.length >= 2 && draw2.minFontPx > 0) {
         const fitted = [];
         const rects = [];
         for (const [i, line2] of block.lines.entries()) {
@@ -5720,14 +8875,14 @@
               line2.geometry.w * width,
               line2.geometry.h * height,
               fontFamily,
-              draw.maxFontPx,
+              draw2.maxFontPx,
               settings2.fontWeight
-            ) : draw.minFontPx
+            ) : draw2.minFontPx
           );
         }
         if (isBubbleColumn(lineRects, own, settings2.mangaMode ? 2 : void 0)) {
-          reflow = bubble = crowdsAtFloor(fitted, draw.minFontPx);
-        } else if (collidesAtFloor(rects, fitted, draw.minFontPx)) {
+          reflow = bubble = crowdsAtFloor(fitted, draw2.minFontPx);
+        } else if (collidesAtFloor(rects, fitted, draw2.minFontPx)) {
           reflow = true;
         }
       }
@@ -5735,8 +8890,8 @@
         const line2 = block.lines[i];
         if (!line2) continue;
         if (reflow) {
-          if (!hull) await drawLine(draw, block, line2, block.lines[i + 1], settings2, true);
-        } else await drawLine(draw, block, line2, block.lines[i + 1], settings2, false, hull);
+          if (!hull) await drawLine(draw2, block, line2, block.lines[i + 1], settings2, true);
+        } else await drawLine(draw2, block, line2, block.lines[i + 1], settings2, false, hull);
       }
       const shifted = reset && own && (edit?.scale !== void 0 || edit?.dx || edit?.dy);
       if (shifted && own) {
@@ -5756,7 +8911,7 @@
           const found = Math.abs(angle) <= UPRIGHT ? findBubble(source, scale, width, height, own, lineRects, others) : null;
           if (found) {
             const shape = maskShape(found.mask, found.x, found.y, found.scaleX, found.scaleY);
-            shaped = drawShapedParagraph(draw, block, settings2, shape, { x: 0, y: 0, angle: 0 });
+            shaped = drawShapedParagraph(draw2, block, settings2, shape, { x: 0, y: 0, angle: 0 });
           } else if (bubble) {
             const room = roomFor(own, others, Math.max(growth, Math.SQRT2), width, height);
             const box = fitInside(
@@ -5771,7 +8926,7 @@
               height
             );
             shaped = drawShapedParagraph(
-              draw,
+              draw2,
               block,
               settings2,
               ellipseShape(0, 0, box.w / 2, box.h / 2),
@@ -5780,7 +8935,7 @@
           }
         }
         if (!shaped) {
-          drawReflowedParagraph(draw, block, settings2, roomFor(own, others, growth, width, height));
+          drawReflowedParagraph(draw2, block, settings2, roomFor(own, others, growth, width, height));
         }
       }
       if (shifted) ctx.restore();
@@ -6113,6 +9268,7 @@
     area: "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2",
     objects: "M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
     text: "M4 7V4h16v3M9 20h6M12 4v16",
+    qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM20 14v.01M14 20h.01M18 18h2v2M18 14v2",
     undo: "M3 7v6h6M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13",
     edit: "M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z",
     download: "M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3",
@@ -6272,7 +9428,7 @@
       y: clamp2(y, view.top, view.height, row2.height, onBottom)
     };
   }
-  const styles = "/* Lives inside a shadow root, so these selectors compete with nothing. The\n   :host is a fixed, click-through, full-viewport layer; everything here is\n   positioned in viewport coordinates.\n\n   The look is shadcn/ui's: zinc neutrals named by role, one radius, hairline\n   borders, a ring on focus. Only the look - there is no framework behind it,\n   because this stylesheet is parsed on every page the script runs on. */\n\n:host {\n  --background: #ffffff;\n  --foreground: #09090b;\n  --muted: #f4f4f5;\n  --muted-foreground: #71717a;\n  --accent: #f4f4f5;\n  --border: #e4e4e7;\n  --input: #d4d4d8;\n  --ring: #a1a1aa;\n  --primary: #18181b;\n  --primary-foreground: #fafafa;\n  --destructive: #dc2626;\n  --success: #059669;\n  --shadow: 0 10px 30px -8px rgba(9, 9, 11, 0.28), 0 2px 6px -2px rgba(9, 9, 11, 0.12);\n  /* 0.5rem, written in pixels: inside a shadow root `rem` is still the page's\n     root font size, and a site that sets that to 10px would shrink every\n     corner and control here with it. */\n  --radius: 8px;\n  /* What the keyboard covers; ui/root.ts keeps it current where it can. */\n  --lt-kb: 0px;\n  /* A hundredth of the viewport, by the best unit this browser has. `svh` is\n     the height with the address bar showing, so a sheet sized by it does not\n     jump when the bar slides away; `dvh` follows the bar. */\n  --lt-svh: 1vh;\n  --lt-dvh: 1vh;\n  /* The backgrounds of our popups, and only those: the menu, the panels, the\n     messages and a tool's bar. ui/root.ts sets --lt-opacity on the host from\n     the \"Popup opacity\" setting. Text and icons are drawn in --foreground and\n     friends, which are never touched, so the words stay solid while what is\n     behind them shows through. Without color-mix the surfaces simply stay\n     opaque: a custom property that fails to compute does not fall back to an\n     earlier declaration, it makes the background transparent, so the mix is\n     only declared where it is known to parse - and only while the setting is\n     below 100, so a fully opaque popup is the plain colour it always was. */\n  --lt-opacity: 100%;\n  --surface: var(--background);\n  --surface-muted: var(--muted);\n\n  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;\n  color: var(--foreground);\n}\n@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  :host([data-translucent]) {\n    --surface: color-mix(in srgb, var(--background) var(--lt-opacity), transparent);\n    --surface-muted: color-mix(in srgb, var(--muted) var(--lt-opacity), transparent);\n  }\n}\n/* A see-through popup over a photograph is a popup over noise, and the blur is\n   what turns the noise back into a tint. Only while it is see-through: a\n   backdrop filter costs a compositing pass under every surface that has one. */\n:host([data-translucent]) .lt-menu,\n:host([data-translucent]) .lt-panel,\n:host([data-translucent]) #lt-toast,\n:host([data-translucent]) .lt-bar {\n  -webkit-backdrop-filter: blur(14px) saturate(1.3);\n  backdrop-filter: blur(14px) saturate(1.3);\n}\n@supports (height: 1dvh) {\n  :host {\n    --lt-svh: 1svh;\n    --lt-dvh: 1dvh;\n  }\n}\n/* Dark by the system unless the setting says light, or dark by the setting:\n   ui/root.ts writes data-theme only for a choice that is not 'auto'. */\n@media (prefers-color-scheme: dark) {\n  :host(:not([data-theme='light'])) {\n    --background: #09090b;\n    --foreground: #fafafa;\n    --muted: #27272a;\n    --muted-foreground: #a1a1aa;\n    --accent: #27272a;\n    --border: #27272a;\n    --input: #3f3f46;\n    --ring: #71717a;\n    --primary: #fafafa;\n    --primary-foreground: #18181b;\n    --destructive: #ef4444;\n    --success: #10b981;\n    --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);\n  }\n}\n:host([data-theme='dark']) {\n  --background: #09090b;\n  --foreground: #fafafa;\n  --muted: #27272a;\n  --muted-foreground: #a1a1aa;\n  --accent: #27272a;\n  --border: #27272a;\n  --input: #3f3f46;\n  --ring: #71717a;\n  --primary: #fafafa;\n  --primary-foreground: #18181b;\n  --destructive: #ef4444;\n  --success: #10b981;\n  --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);\n}\n/* A tint replaces only the primary colour and the focus ring, so it reads the\n   same on either theme. After the theme rules, which have the same\n   specificity. The main button over a picture takes it too: that is where a\n   colour is most often looked for. */\n:host([data-accent='blue']) {\n  --primary: #2563eb;\n  --primary-foreground: #ffffff;\n  --ring: #60a5fa;\n}\n:host([data-accent='violet']) {\n  --primary: #7c3aed;\n  --primary-foreground: #ffffff;\n  --ring: #a78bfa;\n}\n:host([data-accent='green']) {\n  --primary: #15803d;\n  --primary-foreground: #ffffff;\n  --ring: #4ade80;\n}\n:host([data-accent='orange']) {\n  --primary: #c2410c;\n  --primary-foreground: #ffffff;\n  --ring: #fb923c;\n}\n:host([data-accent='rose']) {\n  --primary: #e11d48;\n  --primary-foreground: #ffffff;\n  --ring: #fb7185;\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n.lt-icon {\n  display: block;\n  flex: none;\n  width: 18px;\n}\n.lt-icon-loader {\n  animation: lt-spin 0.9s linear infinite;\n}\n@keyframes lt-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n/* ------------------------------------------------------------- controls */\n\n/* Hung from a corner of the picture by its own matching corner, so the row\n   can be any size: main.ts measures it, sets its width and puts its top-left\n   where that corner lands - moved back onto the screen if it would leave it.\n   The controls are listed corner-first; a right-hand corner reverses them, so\n   the first - the main one - is the one in the corner whichever side that is.\n   A row wider than the screen wraps, and for a bottom corner the lines stack\n   upwards so the main control's line is still the one at the corner. */\n#lt-controls {\n  --lt-ctl: 32px;\n  --lt-idle: 1;\n  position: absolute;\n  z-index: 1;\n  display: flex;\n  flex-direction: row-reverse;\n  flex-wrap: wrap;\n  gap: 4px;\n  pointer-events: none;\n}\n#lt-controls[data-corner='br'] {\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-corner='tl'] {\n  flex-direction: row;\n}\n#lt-controls[data-corner='bl'] {\n  flex-direction: row;\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-size='s'] {\n  --lt-ctl: 28px;\n}\n#lt-controls[data-size='l'] {\n  --lt-ctl: 40px;\n}\n.lt-ctl {\n  flex: none;\n  width: var(--lt-ctl);\n  height: var(--lt-ctl);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  /* These sit on somebody's photograph, not on a surface of ours, so they do\n     not follow the theme: dark glass reads on any picture. */\n  background: rgba(9, 9, 11, 0.72);\n  color: #fafafa;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  border-radius: var(--radius);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);\n  -webkit-backdrop-filter: blur(6px);\n  backdrop-filter: blur(6px);\n  opacity: 0;\n  transform: scale(0.92);\n  pointer-events: none;\n  cursor: pointer;\n  transition: opacity 0.15s, transform 0.15s, background 0.15s;\n  -webkit-tap-highlight-color: transparent;\n}\n/* With its name beside the icon a control is as wide as the name. */\n.lt-ctl.lt-labelled {\n  width: auto;\n  padding: 0 10px 0 8px;\n  font-size: 13px;\n  font-weight: 500;\n  white-space: nowrap;\n}\n#lt-controls.lt-on .lt-main,\n/* A beat after the main button, so a passing cursor does not summon the row. */\n#lt-controls.lt-on.lt-extras .lt-ctl {\n  opacity: var(--lt-idle);\n  transform: none;\n  pointer-events: auto;\n}\n/* Dimmed until pointed at, when that was asked for; solid under the cursor. */\n#lt-controls.lt-on:hover .lt-main,\n#lt-controls.lt-on.lt-extras:hover .lt-ctl {\n  opacity: 1;\n}\n.lt-ctl:hover {\n  background: rgba(9, 9, 11, 0.92);\n}\n/* Held down, and on a touch screen a long press: the browser must not take\n   either for a scroll or a text selection. */\n.lt-main {\n  touch-action: none;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Held down to look at the original: the button says so with a ring. */\n.lt-main.lt-peeking {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);\n}\n.lt-main .lt-icon-loader,\n.lt-main.lt-busy .lt-icon:not(.lt-icon-loader) {\n  display: none;\n}\n.lt-main.lt-busy .lt-icon-loader {\n  display: block;\n}\n.lt-ctl.lt-active {\n  background: var(--success);\n  border-color: transparent;\n}\n.lt-main.lt-error {\n  background: var(--destructive);\n  border-color: transparent;\n}\n\n/* -------------------------------------------------------- buttons, fields */\n\n.lt-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  height: 36px;\n  padding: 0 14px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  text-decoration: none;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-btn:hover {\n  background: var(--accent);\n}\n.lt-btn.lt-primary {\n  color: var(--primary-foreground);\n  background: var(--primary);\n  border-color: transparent;\n}\n.lt-btn.lt-primary:hover {\n  opacity: 0.9;\n}\n.lt-btn.lt-ghost {\n  border-color: transparent;\n  box-shadow: none;\n  background: transparent;\n}\n.lt-btn.lt-ghost:hover {\n  background: var(--accent);\n}\n.lt-btn.lt-square {\n  width: 36px;\n  padding: 0;\n  flex: none;\n}\n.lt-btn:disabled {\n  opacity: 0.5;\n  pointer-events: none;\n}\n.lt-btn.lt-small {\n  height: 28px;\n  padding: 0 10px;\n  font-size: 12px;\n}\n.lt-btn[hidden],\n.lt-reset[hidden] {\n  display: none;\n}\n.lt-btn:focus-visible,\n.lt-x:focus-visible,\n.lt-tab:focus-visible,\n.lt-reset:focus-visible,\n.lt-dot:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n.lt-input {\n  height: 36px;\n  min-width: 0;\n  width: 100%;\n  padding: 0 12px;\n  font: inherit;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--input);\n  border-radius: calc(var(--radius) - 2px);\n  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);\n}\n.lt-input::placeholder {\n  color: var(--muted-foreground);\n}\n.lt-input:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n}\n/* A checkbox is a switch. The knob is a gradient, not a pseudo-element: an\n   input has no ::before in every engine, and a background it always has. */\n.lt-input[type='checkbox'] {\n  -webkit-appearance: none;\n  appearance: none;\n  flex: none;\n  justify-self: end;\n  width: 36px;\n  height: 20px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  border-radius: 999px;\n  box-shadow: none;\n  cursor: pointer;\n  background-color: var(--input);\n  background-image: radial-gradient(circle at 10px 50%, #fff 0 7px, transparent 7.5px);\n  transition: background-color 0.15s;\n}\n.lt-input[type='checkbox']:checked {\n  background-color: var(--primary);\n  background-image: radial-gradient(circle at calc(100% - 10px) 50%, var(--primary-foreground) 0 7px, transparent 7.5px);\n}\n.lt-input[type='checkbox']:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n/* ----------------------------------------------------------------- menu */\n\n.lt-menu {\n  position: absolute;\n  z-index: 4;\n  width: 260px;\n  padding: 4px;\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-height: 36px;\n  padding: 6px 10px;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 4px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-menu-item .lt-icon {\n  color: var(--muted-foreground);\n}\n/* The item the keyboard is on is highlighted like the one the cursor is on,\n   not ringed: the first item is focused when the menu opens, and a ring there\n   reads as a selection nobody made. */\n.lt-menu-item:hover:not(:disabled),\n.lt-menu-item:focus-visible {\n  background: var(--accent);\n  outline: none;\n}\n.lt-menu-item:disabled {\n  color: var(--muted-foreground);\n  opacity: 0.6;\n  cursor: default;\n}\n.lt-menu-rule {\n  height: 1px;\n  margin: 4px -4px;\n  background: var(--border);\n}\n/* The item and the field under it are one thing to ask. */\n.lt-field-row {\n  display: flex;\n  gap: 6px;\n  padding: 2px 6px 6px 38px;\n}\n\n/* A sheet has to sit on something that takes the press meant to dismiss it. */\n.lt-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-menu.lt-sheet {\n  left: 0;\n  right: 0;\n  bottom: var(--lt-kb);\n  width: auto;\n  max-width: 560px;\n  margin: 0 auto;\n  max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))\n    max(8px, env(safe-area-inset-left, 0px));\n  border-width: 1px 0 0;\n  border-radius: 14px 14px 0 0;\n}\n/* The handle a sheet is expected to have; it says \"this slides\", nothing more. */\n.lt-menu.lt-sheet::before {\n  content: '';\n  flex: none;\n  align-self: center;\n  width: 40px;\n  height: 4px;\n  margin: 0 0 6px;\n  border-radius: 2px;\n  background: var(--input);\n}\n.lt-sheet .lt-menu-item {\n  min-height: 48px;\n  padding: 8px 12px;\n  gap: 14px;\n  font-size: 16px;\n}\n.lt-sheet .lt-menu-item .lt-icon {\n  width: 20px;\n  height: 20px;\n}\n.lt-sheet .lt-field-row {\n  padding: 2px 8px 8px 46px;\n}\n.lt-sheet .lt-menu-rule {\n  margin: 4px 0;\n}\n\n/* ---------------------------------------------------------------- toast */\n\n#lt-toast {\n  position: absolute;\n  z-index: 6;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(520px, calc(100% - 24px));\n  padding: 10px 14px;\n  font-size: 13px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: none;\n  opacity: 0;\n  visibility: hidden;\n  transition: opacity 0.2s, visibility 0.2s;\n}\n#lt-toast.lt-show {\n  opacity: 1;\n  visibility: visible;\n}\n/* A message with a link in it is something to press. */\n#lt-toast.lt-show.lt-has-link {\n  pointer-events: auto;\n  padding: 8px 8px 8px 14px;\n}\n#lt-toast > span {\n  flex: 1;\n  min-width: 0;\n}\n/* An address shown because it could not be opened: one line, cut short, and\n   selectable for a host where copying is out of reach too. */\n.lt-url {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 11px;\n  user-select: text;\n  -webkit-user-select: text;\n}\n/* While a tool's bar has the bottom of the screen, messages go to the top. */\n:host([data-tool]) #lt-toast {\n  bottom: auto;\n  top: calc(12px + env(safe-area-inset-top, 0px));\n}\n\n/* --------------------------------------------------------------- panels */\n\n.lt-panel-backdrop {\n  position: absolute;\n  inset: 0;\n  z-index: 5;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-panel {\n  width: min(560px, 92vw);\n  max-height: calc(var(--lt-dvh) * 86);\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  overflow: hidden;\n}\n.lt-panel-head,\n.lt-panel-foot {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 18px;\n  flex: none;\n}\n.lt-panel-head {\n  border-bottom: 1px solid var(--border);\n  justify-content: space-between;\n  font-size: 15px;\n  font-weight: 600;\n  padding-right: 10px;\n}\n.lt-panel-foot {\n  border-top: 1px solid var(--border);\n}\n.lt-spacer {\n  flex: 1;\n}\n.lt-panel-body {\n  padding: 8px 18px 16px;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.lt-x {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n}\n.lt-x:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n\n/* ------------------------------------------------------ settings window */\n\n/* A header, the tabs, the fields and a footer. The tabs are a strip along the\n   top by default - which is what a phone and a narrow window get - and become\n   a rail down the left side where there is room for one (see below). */\n.lt-settings-main {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n.lt-settings .lt-panel-head {\n  gap: 12px;\n}\n.lt-settings .lt-panel-head strong {\n  flex: none;\n}\n.lt-search {\n  flex: 1;\n  max-width: 320px;\n  margin-left: auto;\n}\n.lt-search[hidden] {\n  display: none;\n}\n.lt-tabs {\n  flex: none;\n  display: flex;\n  gap: 4px;\n  padding: 8px 14px;\n  overflow-x: auto;\n  overscroll-behavior: contain;\n  border-bottom: 1px solid var(--border);\n  /* The strip scrolls under a finger; a bar across it would only be noise. */\n  scrollbar-width: none;\n}\n.lt-tabs::-webkit-scrollbar {\n  display: none;\n}\n.lt-tab {\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 32px;\n  padding: 0 12px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-tab:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-tab[aria-selected='true'] {\n  color: var(--foreground);\n  background: var(--surface-muted);\n}\n.lt-settings .lt-panel-body {\n  flex: 1;\n  min-height: 0;\n  padding-top: 4px;\n}\n.lt-pane[hidden],\n.lt-row[hidden],\n.lt-extra[hidden],\n.lt-note[hidden],\n.lt-guard[hidden] {\n  display: none;\n}\n.lt-pane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  min-height: 28px;\n  margin: 10px 0 2px;\n}\n.lt-pane-head h3 {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 600;\n}\n/* One tab at a time needs no heading over it: the tab says where you are.\n   Search results come from several, and each group says which. */\n.lt-settings:not(.lt-searching) .lt-pane-head h3 {\n  visibility: hidden;\n}\n/* ...and with nothing to reset there is nothing in it at all. */\n.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-btn:not([hidden]))) {\n  min-height: 0;\n  height: 0;\n  margin: 0;\n  overflow: hidden;\n}\n.lt-grid {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  column-gap: 28px;\n}\n\n/* A field: its name, the control, and a line about what it does. Stacked, so\n   the control gets the full width of its column whatever the name's length. */\n.lt-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  align-content: start;\n  gap: 6px;\n  padding: 9px 0;\n}\n.lt-row.lt-row-check {\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n}\n.lt-label {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 20px;\n  font-weight: 500;\n}\n/* The name is a <label for> its control: pressing it focuses or toggles. */\n.lt-label-text {\n  cursor: pointer;\n}\n.lt-hint {\n  grid-column: 1 / -1;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n/* Back to the default; only there when the value is not the default. */\n.lt-reset {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: 4px;\n  cursor: pointer;\n}\n.lt-reset:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-reset .lt-icon {\n  width: 14px;\n}\n.lt-guard {\n  font-size: 13px;\n  font-weight: 500;\n}\n\n.lt-color,\n.lt-chord-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-swatch {\n  flex: none;\n  width: 36px;\n  height: 36px;\n  padding: 2px;\n  background: var(--background);\n  border: 1px solid var(--input);\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n}\n.lt-swatch.lt-unset {\n  opacity: 0.35;\n}\n.lt-chord {\n  flex: 1;\n  min-width: 0;\n  justify-content: flex-start;\n  font-variant-numeric: tabular-nums;\n}\n.lt-chord.lt-recording {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n  color: var(--muted-foreground);\n}\n\n/* The buttons over a picture, as a list to tick and to drag into order. */\n.lt-order,\n.lt-site-list {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n.lt-order {\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  overflow: hidden;\n}\n.lt-order-item,\n.lt-site {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 40px;\n  padding: 2px 6px 2px 4px;\n  background: var(--background);\n}\n.lt-order-item + .lt-order-item,\n.lt-site + .lt-site {\n  border-top: 1px solid var(--border);\n}\n.lt-order-item.lt-dragging {\n  background: var(--accent);\n}\n/* The handle is the only part that drags, so the rest of the row still\n   scrolls the sheet under a finger. */\n.lt-grip {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 36px;\n  color: var(--muted-foreground);\n  cursor: grab;\n  touch-action: none;\n}\n.lt-order-name {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-order-name .lt-icon {\n  color: var(--muted-foreground);\n}\n.lt-order-moves {\n  display: flex;\n  flex: none;\n}\n.lt-order-moves .lt-btn {\n  width: 32px;\n  height: 32px;\n}\n.lt-site {\n  padding-left: 10px;\n}\n.lt-site-host {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n.lt-site-rule {\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n.lt-version {\n  padding-top: 4px;\n  font-weight: 600;\n}\n.lt-link {\n  display: inline-flex;\n  align-items: center;\n  height: 32px;\n  color: var(--foreground);\n  text-underline-offset: 3px;\n}\n.lt-facts {\n  border-radius: calc(var(--radius) - 2px);\n  padding: 10px 12px;\n}\n\n/* Room for a rail: the tabs go down the left and short fields sit two to a\n   row. Only for a pointer that can aim - a wide tablet keeps the strip. */\n@media (min-width: 900px) and (pointer: fine) {\n  .lt-settings.lt-pro {\n    width: min(960px, 94vw);\n    height: min(720px, calc(var(--lt-dvh) * 88));\n    max-height: none;\n  }\n  .lt-pro .lt-settings-main {\n    flex-direction: row;\n  }\n  .lt-pro .lt-tabs {\n    flex-direction: column;\n    width: 196px;\n    padding: 12px 8px;\n    overflow-x: hidden;\n    overflow-y: auto;\n    border-bottom: 0;\n    border-right: 1px solid var(--border);\n  }\n  .lt-pro .lt-tab {\n    width: 100%;\n    height: 34px;\n  }\n  .lt-pro .lt-panel-body {\n    padding: 4px 24px 20px;\n  }\n  .lt-pro .lt-grid {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .lt-pro .lt-row-wide {\n    grid-column: 1 / -1;\n  }\n}\n\n/* Outline slider with its live sample. */\n.lt-slider {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-slider input[type='range'] {\n  flex: 1;\n  width: auto;\n  height: 24px;\n  padding: 0;\n  border: 0;\n  box-shadow: none;\n  background: transparent;\n  accent-color: var(--primary);\n}\n.lt-readout {\n  min-width: 42px;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n  color: var(--muted-foreground);\n}\n.lt-preview {\n  grid-column: 1 / -1;\n  width: 100%;\n  height: auto;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n  margin-top: 6px;\n}\n\n/* The sample translation on the Appearance tab (ui/preview.ts). Stuck to the\n   top of the scrolling body so it is in view from whichever field is being\n   changed, and opaque whatever the popup opacity is: fields scroll under it. */\n.lt-live {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  margin: 2px 0 6px;\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  /* The body's own padding is above it, and fields would show in that strip. */\n  box-shadow: 0 -6px 0 var(--background);\n}\n.lt-live[hidden] {\n  display: none;\n}\n.lt-live-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 32px;\n  padding: 0 10px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n  cursor: pointer;\n  list-style: none;\n  user-select: none;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-live-head::-webkit-details-marker {\n  display: none;\n}\n.lt-live-head:hover {\n  color: var(--foreground);\n}\n.lt-live-chevron {\n  display: flex;\n  transition: transform 0.15s ease;\n}\n.lt-live:not([open]) .lt-live-chevron {\n  transform: rotate(-90deg);\n}\n.lt-live-body {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 0 10px 10px;\n}\n/* Sized here and not by its bitmap, which changes with the render sharpness.\n   The height gives way as the window does - a phone with its keyboard up has\n   a body a few fields tall, and the sample may not be most of it. 210px is\n   roughly what the header, the tabs and the footer take. */\n.lt-live-canvas {\n  flex: none;\n  display: block;\n  height: clamp(56px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 176px);\n  width: auto;\n  max-width: 100%;\n  aspect-ratio: 20 / 11;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n}\n.lt-live-note {\n  min-width: 0;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n/* A choice that is about where something goes, with a picture of the chosen\n   value (ui/schematics.ts). Tones are classes so the theme colours them. */\n.lt-pick {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-pick .lt-input {\n  flex: 1;\n}\n.lt-sch {\n  flex: none;\n  width: 54px;\n  height: 36px;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  fill: none;\n  stroke: none;\n  stroke-width: 1.5;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.lt-sch-dim {\n  stroke: var(--muted-foreground);\n  stroke-width: 1.25;\n}\n.lt-sch-ink {\n  stroke: currentColor;\n}\n.lt-sch-solid {\n  fill: currentColor;\n}\n.lt-sch-soft {\n  fill: var(--input);\n  stroke: var(--input);\n}\n.lt-sch text {\n  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;\n  text-anchor: middle;\n}\n\n/* The General tab: what is true now, in a card; the interface as two cards. */\n.lt-card {\n  margin: 6px 0 8px;\n  padding: 2px 16px;\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n}\n.lt-card > * + * {\n  border-top: 1px solid var(--border);\n}\n.lt-card > .lt-row {\n  padding: 12px 0;\n}\n.lt-status > .lt-row:first-child .lt-label {\n  font-size: 15px;\n  font-weight: 600;\n}\n.lt-searching .lt-card {\n  padding: 0;\n  border: 0;\n}\n.lt-segmented {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 3px;\n  padding: 3px;\n  background: var(--surface-muted);\n  border-radius: var(--radius);\n}\n.lt-seg {\n  height: 32px;\n  min-width: 0;\n  padding: 0 8px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font: inherit;\n  font-weight: 500;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-seg:hover {\n  color: var(--foreground);\n}\n.lt-seg[aria-checked='true'] {\n  color: var(--foreground);\n  background: var(--background);\n  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.12), 0 0 0 1px var(--border);\n}\n.lt-seg:focus-visible,\n.lt-mode:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n.lt-modes {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 10px;\n}\n.lt-mode {\n  display: grid;\n  align-content: start;\n  gap: 6px;\n  min-width: 0;\n  padding: 12px 14px;\n  font: inherit;\n  text-align: start;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-mode:hover {\n  background: var(--accent);\n}\n.lt-mode[aria-checked='true'] {\n  border-color: var(--primary);\n  box-shadow: 0 0 0 1px var(--primary);\n}\n.lt-mode-title {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-weight: 600;\n}\n.lt-mode-desc {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  line-height: 1.4;\n}\n.lt-quick {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));\n  gap: 8px;\n  padding-top: 6px;\n}\n.lt-quick-btn {\n  justify-content: flex-start;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-quick-btn > span:not(.lt-quick-meta) {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.lt-quick-meta {\n  margin-inline-start: auto;\n  padding-inline-start: 8px;\n  color: var(--muted-foreground);\n  font-size: 12px;\n  font-weight: 400;\n}\n\n/* Section headings. */\n.lt-group {\n  margin: 18px 0 4px;\n  padding-bottom: 6px;\n  border-bottom: 1px solid var(--border);\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n}\n.lt-group:first-child {\n  margin-top: 6px;\n}\n\n/* Menu commands, for a host that has no menu of its own. */\n.lt-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 6px 0 0;\n}\n.lt-note {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  padding-top: 10px;\n}\n\n/* The diagnostics report: fixed width, so columns line up as written. */\n.lt-report {\n  margin: 0;\n  padding: 14px 18px;\n  overflow: auto;\n  white-space: pre-wrap;\n  word-break: break-word;\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--foreground);\n  background: var(--surface-muted);\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n/* ---------------------------------------------------------------- tools */\n\n/* The layer over a picture while an area, an object or words are being\n   chosen. It scrolls by default: a webtoon page is taller than the screen,\n   and a layer that swallowed every pan would strand the reader halfway down\n   it with only the close button for a way out. Only a gesture that has to be\n   a drag locks the page - see the region layer and the words. */\n.lt-tool {\n  position: absolute;\n  z-index: 2;\n  overflow: hidden;\n  background: rgba(9, 9, 11, 0.2);\n  outline: 2px solid rgba(255, 255, 255, 0.85);\n  outline-offset: -2px;\n  pointer-events: auto;\n  touch-action: pan-x pan-y;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Dragging out a rectangle is the whole of this tool; without `none` the\n   finger scrolls the page instead. */\n.lt-tool-region {\n  cursor: crosshair;\n  touch-action: none;\n}\n/* The chosen area is the one part left undimmed; the shadow is the dimming,\n   clipped by the layer so it stops at the picture's edge. */\n.lt-sel {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 4px;\n  box-shadow: 0 0 0 9999px rgba(9, 9, 11, 0.45);\n  pointer-events: none;\n}\n.lt-sel[hidden] {\n  display: none;\n}\n\n/* A dot is 16px to look at and 44px to hit. */\n.lt-dot {\n  position: absolute;\n  width: 44px;\n  height: 44px;\n  margin: -22px 0 0 -22px;\n  padding: 0;\n  background: transparent;\n  border: 0;\n  border-radius: 50%;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-dot::after {\n  content: '';\n  position: absolute;\n  inset: 14px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.55), 0 1px 5px rgba(0, 0, 0, 0.6);\n  transition: transform 0.12s;\n}\n.lt-dot:hover::after,\n.lt-dot:focus-visible::after,\n.lt-dot:active::after {\n  transform: scale(1.3);\n}\n.lt-objbox {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 6px;\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.12s;\n}\n.lt-dot:hover + .lt-objbox,\n.lt-dot:focus-visible + .lt-objbox,\n.lt-dot:active + .lt-objbox {\n  opacity: 1;\n}\n\n/* A stroke that starts on a word is a drag across words and must not pan; one\n   that starts between them scrolls. touch-action is read from where the touch\n   lands, intersected up the tree, and settled before any pointer event - so it\n   has to be on the word itself; setting it from a handler is too late. */\n.lt-word {\n  position: absolute;\n  border-radius: 3px;\n  background: rgba(255, 255, 255, 0.28);\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.45);\n  cursor: pointer;\n  touch-action: none;\n}\n.lt-word.lt-on {\n  background: rgba(56, 189, 248, 0.5);\n  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(9, 9, 11, 0.6);\n}\n\n.lt-bar {\n  position: absolute;\n  z-index: 3;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  width: max-content;\n  max-width: min(720px, calc(100% - 24px));\n  padding: 8px 8px 8px 14px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-bar-text {\n  flex: 1 1 180px;\n  min-width: 0;\n  max-height: 2.9em;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-bar .lt-input {\n  flex: 1 1 200px;\n  width: auto;\n}\n.lt-bar-buttons {\n  display: flex;\n  gap: 6px;\n  margin-left: auto;\n}\n\n/* ------------------------------------------------ a thumb, not a cursor */\n\n/* The same question ui/menu.ts asks. Narrow, or touched: either way the\n   targets are 44px, the fields are 16px so iOS does not zoom into them, and\n   whatever opens does so from the bottom edge, where the thumb already is. */\n@media (max-width: 640px), (pointer: coarse) {\n  /* Never under 44px here, whatever size was chosen: small is a mouse's size. */\n  #lt-controls,\n  #lt-controls[data-size='s'] {\n    --lt-ctl: 44px;\n    gap: 6px;\n  }\n  #lt-controls[data-size='l'] {\n    --lt-ctl: 52px;\n  }\n  .lt-btn,\n  .lt-input {\n    height: 44px;\n  }\n  .lt-btn.lt-square,\n  .lt-x {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-input {\n    font-size: 16px;\n  }\n  .lt-input[type='checkbox'] {\n    width: 44px;\n    height: 26px;\n    background-image: radial-gradient(circle at 13px 50%, #fff 0 10px, transparent 10.5px);\n  }\n  .lt-input[type='checkbox']:checked {\n    background-image: radial-gradient(circle at calc(100% - 13px) 50%, var(--primary-foreground) 0 10px, transparent 10.5px);\n  }\n  .lt-seg {\n    height: 40px;\n  }\n  .lt-slider input[type='range'] {\n    height: 44px;\n  }\n\n  .lt-panel-backdrop {\n    align-items: flex-end;\n  }\n  .lt-panel {\n    width: 100%;\n    max-width: 640px;\n    margin-bottom: var(--lt-kb);\n    max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n    border-width: 1px 0 0;\n    border-radius: 14px 14px 0 0;\n  }\n  .lt-panel-head,\n  .lt-panel-foot {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-head {\n    padding-right: max(6px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-foot {\n    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));\n  }\n  .lt-panel-body {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  /* The settings sheet is as tall as it may be whatever tab is open, so\n     changing tab does not move the strip out from under the thumb. */\n  .lt-settings {\n    height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  }\n  .lt-tabs {\n    padding-left: max(10px, env(safe-area-inset-left, 0px));\n    padding-right: max(10px, env(safe-area-inset-right, 0px));\n  }\n  .lt-tab {\n    height: 44px;\n    padding: 0 14px;\n  }\n  .lt-search {\n    max-width: none;\n  }\n  .lt-reset {\n    width: 32px;\n    height: 32px;\n  }\n  .lt-swatch {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-sch {\n    width: 66px;\n    height: 44px;\n  }\n  /* The title says what it is; the sentence would cost the picture its room. */\n  .lt-live-head {\n    min-height: 40px;\n  }\n  .lt-live-body {\n    justify-content: center;\n  }\n  .lt-live-note {\n    display: none;\n  }\n  .lt-live-canvas {\n    height: clamp(48px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 132px);\n  }\n  .lt-order-item {\n    min-height: 52px;\n  }\n  .lt-grip,\n  .lt-order-moves .lt-btn {\n    width: 40px;\n    height: 44px;\n  }\n  .lt-panel-foot {\n    flex-wrap: wrap;\n  }\n\n  .lt-bar {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    bottom: calc(8px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n    transform: none;\n    width: auto;\n    max-width: none;\n  }\n  .lt-bar .lt-input {\n    flex-basis: 100%;\n  }\n  #lt-toast {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    transform: none;\n    max-width: none;\n    font-size: 14px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .lt-ctl,\n  .lt-live-chevron,\n  #lt-toast,\n  .lt-dot::after,\n  .lt-objbox {\n    transition: none;\n  }\n}\n\n/* --------------------------------------------------------------- quick editor */\n\n.lt-panel.lt-editor {\n  width: min(1080px, 96vw);\n  max-width: none;\n}\n.lt-editor-body {\n  display: flex;\n  gap: 14px;\n  min-height: 0;\n  padding: 12px 18px;\n  overflow: auto;\n  overscroll-behavior: contain;\n}\n.lt-editor-stage {\n  flex: 1 1 auto;\n  min-width: 0;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n}\n.lt-editor-frame {\n  position: relative;\n  display: inline-block;\n  line-height: 0;\n  max-width: 100%;\n  border-radius: var(--radius);\n  overflow: hidden;\n  background: var(--muted);\n  /* A finger dragging a box must not scroll the sheet. */\n  touch-action: none;\n}\n.lt-editor-img {\n  display: block;\n  max-width: 100%;\n  max-height: calc(var(--lt-dvh) * 66);\n  width: auto;\n  height: auto;\n  min-width: 120px;\n  min-height: 80px;\n  user-select: none;\n  -webkit-user-select: none;\n  transition: opacity 0.15s;\n}\n.lt-editor-frame.lt-busy .lt-editor-img {\n  opacity: 0.75;\n}\n.lt-editor-box {\n  position: absolute;\n  margin: 0;\n  padding: 0;\n  min-width: 14px;\n  min-height: 14px;\n  border: 1.5px dashed rgba(255, 255, 255, 0.85);\n  border-radius: 4px;\n  outline: 1px solid rgba(0, 0, 0, 0.45);\n  background: transparent;\n  cursor: grab;\n  touch-action: none;\n}\n.lt-editor-box:hover {\n  background: rgba(59, 130, 246, 0.12);\n}\n.lt-editor-box.lt-edited {\n  border-style: solid;\n  border-color: rgba(250, 204, 21, 0.95);\n}\n.lt-editor-box.lt-off {\n  border-color: rgba(161, 161, 170, 0.9);\n}\n.lt-editor-box.lt-picked {\n  border: 2px solid #3b82f6;\n  background: rgba(59, 130, 246, 0.16);\n  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);\n}\n.lt-editor-box:active {\n  cursor: grabbing;\n}\n.lt-editor-box:focus-visible {\n  outline: 2px solid var(--ring);\n}\n.lt-editor-side {\n  flex: 0 0 280px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n}\n.lt-editor-hint {\n  margin: 0;\n}\n.lt-editor-fields {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.lt-editor-fields[hidden],\n.lt-editor-hint[hidden] {\n  display: none;\n}\n.lt-editor-field {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.lt-editor-field .lt-label {\n  display: flex;\n  justify-content: space-between;\n}\n.lt-editor-value {\n  color: var(--muted-foreground);\n  font-variant-numeric: tabular-nums;\n}\n.lt-editor-text {\n  min-height: 72px;\n  resize: vertical;\n  font: inherit;\n  line-height: 1.4;\n}\n.lt-editor-range {\n  width: 100%;\n  accent-color: var(--primary);\n}\n.lt-editor-colours {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 10px 16px;\n}\n.lt-editor-colour {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.lt-editor-swatch {\n  width: 36px;\n  height: 28px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n}\n.lt-editor-toggles {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n.lt-editor-toggles .lt-btn[aria-pressed='true'] {\n  color: var(--primary-foreground, #fff);\n  background: var(--primary);\n}\n.lt-editor-foot {\n  flex-wrap: wrap;\n}\n\n@media (max-width: 760px), (pointer: coarse) {\n  .lt-panel.lt-editor {\n    width: 100%;\n  }\n  .lt-editor-body {\n    flex-direction: column;\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-editor-side {\n    flex: none;\n  }\n  .lt-editor-img {\n    max-height: calc(var(--lt-svh) * 46 - var(--lt-kb));\n  }\n  .lt-editor-swatch {\n    width: 44px;\n    height: 36px;\n  }\n  .lt-editor-toggles .lt-btn,\n  .lt-editor-foot .lt-btn {\n    min-height: 40px;\n  }\n  /* Two rows: what to do with the picture, then the way out, on the right\n     where the thumb is - not wherever the wrap happens to leave Apply. */\n  .lt-editor-foot .lt-spacer {\n    flex-basis: 100%;\n    height: 0;\n  }\n  .lt-editor-foot .lt-spacer + .lt-btn {\n    margin-left: auto;\n  }\n}\n\n/* The tint swatches in General. Their colours are the tints themselves, not\n   the theme's, so each says what it will do before it is chosen. */\n.lt-swatches {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 2px 0;\n}\n.lt-swatch {\n  --lt-tint: #18181b;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  background: var(--lt-tint);\n  border: 2px solid var(--background);\n  border-radius: 50%;\n  box-shadow: 0 0 0 1px var(--border);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-swatch[data-tint='zinc'] {\n  background: linear-gradient(135deg, #18181b 50%, #fafafa 50%);\n}\n.lt-swatch[data-tint='blue'] {\n  --lt-tint: #2563eb;\n}\n.lt-swatch[data-tint='violet'] {\n  --lt-tint: #7c3aed;\n}\n.lt-swatch[data-tint='green'] {\n  --lt-tint: #15803d;\n}\n.lt-swatch[data-tint='orange'] {\n  --lt-tint: #c2410c;\n}\n.lt-swatch[data-tint='rose'] {\n  --lt-tint: #e11d48;\n}\n.lt-swatch[aria-checked='true'] {\n  box-shadow: 0 0 0 2px var(--foreground);\n}\n.lt-swatch:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 3px;\n}\n/* Translated and failed keep their own colours: they are news, the tint is not. */\n:host([data-accent]) .lt-main:not(.lt-active):not(.lt-error) {\n  background: var(--primary);\n  border-color: transparent;\n}\n@media (hover: none), (pointer: coarse) {\n  .lt-swatch {\n    width: 36px;\n    height: 36px;\n  }\n}\n";
+  const styles = "/* Lives inside a shadow root, so these selectors compete with nothing. The\n   :host is a fixed, click-through, full-viewport layer; everything here is\n   positioned in viewport coordinates.\n\n   The look is shadcn/ui's: zinc neutrals named by role, one radius, hairline\n   borders, a ring on focus. Only the look - there is no framework behind it,\n   because this stylesheet is parsed on every page the script runs on. */\n\n:host {\n  --background: #ffffff;\n  --foreground: #09090b;\n  --muted: #f4f4f5;\n  --muted-foreground: #71717a;\n  --accent: #f4f4f5;\n  --border: #e4e4e7;\n  --input: #d4d4d8;\n  --ring: #a1a1aa;\n  --primary: #18181b;\n  --primary-foreground: #fafafa;\n  --destructive: #dc2626;\n  --success: #059669;\n  --shadow: 0 10px 30px -8px rgba(9, 9, 11, 0.28), 0 2px 6px -2px rgba(9, 9, 11, 0.12);\n  /* 0.5rem, written in pixels: inside a shadow root `rem` is still the page's\n     root font size, and a site that sets that to 10px would shrink every\n     corner and control here with it. */\n  --radius: 8px;\n  /* What the keyboard covers; ui/root.ts keeps it current where it can. */\n  --lt-kb: 0px;\n  /* A hundredth of the viewport, by the best unit this browser has. `svh` is\n     the height with the address bar showing, so a sheet sized by it does not\n     jump when the bar slides away; `dvh` follows the bar. */\n  --lt-svh: 1vh;\n  --lt-dvh: 1vh;\n  /* The backgrounds of our popups, and only those: the menu, the panels, the\n     messages and a tool's bar. ui/root.ts sets --lt-opacity on the host from\n     the \"Popup opacity\" setting. Text and icons are drawn in --foreground and\n     friends, which are never touched, so the words stay solid while what is\n     behind them shows through. Without color-mix the surfaces simply stay\n     opaque: a custom property that fails to compute does not fall back to an\n     earlier declaration, it makes the background transparent, so the mix is\n     only declared where it is known to parse - and only while the setting is\n     below 100, so a fully opaque popup is the plain colour it always was. */\n  --lt-opacity: 100%;\n  --surface: var(--background);\n  --surface-muted: var(--muted);\n\n  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;\n  color: var(--foreground);\n}\n@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  :host([data-translucent]) {\n    --surface: color-mix(in srgb, var(--background) var(--lt-opacity), transparent);\n    --surface-muted: color-mix(in srgb, var(--muted) var(--lt-opacity), transparent);\n  }\n}\n/* A see-through popup over a photograph is a popup over noise, and the blur is\n   what turns the noise back into a tint. Only while it is see-through: a\n   backdrop filter costs a compositing pass under every surface that has one. */\n:host([data-translucent]) .lt-menu,\n:host([data-translucent]) .lt-panel,\n:host([data-translucent]) #lt-toast,\n:host([data-translucent]) .lt-bar {\n  -webkit-backdrop-filter: blur(14px) saturate(1.3);\n  backdrop-filter: blur(14px) saturate(1.3);\n}\n@supports (height: 1dvh) {\n  :host {\n    --lt-svh: 1svh;\n    --lt-dvh: 1dvh;\n  }\n}\n/* Dark by the system unless the setting says light, or dark by the setting:\n   ui/root.ts writes data-theme only for a choice that is not 'auto'. */\n@media (prefers-color-scheme: dark) {\n  :host(:not([data-theme='light'])) {\n    --background: #09090b;\n    --foreground: #fafafa;\n    --muted: #27272a;\n    --muted-foreground: #a1a1aa;\n    --accent: #27272a;\n    --border: #27272a;\n    --input: #3f3f46;\n    --ring: #71717a;\n    --primary: #fafafa;\n    --primary-foreground: #18181b;\n    --destructive: #ef4444;\n    --success: #10b981;\n    --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);\n  }\n}\n:host([data-theme='dark']) {\n  --background: #09090b;\n  --foreground: #fafafa;\n  --muted: #27272a;\n  --muted-foreground: #a1a1aa;\n  --accent: #27272a;\n  --border: #27272a;\n  --input: #3f3f46;\n  --ring: #71717a;\n  --primary: #fafafa;\n  --primary-foreground: #18181b;\n  --destructive: #ef4444;\n  --success: #10b981;\n  --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);\n}\n/* A tint replaces only the primary colour and the focus ring, so it reads the\n   same on either theme. After the theme rules, which have the same\n   specificity. The main button over a picture takes it too: that is where a\n   colour is most often looked for. */\n:host([data-accent='blue']) {\n  --primary: #2563eb;\n  --primary-foreground: #ffffff;\n  --ring: #60a5fa;\n}\n:host([data-accent='violet']) {\n  --primary: #7c3aed;\n  --primary-foreground: #ffffff;\n  --ring: #a78bfa;\n}\n:host([data-accent='green']) {\n  --primary: #15803d;\n  --primary-foreground: #ffffff;\n  --ring: #4ade80;\n}\n:host([data-accent='orange']) {\n  --primary: #c2410c;\n  --primary-foreground: #ffffff;\n  --ring: #fb923c;\n}\n:host([data-accent='rose']) {\n  --primary: #e11d48;\n  --primary-foreground: #ffffff;\n  --ring: #fb7185;\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n.lt-icon {\n  display: block;\n  flex: none;\n  width: 18px;\n}\n.lt-icon-loader {\n  animation: lt-spin 0.9s linear infinite;\n}\n@keyframes lt-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n/* ------------------------------------------------------------- controls */\n\n/* Hung from a corner of the picture by its own matching corner, so the row\n   can be any size: main.ts measures it, sets its width and puts its top-left\n   where that corner lands - moved back onto the screen if it would leave it.\n   The controls are listed corner-first; a right-hand corner reverses them, so\n   the first - the main one - is the one in the corner whichever side that is.\n   A row wider than the screen wraps, and for a bottom corner the lines stack\n   upwards so the main control's line is still the one at the corner. */\n#lt-controls {\n  --lt-ctl: 32px;\n  --lt-idle: 1;\n  position: absolute;\n  z-index: 1;\n  display: flex;\n  flex-direction: row-reverse;\n  flex-wrap: wrap;\n  gap: 4px;\n  pointer-events: none;\n}\n#lt-controls[data-corner='br'] {\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-corner='tl'] {\n  flex-direction: row;\n}\n#lt-controls[data-corner='bl'] {\n  flex-direction: row;\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-size='s'] {\n  --lt-ctl: 28px;\n}\n#lt-controls[data-size='l'] {\n  --lt-ctl: 40px;\n}\n.lt-ctl {\n  flex: none;\n  width: var(--lt-ctl);\n  height: var(--lt-ctl);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  /* These sit on somebody's photograph, not on a surface of ours, so they do\n     not follow the theme: dark glass reads on any picture. */\n  background: rgba(9, 9, 11, 0.72);\n  color: #fafafa;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  border-radius: var(--radius);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);\n  -webkit-backdrop-filter: blur(6px);\n  backdrop-filter: blur(6px);\n  opacity: 0;\n  transform: scale(0.92);\n  pointer-events: none;\n  cursor: pointer;\n  transition: opacity 0.15s, transform 0.15s, background 0.15s;\n  -webkit-tap-highlight-color: transparent;\n}\n/* With its name beside the icon a control is as wide as the name. */\n.lt-ctl.lt-labelled {\n  width: auto;\n  padding: 0 10px 0 8px;\n  font-size: 13px;\n  font-weight: 500;\n  white-space: nowrap;\n}\n#lt-controls.lt-on .lt-main,\n/* A beat after the main button, so a passing cursor does not summon the row. */\n#lt-controls.lt-on.lt-extras .lt-ctl {\n  opacity: var(--lt-idle);\n  transform: none;\n  pointer-events: auto;\n}\n/* Dimmed until pointed at, when that was asked for; solid under the cursor. */\n#lt-controls.lt-on:hover .lt-main,\n#lt-controls.lt-on.lt-extras:hover .lt-ctl {\n  opacity: 1;\n}\n.lt-ctl:hover {\n  background: rgba(9, 9, 11, 0.92);\n}\n/* Held down, and on a touch screen a long press: the browser must not take\n   either for a scroll or a text selection. */\n.lt-main {\n  touch-action: none;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Held down to look at the original: the button says so with a ring. */\n.lt-main.lt-peeking {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);\n}\n.lt-main .lt-icon-loader,\n.lt-main.lt-busy .lt-icon:not(.lt-icon-loader) {\n  display: none;\n}\n.lt-main.lt-busy .lt-icon-loader {\n  display: block;\n}\n.lt-ctl.lt-active {\n  background: var(--success);\n  border-color: transparent;\n}\n.lt-main.lt-error {\n  background: var(--destructive);\n  border-color: transparent;\n}\n/* The scan button that came up because the picture has a code: news, like green. */\n.lt-ctl.lt-found {\n  background: #2563eb;\n  border-color: transparent;\n}\n\n/* -------------------------------------------------------- buttons, fields */\n\n.lt-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  height: 36px;\n  padding: 0 14px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  text-decoration: none;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-btn:hover {\n  background: var(--accent);\n}\n.lt-btn.lt-primary {\n  color: var(--primary-foreground);\n  background: var(--primary);\n  border-color: transparent;\n}\n.lt-btn.lt-primary:hover {\n  opacity: 0.9;\n}\n.lt-btn.lt-ghost {\n  border-color: transparent;\n  box-shadow: none;\n  background: transparent;\n}\n.lt-btn.lt-ghost:hover {\n  background: var(--accent);\n}\n.lt-btn.lt-square {\n  width: 36px;\n  padding: 0;\n  flex: none;\n}\n.lt-btn:disabled {\n  opacity: 0.5;\n  pointer-events: none;\n}\n.lt-btn.lt-small {\n  height: 28px;\n  padding: 0 10px;\n  font-size: 12px;\n}\n.lt-btn[hidden],\n.lt-reset[hidden] {\n  display: none;\n}\n.lt-btn:focus-visible,\n.lt-x:focus-visible,\n.lt-tab:focus-visible,\n.lt-reset:focus-visible,\n.lt-dot:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n.lt-input {\n  height: 36px;\n  min-width: 0;\n  width: 100%;\n  padding: 0 12px;\n  font: inherit;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--input);\n  border-radius: calc(var(--radius) - 2px);\n  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);\n}\n.lt-input::placeholder {\n  color: var(--muted-foreground);\n}\n.lt-input:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n}\n/* A checkbox is a switch. The knob is a gradient, not a pseudo-element: an\n   input has no ::before in every engine, and a background it always has. */\n.lt-input[type='checkbox'] {\n  -webkit-appearance: none;\n  appearance: none;\n  flex: none;\n  justify-self: end;\n  width: 36px;\n  height: 20px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  border-radius: 999px;\n  box-shadow: none;\n  cursor: pointer;\n  background-color: var(--input);\n  background-image: radial-gradient(circle at 10px 50%, #fff 0 7px, transparent 7.5px);\n  transition: background-color 0.15s;\n}\n.lt-input[type='checkbox']:checked {\n  background-color: var(--primary);\n  background-image: radial-gradient(circle at calc(100% - 10px) 50%, var(--primary-foreground) 0 7px, transparent 7.5px);\n}\n.lt-input[type='checkbox']:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n/* ----------------------------------------------------------------- menu */\n\n.lt-menu {\n  position: absolute;\n  z-index: 4;\n  width: 260px;\n  padding: 4px;\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-height: 36px;\n  padding: 6px 10px;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 4px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-menu-item .lt-icon {\n  color: var(--muted-foreground);\n}\n/* The item the keyboard is on is highlighted like the one the cursor is on,\n   not ringed: the first item is focused when the menu opens, and a ring there\n   reads as a selection nobody made. */\n.lt-menu-item:hover:not(:disabled),\n.lt-menu-item:focus-visible {\n  background: var(--accent);\n  outline: none;\n}\n.lt-menu-item:disabled {\n  color: var(--muted-foreground);\n  opacity: 0.6;\n  cursor: default;\n}\n.lt-menu-rule {\n  height: 1px;\n  margin: 4px -4px;\n  background: var(--border);\n}\n/* The item and the field under it are one thing to ask. */\n.lt-field-row {\n  display: flex;\n  gap: 6px;\n  padding: 2px 6px 6px 38px;\n}\n\n/* A sheet has to sit on something that takes the press meant to dismiss it. */\n.lt-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-menu.lt-sheet {\n  left: 0;\n  right: 0;\n  bottom: var(--lt-kb);\n  width: auto;\n  max-width: 560px;\n  margin: 0 auto;\n  max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))\n    max(8px, env(safe-area-inset-left, 0px));\n  border-width: 1px 0 0;\n  border-radius: 14px 14px 0 0;\n}\n/* The handle a sheet is expected to have; it says \"this slides\", nothing more. */\n.lt-menu.lt-sheet::before {\n  content: '';\n  flex: none;\n  align-self: center;\n  width: 40px;\n  height: 4px;\n  margin: 0 0 6px;\n  border-radius: 2px;\n  background: var(--input);\n}\n.lt-sheet .lt-menu-item {\n  min-height: 48px;\n  padding: 8px 12px;\n  gap: 14px;\n  font-size: 16px;\n}\n.lt-sheet .lt-menu-item .lt-icon {\n  width: 20px;\n  height: 20px;\n}\n.lt-sheet .lt-field-row {\n  padding: 2px 8px 8px 46px;\n}\n.lt-sheet .lt-menu-rule {\n  margin: 4px 0;\n}\n\n/* ---------------------------------------------------------------- toast */\n\n#lt-toast {\n  position: absolute;\n  z-index: 6;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(520px, calc(100% - 24px));\n  padding: 10px 14px;\n  font-size: 13px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: none;\n  opacity: 0;\n  visibility: hidden;\n  transition: opacity 0.2s, visibility 0.2s;\n}\n#lt-toast.lt-show {\n  opacity: 1;\n  visibility: visible;\n}\n/* A message with a link in it is something to press. */\n#lt-toast.lt-show.lt-has-link {\n  pointer-events: auto;\n  padding: 8px 8px 8px 14px;\n}\n#lt-toast > span {\n  flex: 1;\n  min-width: 0;\n}\n/* An address shown because it could not be opened: one line, cut short, and\n   selectable for a host where copying is out of reach too. */\n.lt-url {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 11px;\n  user-select: text;\n  -webkit-user-select: text;\n}\n/* While a tool's bar has the bottom of the screen, messages go to the top. */\n/* What a scanned code says: a card to read and press, not a passing message. */\n#lt-toast.lt-show.lt-codes {\n  pointer-events: auto;\n  align-items: flex-start;\n  width: min(460px, calc(100% - 24px));\n  padding: 10px 8px 10px 14px;\n}\n.lt-codes-list {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  max-height: min(60vh, 420px);\n  overflow-y: auto;\n}\n.lt-code {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n.lt-code + .lt-code {\n  padding-top: 12px;\n  border-top: 1px solid var(--border);\n}\n.lt-code-host {\n  font-weight: 600;\n  overflow-wrap: anywhere;\n}\n/* Shown whole, never cut short: what is hidden in an address is what matters. */\n.lt-code-text {\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  user-select: text;\n  -webkit-user-select: text;\n}\n.lt-code-long {\n  max-height: 8.5em;\n  overflow-y: auto;\n}\n.lt-code-warn {\n  color: var(--destructive);\n  font-size: 12px;\n}\n.lt-code-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 4px;\n}\n\n:host([data-tool]) #lt-toast {\n  bottom: auto;\n  top: calc(12px + env(safe-area-inset-top, 0px));\n}\n\n/* --------------------------------------------------------------- panels */\n\n.lt-panel-backdrop {\n  position: absolute;\n  inset: 0;\n  z-index: 5;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-panel {\n  width: min(560px, 92vw);\n  max-height: calc(var(--lt-dvh) * 86);\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  overflow: hidden;\n}\n.lt-panel-head,\n.lt-panel-foot {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 18px;\n  flex: none;\n}\n.lt-panel-head {\n  border-bottom: 1px solid var(--border);\n  justify-content: space-between;\n  font-size: 15px;\n  font-weight: 600;\n  padding-right: 10px;\n}\n.lt-panel-foot {\n  border-top: 1px solid var(--border);\n}\n.lt-spacer {\n  flex: 1;\n}\n.lt-panel-body {\n  padding: 8px 18px 16px;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.lt-x {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n}\n.lt-x:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n\n/* ------------------------------------------------------ settings window */\n\n/* A header, the tabs, the fields and a footer. The tabs are a strip along the\n   top by default - which is what a phone and a narrow window get - and become\n   a rail down the left side where there is room for one (see below). */\n.lt-settings-main {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n.lt-settings .lt-panel-head {\n  gap: 12px;\n}\n.lt-settings .lt-panel-head strong {\n  flex: none;\n}\n.lt-search {\n  flex: 1;\n  max-width: 320px;\n  margin-left: auto;\n}\n.lt-search[hidden] {\n  display: none;\n}\n.lt-tabs {\n  flex: none;\n  display: flex;\n  gap: 4px;\n  padding: 8px 14px;\n  overflow-x: auto;\n  overscroll-behavior: contain;\n  border-bottom: 1px solid var(--border);\n  /* The strip scrolls under a finger; a bar across it would only be noise. */\n  scrollbar-width: none;\n}\n.lt-tabs::-webkit-scrollbar {\n  display: none;\n}\n.lt-tab {\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 32px;\n  padding: 0 12px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-tab:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-tab[aria-selected='true'] {\n  color: var(--foreground);\n  background: var(--surface-muted);\n}\n.lt-settings .lt-panel-body {\n  flex: 1;\n  min-height: 0;\n  padding-top: 4px;\n}\n.lt-pane[hidden],\n.lt-row[hidden],\n.lt-extra[hidden],\n.lt-note[hidden],\n.lt-guard[hidden] {\n  display: none;\n}\n.lt-pane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  min-height: 28px;\n  margin: 10px 0 2px;\n}\n.lt-pane-head h3 {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 600;\n}\n/* One tab at a time needs no heading over it: the tab says where you are.\n   Search results come from several, and each group says which. */\n.lt-settings:not(.lt-searching) .lt-pane-head h3 {\n  visibility: hidden;\n}\n/* ...and with nothing to reset there is nothing in it at all. */\n.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-btn:not([hidden]))) {\n  min-height: 0;\n  height: 0;\n  margin: 0;\n  overflow: hidden;\n}\n.lt-grid {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  column-gap: 28px;\n}\n\n/* A field: its name, the control, and a line about what it does. Stacked, so\n   the control gets the full width of its column whatever the name's length. */\n.lt-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  align-content: start;\n  gap: 6px;\n  padding: 9px 0;\n}\n.lt-row.lt-row-check {\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n}\n.lt-label {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 20px;\n  font-weight: 500;\n}\n/* The name is a <label for> its control: pressing it focuses or toggles. */\n.lt-label-text {\n  cursor: pointer;\n}\n.lt-hint {\n  grid-column: 1 / -1;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n/* Back to the default; only there when the value is not the default. */\n.lt-reset {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: 4px;\n  cursor: pointer;\n}\n.lt-reset:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-reset .lt-icon {\n  width: 14px;\n}\n.lt-guard {\n  font-size: 13px;\n  font-weight: 500;\n}\n\n.lt-color,\n.lt-chord-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-swatch {\n  flex: none;\n  width: 36px;\n  height: 36px;\n  padding: 2px;\n  background: var(--background);\n  border: 1px solid var(--input);\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n}\n.lt-swatch.lt-unset {\n  opacity: 0.35;\n}\n.lt-chord {\n  flex: 1;\n  min-width: 0;\n  justify-content: flex-start;\n  font-variant-numeric: tabular-nums;\n}\n.lt-chord.lt-recording {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n  color: var(--muted-foreground);\n}\n\n/* The buttons over a picture, as a list to tick and to drag into order. */\n.lt-order,\n.lt-site-list {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n.lt-order {\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  overflow: hidden;\n}\n.lt-order-item,\n.lt-site {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 40px;\n  padding: 2px 6px 2px 4px;\n  background: var(--background);\n}\n.lt-order-item + .lt-order-item,\n.lt-site + .lt-site {\n  border-top: 1px solid var(--border);\n}\n.lt-order-item.lt-dragging {\n  background: var(--accent);\n}\n/* The handle is the only part that drags, so the rest of the row still\n   scrolls the sheet under a finger. */\n.lt-grip {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 36px;\n  color: var(--muted-foreground);\n  cursor: grab;\n  touch-action: none;\n}\n.lt-order-name {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-order-name .lt-icon {\n  color: var(--muted-foreground);\n}\n.lt-order-moves {\n  display: flex;\n  flex: none;\n}\n.lt-order-moves .lt-btn {\n  width: 32px;\n  height: 32px;\n}\n.lt-site {\n  padding-left: 10px;\n}\n.lt-site-host {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n.lt-site-rule {\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n.lt-version {\n  padding-top: 4px;\n  font-weight: 600;\n}\n.lt-link {\n  display: inline-flex;\n  align-items: center;\n  height: 32px;\n  color: var(--foreground);\n  text-underline-offset: 3px;\n}\n.lt-facts {\n  border-radius: calc(var(--radius) - 2px);\n  padding: 10px 12px;\n}\n\n/* Room for a rail: the tabs go down the left and short fields sit two to a\n   row. Only for a pointer that can aim - a wide tablet keeps the strip. */\n@media (min-width: 900px) and (pointer: fine) {\n  .lt-settings.lt-pro {\n    width: min(960px, 94vw);\n    height: min(720px, calc(var(--lt-dvh) * 88));\n    max-height: none;\n  }\n  .lt-pro .lt-settings-main {\n    flex-direction: row;\n  }\n  .lt-pro .lt-tabs {\n    flex-direction: column;\n    width: 196px;\n    padding: 12px 8px;\n    overflow-x: hidden;\n    overflow-y: auto;\n    border-bottom: 0;\n    border-right: 1px solid var(--border);\n  }\n  .lt-pro .lt-tab {\n    width: 100%;\n    height: 34px;\n  }\n  .lt-pro .lt-panel-body {\n    padding: 4px 24px 20px;\n  }\n  .lt-pro .lt-grid {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .lt-pro .lt-row-wide {\n    grid-column: 1 / -1;\n  }\n}\n\n/* Outline slider with its live sample. */\n.lt-slider {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-slider input[type='range'] {\n  flex: 1;\n  width: auto;\n  height: 24px;\n  padding: 0;\n  border: 0;\n  box-shadow: none;\n  background: transparent;\n  accent-color: var(--primary);\n}\n.lt-readout {\n  min-width: 42px;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n  color: var(--muted-foreground);\n}\n.lt-preview {\n  grid-column: 1 / -1;\n  width: 100%;\n  height: auto;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n  margin-top: 6px;\n}\n\n/* The sample translation on the Appearance tab (ui/preview.ts). Stuck to the\n   top of the scrolling body so it is in view from whichever field is being\n   changed, and opaque whatever the popup opacity is: fields scroll under it. */\n.lt-live {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  margin: 2px 0 6px;\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  /* The body's own padding is above it, and fields would show in that strip. */\n  box-shadow: 0 -6px 0 var(--background);\n}\n.lt-live[hidden] {\n  display: none;\n}\n.lt-live-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 32px;\n  padding: 0 10px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n  cursor: pointer;\n  list-style: none;\n  user-select: none;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-live-head::-webkit-details-marker {\n  display: none;\n}\n.lt-live-head:hover {\n  color: var(--foreground);\n}\n.lt-live-chevron {\n  display: flex;\n  transition: transform 0.15s ease;\n}\n.lt-live:not([open]) .lt-live-chevron {\n  transform: rotate(-90deg);\n}\n.lt-live-body {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 0 10px 10px;\n}\n/* Sized here and not by its bitmap, which changes with the render sharpness.\n   The height gives way as the window does - a phone with its keyboard up has\n   a body a few fields tall, and the sample may not be most of it. 210px is\n   roughly what the header, the tabs and the footer take. */\n.lt-live-canvas {\n  flex: none;\n  display: block;\n  height: clamp(56px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 176px);\n  width: auto;\n  max-width: 100%;\n  aspect-ratio: 20 / 11;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n}\n.lt-live-note {\n  min-width: 0;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n/* A choice that is about where something goes, with a picture of the chosen\n   value (ui/schematics.ts). Tones are classes so the theme colours them. */\n.lt-pick {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-pick .lt-input {\n  flex: 1;\n}\n.lt-sch {\n  flex: none;\n  width: 54px;\n  height: 36px;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  fill: none;\n  stroke: none;\n  stroke-width: 1.5;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.lt-sch-dim {\n  stroke: var(--muted-foreground);\n  stroke-width: 1.25;\n}\n.lt-sch-ink {\n  stroke: currentColor;\n}\n.lt-sch-solid {\n  fill: currentColor;\n}\n.lt-sch-soft {\n  fill: var(--input);\n  stroke: var(--input);\n}\n.lt-sch text {\n  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;\n  text-anchor: middle;\n}\n\n/* The General tab: what is true now, in a card; the interface as two cards. */\n.lt-card {\n  margin: 6px 0 8px;\n  padding: 2px 16px;\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n}\n.lt-card > * + * {\n  border-top: 1px solid var(--border);\n}\n.lt-card > .lt-row {\n  padding: 12px 0;\n}\n.lt-status > .lt-row:first-child .lt-label {\n  font-size: 15px;\n  font-weight: 600;\n}\n.lt-searching .lt-card {\n  padding: 0;\n  border: 0;\n}\n.lt-segmented {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 3px;\n  padding: 3px;\n  background: var(--surface-muted);\n  border-radius: var(--radius);\n}\n.lt-seg {\n  height: 32px;\n  min-width: 0;\n  padding: 0 8px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font: inherit;\n  font-weight: 500;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-seg:hover {\n  color: var(--foreground);\n}\n.lt-seg[aria-checked='true'] {\n  color: var(--foreground);\n  background: var(--background);\n  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.12), 0 0 0 1px var(--border);\n}\n.lt-seg:focus-visible,\n.lt-mode:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n.lt-modes {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 10px;\n}\n.lt-mode {\n  display: grid;\n  align-content: start;\n  gap: 6px;\n  min-width: 0;\n  padding: 12px 14px;\n  font: inherit;\n  text-align: start;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-mode:hover {\n  background: var(--accent);\n}\n.lt-mode[aria-checked='true'] {\n  border-color: var(--primary);\n  box-shadow: 0 0 0 1px var(--primary);\n}\n.lt-mode-title {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-weight: 600;\n}\n.lt-mode-desc {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  line-height: 1.4;\n}\n.lt-quick {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));\n  gap: 8px;\n  padding-top: 6px;\n}\n.lt-quick-btn {\n  justify-content: flex-start;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-quick-btn > span:not(.lt-quick-meta) {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.lt-quick-meta {\n  margin-inline-start: auto;\n  padding-inline-start: 8px;\n  color: var(--muted-foreground);\n  font-size: 12px;\n  font-weight: 400;\n}\n\n/* Section headings. */\n.lt-group {\n  margin: 18px 0 4px;\n  padding-bottom: 6px;\n  border-bottom: 1px solid var(--border);\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n}\n.lt-group:first-child {\n  margin-top: 6px;\n}\n\n/* Menu commands, for a host that has no menu of its own. */\n.lt-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 6px 0 0;\n}\n.lt-note {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  padding-top: 10px;\n}\n\n/* The diagnostics report: fixed width, so columns line up as written. */\n.lt-report {\n  margin: 0;\n  padding: 14px 18px;\n  overflow: auto;\n  white-space: pre-wrap;\n  word-break: break-word;\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--foreground);\n  background: var(--surface-muted);\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n/* ---------------------------------------------------------------- tools */\n\n/* The layer over a picture while an area, an object or words are being\n   chosen. It scrolls by default: a webtoon page is taller than the screen,\n   and a layer that swallowed every pan would strand the reader halfway down\n   it with only the close button for a way out. Only a gesture that has to be\n   a drag locks the page - see the region layer and the words. */\n.lt-tool {\n  position: absolute;\n  z-index: 2;\n  overflow: hidden;\n  background: rgba(9, 9, 11, 0.2);\n  outline: 2px solid rgba(255, 255, 255, 0.85);\n  outline-offset: -2px;\n  pointer-events: auto;\n  touch-action: pan-x pan-y;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Dragging out a rectangle is the whole of this tool; without `none` the\n   finger scrolls the page instead. */\n.lt-tool-region {\n  cursor: crosshair;\n  touch-action: none;\n}\n/* The chosen area is the one part left undimmed; the shadow is the dimming,\n   clipped by the layer so it stops at the picture's edge. */\n.lt-sel {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 4px;\n  box-shadow: 0 0 0 9999px rgba(9, 9, 11, 0.45);\n  pointer-events: none;\n}\n.lt-sel[hidden] {\n  display: none;\n}\n\n/* A dot is 16px to look at and 44px to hit. */\n.lt-dot {\n  position: absolute;\n  width: 44px;\n  height: 44px;\n  margin: -22px 0 0 -22px;\n  padding: 0;\n  background: transparent;\n  border: 0;\n  border-radius: 50%;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-dot::after {\n  content: '';\n  position: absolute;\n  inset: 14px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.55), 0 1px 5px rgba(0, 0, 0, 0.6);\n  transition: transform 0.12s;\n}\n.lt-dot:hover::after,\n.lt-dot:focus-visible::after,\n.lt-dot:active::after {\n  transform: scale(1.3);\n}\n.lt-objbox {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 6px;\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.12s;\n}\n.lt-dot:hover + .lt-objbox,\n.lt-dot:focus-visible + .lt-objbox,\n.lt-dot:active + .lt-objbox {\n  opacity: 1;\n}\n\n/* A stroke that starts on a word is a drag across words and must not pan; one\n   that starts between them scrolls. touch-action is read from where the touch\n   lands, intersected up the tree, and settled before any pointer event - so it\n   has to be on the word itself; setting it from a handler is too late. */\n.lt-word {\n  position: absolute;\n  border-radius: 3px;\n  background: rgba(255, 255, 255, 0.28);\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.45);\n  cursor: pointer;\n  touch-action: none;\n}\n.lt-word.lt-on {\n  background: rgba(56, 189, 248, 0.5);\n  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(9, 9, 11, 0.6);\n}\n\n.lt-bar {\n  position: absolute;\n  z-index: 3;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  width: max-content;\n  max-width: min(720px, calc(100% - 24px));\n  padding: 8px 8px 8px 14px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-bar-text {\n  flex: 1 1 180px;\n  min-width: 0;\n  max-height: 2.9em;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-bar .lt-input {\n  flex: 1 1 200px;\n  width: auto;\n}\n.lt-bar-buttons {\n  display: flex;\n  gap: 6px;\n  margin-left: auto;\n}\n\n/* ------------------------------------------------ a thumb, not a cursor */\n\n/* The same question ui/menu.ts asks. Narrow, or touched: either way the\n   targets are 44px, the fields are 16px so iOS does not zoom into them, and\n   whatever opens does so from the bottom edge, where the thumb already is. */\n@media (max-width: 640px), (pointer: coarse) {\n  /* Never under 44px here, whatever size was chosen: small is a mouse's size. */\n  #lt-controls,\n  #lt-controls[data-size='s'] {\n    --lt-ctl: 44px;\n    gap: 6px;\n  }\n  #lt-controls[data-size='l'] {\n    --lt-ctl: 52px;\n  }\n  .lt-btn,\n  .lt-input {\n    height: 44px;\n  }\n  .lt-btn.lt-square,\n  .lt-x {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-input {\n    font-size: 16px;\n  }\n  .lt-input[type='checkbox'] {\n    width: 44px;\n    height: 26px;\n    background-image: radial-gradient(circle at 13px 50%, #fff 0 10px, transparent 10.5px);\n  }\n  .lt-input[type='checkbox']:checked {\n    background-image: radial-gradient(circle at calc(100% - 13px) 50%, var(--primary-foreground) 0 10px, transparent 10.5px);\n  }\n  .lt-seg {\n    height: 40px;\n  }\n  .lt-slider input[type='range'] {\n    height: 44px;\n  }\n\n  .lt-panel-backdrop {\n    align-items: flex-end;\n  }\n  .lt-panel {\n    width: 100%;\n    max-width: 640px;\n    margin-bottom: var(--lt-kb);\n    max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n    border-width: 1px 0 0;\n    border-radius: 14px 14px 0 0;\n  }\n  .lt-panel-head,\n  .lt-panel-foot {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-head {\n    padding-right: max(6px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-foot {\n    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));\n  }\n  .lt-panel-body {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  /* The settings sheet is as tall as it may be whatever tab is open, so\n     changing tab does not move the strip out from under the thumb. */\n  .lt-settings {\n    height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  }\n  .lt-tabs {\n    padding-left: max(10px, env(safe-area-inset-left, 0px));\n    padding-right: max(10px, env(safe-area-inset-right, 0px));\n  }\n  .lt-tab {\n    height: 44px;\n    padding: 0 14px;\n  }\n  .lt-search {\n    max-width: none;\n  }\n  .lt-reset {\n    width: 32px;\n    height: 32px;\n  }\n  .lt-swatch {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-sch {\n    width: 66px;\n    height: 44px;\n  }\n  /* The title says what it is; the sentence would cost the picture its room. */\n  .lt-live-head {\n    min-height: 40px;\n  }\n  .lt-live-body {\n    justify-content: center;\n  }\n  .lt-live-note {\n    display: none;\n  }\n  .lt-live-canvas {\n    height: clamp(48px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 132px);\n  }\n  .lt-order-item {\n    min-height: 52px;\n  }\n  .lt-grip,\n  .lt-order-moves .lt-btn {\n    width: 40px;\n    height: 44px;\n  }\n  .lt-panel-foot {\n    flex-wrap: wrap;\n  }\n\n  .lt-bar {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    bottom: calc(8px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n    transform: none;\n    width: auto;\n    max-width: none;\n  }\n  .lt-bar .lt-input {\n    flex-basis: 100%;\n  }\n  #lt-toast {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    transform: none;\n    max-width: none;\n    font-size: 14px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .lt-ctl,\n  .lt-live-chevron,\n  #lt-toast,\n  .lt-dot::after,\n  .lt-objbox {\n    transition: none;\n  }\n}\n\n/* --------------------------------------------------------------- quick editor */\n\n.lt-panel.lt-editor {\n  width: min(1080px, 96vw);\n  max-width: none;\n}\n.lt-editor-body {\n  display: flex;\n  gap: 14px;\n  min-height: 0;\n  padding: 12px 18px;\n  overflow: auto;\n  overscroll-behavior: contain;\n}\n.lt-editor-stage {\n  flex: 1 1 auto;\n  min-width: 0;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n}\n.lt-editor-frame {\n  position: relative;\n  display: inline-block;\n  line-height: 0;\n  max-width: 100%;\n  border-radius: var(--radius);\n  overflow: hidden;\n  background: var(--muted);\n  /* A finger dragging a box must not scroll the sheet. */\n  touch-action: none;\n}\n.lt-editor-img {\n  display: block;\n  max-width: 100%;\n  max-height: calc(var(--lt-dvh) * 66);\n  width: auto;\n  height: auto;\n  min-width: 120px;\n  min-height: 80px;\n  user-select: none;\n  -webkit-user-select: none;\n  transition: opacity 0.15s;\n}\n.lt-editor-frame.lt-busy .lt-editor-img {\n  opacity: 0.75;\n}\n.lt-editor-box {\n  position: absolute;\n  margin: 0;\n  padding: 0;\n  min-width: 14px;\n  min-height: 14px;\n  border: 1.5px dashed rgba(255, 255, 255, 0.85);\n  border-radius: 4px;\n  outline: 1px solid rgba(0, 0, 0, 0.45);\n  background: transparent;\n  cursor: grab;\n  touch-action: none;\n}\n.lt-editor-box:hover {\n  background: rgba(59, 130, 246, 0.12);\n}\n.lt-editor-box.lt-edited {\n  border-style: solid;\n  border-color: rgba(250, 204, 21, 0.95);\n}\n.lt-editor-box.lt-off {\n  border-color: rgba(161, 161, 170, 0.9);\n}\n.lt-editor-box.lt-picked {\n  border: 2px solid #3b82f6;\n  background: rgba(59, 130, 246, 0.16);\n  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);\n}\n.lt-editor-box:active {\n  cursor: grabbing;\n}\n.lt-editor-box:focus-visible {\n  outline: 2px solid var(--ring);\n}\n.lt-editor-side {\n  flex: 0 0 280px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n}\n.lt-editor-hint {\n  margin: 0;\n}\n.lt-editor-fields {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.lt-editor-fields[hidden],\n.lt-editor-hint[hidden] {\n  display: none;\n}\n.lt-editor-field {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.lt-editor-field .lt-label {\n  display: flex;\n  justify-content: space-between;\n}\n.lt-editor-value {\n  color: var(--muted-foreground);\n  font-variant-numeric: tabular-nums;\n}\n.lt-editor-text {\n  min-height: 72px;\n  resize: vertical;\n  font: inherit;\n  line-height: 1.4;\n}\n.lt-editor-range {\n  width: 100%;\n  accent-color: var(--primary);\n}\n.lt-editor-colours {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 10px 16px;\n}\n.lt-editor-colour {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.lt-editor-swatch {\n  width: 36px;\n  height: 28px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n}\n.lt-editor-toggles {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n.lt-editor-toggles .lt-btn[aria-pressed='true'] {\n  color: var(--primary-foreground, #fff);\n  background: var(--primary);\n}\n.lt-editor-foot {\n  flex-wrap: wrap;\n}\n\n@media (max-width: 760px), (pointer: coarse) {\n  .lt-panel.lt-editor {\n    width: 100%;\n  }\n  .lt-editor-body {\n    flex-direction: column;\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-editor-side {\n    flex: none;\n  }\n  .lt-editor-img {\n    max-height: calc(var(--lt-svh) * 46 - var(--lt-kb));\n  }\n  .lt-editor-swatch {\n    width: 44px;\n    height: 36px;\n  }\n  .lt-editor-toggles .lt-btn,\n  .lt-editor-foot .lt-btn {\n    min-height: 40px;\n  }\n  /* Two rows: what to do with the picture, then the way out, on the right\n     where the thumb is - not wherever the wrap happens to leave Apply. */\n  .lt-editor-foot .lt-spacer {\n    flex-basis: 100%;\n    height: 0;\n  }\n  .lt-editor-foot .lt-spacer + .lt-btn {\n    margin-left: auto;\n  }\n}\n\n/* The tint swatches in General. Their colours are the tints themselves, not\n   the theme's, so each says what it will do before it is chosen. */\n.lt-swatches {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 2px 0;\n}\n.lt-swatch {\n  --lt-tint: #18181b;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  background: var(--lt-tint);\n  border: 2px solid var(--background);\n  border-radius: 50%;\n  box-shadow: 0 0 0 1px var(--border);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-swatch[data-tint='zinc'] {\n  background: linear-gradient(135deg, #18181b 50%, #fafafa 50%);\n}\n.lt-swatch[data-tint='blue'] {\n  --lt-tint: #2563eb;\n}\n.lt-swatch[data-tint='violet'] {\n  --lt-tint: #7c3aed;\n}\n.lt-swatch[data-tint='green'] {\n  --lt-tint: #15803d;\n}\n.lt-swatch[data-tint='orange'] {\n  --lt-tint: #c2410c;\n}\n.lt-swatch[data-tint='rose'] {\n  --lt-tint: #e11d48;\n}\n.lt-swatch[aria-checked='true'] {\n  box-shadow: 0 0 0 2px var(--foreground);\n}\n.lt-swatch:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 3px;\n}\n/* Translated and failed keep their own colours: they are news, the tint is not. */\n:host([data-accent]) .lt-main:not(.lt-active):not(.lt-error) {\n  background: var(--primary);\n  border-color: transparent;\n}\n@media (hover: none), (pointer: coarse) {\n  .lt-swatch {\n    width: 36px;\n    height: 36px;\n  }\n}\n";
   const HOST_ID = "lens-translate-root";
   let shadow = null;
   let host = null;
@@ -6865,7 +10021,7 @@ ${OVERLAY_CSS}`);
     let shown2 = "";
     let generation2 = 0;
     let disposed = false;
-    const draw = async () => {
+    const draw2 = async () => {
       const read = pending;
       if (!read || disposed || canvas.getClientRects().length === 0) return;
       const settings = read();
@@ -6906,7 +10062,7 @@ ${OVERLAY_CSS}`);
       if (disposed) return;
       pending = read;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void draw(), delay);
+      timer = window.setTimeout(() => void draw2(), delay);
     };
     element.addEventListener("toggle", () => {
       open = element.open;
@@ -6933,7 +10089,7 @@ ${OVERLAY_CSS}`);
     r,
     tone
   });
-  const line = (x1, y1, x2, y2, tone = "ink") => ({
+  const line$1 = (x1, y1, x2, y2, tone = "ink") => ({
     kind: "line",
     x1,
     y1,
@@ -6941,7 +10097,7 @@ ${OVERLAY_CSS}`);
     y2,
     tone
   });
-  const stroke = (cx, y, w, tone = "ink") => line(cx - w / 2, y, cx + w / 2, y, tone);
+  const stroke = (cx, y, w, tone = "ink") => line$1(cx - w / 2, y, cx + w / 2, y, tone);
   const FRAME = { x: 4, y: 4, w: 52, h: 32 };
   const frame = () => rect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, "dim", 3);
   function controls(corner, size, count = 3) {
@@ -7004,42 +10160,42 @@ ${OVERLAY_CSS}`);
   function script(x, glyph, vertical) {
     const shapes = [{ kind: "text", x: x + 5.5, y: 24, text: glyph, tone: "solid" }];
     if (vertical) {
-      shapes.push(line(x + 15, 8, x + 15, 26), line(x + 20, 8, x + 20, 32), line(x + 25, 8, x + 25, 32));
+      shapes.push(line$1(x + 15, 8, x + 15, 26), line$1(x + 20, 8, x + 20, 32), line$1(x + 25, 8, x + 25, 32));
     } else {
-      shapes.push(line(x + 13, 12, x + 26, 12), line(x + 13, 20, x + 26, 20), line(x + 13, 28, x + 21, 28));
+      shapes.push(line$1(x + 13, 12, x + 26, 12), line$1(x + 13, 20, x + 26, 20), line$1(x + 13, 28, x + 21, 28));
     }
     return shapes;
   }
   function verticalText(value) {
     return [
       ...script(2, "文", value !== "horizontal"),
-      line(30, 7, 30, 33, "dim"),
+      line$1(30, 7, 30, 33, "dim"),
       ...script(31, "A", value === "keep")
     ];
   }
   const ALIGN_WIDTHS = [36, 24, 30, 18];
   function textAlign(value) {
     if (value === "auto") {
-      const block = (left, tone) => [16, 10, 14, 8].map((w, i) => line(left, 11 + i * 6, left + w, 11 + i * 6, tone));
+      const block = (left, tone) => [16, 10, 14, 8].map((w, i) => line$1(left, 11 + i * 6, left + w, 11 + i * 6, tone));
       return [
         ...block(6, "dim"),
-        line(26, 20, 34, 20, "dim"),
-        line(31, 17, 34, 20, "dim"),
-        line(31, 23, 34, 20, "dim"),
+        line$1(26, 20, 34, 20, "dim"),
+        line$1(31, 17, 34, 20, "dim"),
+        line$1(31, 23, 34, 20, "dim"),
         ...block(38, "ink")
       ];
     }
     return ALIGN_WIDTHS.map((w, i) => {
       const y = 11 + i * 6;
-      if (value === "left") return line(12, y, 12 + w, y);
-      if (value === "right") return line(48 - w, y, 48, y);
+      if (value === "left") return line$1(12, y, 12 + w, y);
+      if (value === "right") return line$1(48 - w, y, 48, y);
       return stroke(30, y, w);
     });
   }
   function reflowHorizontal(value) {
     const bubble = { kind: "ellipse", cx: 18, cy: 20, rx: 13, ry: 13, tone: "dim" };
     const inBubble = value === "off" ? [stroke(18, 14, 31), stroke(18, 20, 25), stroke(18, 26, 29)] : [stroke(18, 14, 13), stroke(18, 20, 19), stroke(18, 26, 13)];
-    const paragraph = value === "on" ? [line(42, 14, 53, 14), line(42, 20, 53, 20), line(42, 26, 53, 26)] : [line(42, 14, 54, 14), line(42, 20, 54, 20), line(42, 26, 47, 26)];
+    const paragraph = value === "on" ? [line$1(42, 14, 53, 14), line$1(42, 20, 53, 20), line$1(42, 26, 53, 26)] : [line$1(42, 14, 54, 14), line$1(42, 20, 54, 20), line$1(42, 26, 47, 26)];
     return [bubble, ...inBubble, rect(38, 7, 19, 26, "dim", 2), ...paragraph];
   }
   const BUTTON_SIZES = { s: 5, m: 7, l: 10 };
@@ -7066,6 +10222,7 @@ ${OVERLAY_CSS}`);
     area: "area",
     objects: "objects",
     text: "text",
+    qr: "qr",
     copy: "copy",
     edit: "edit",
     settings: "settings",
@@ -7612,25 +10769,25 @@ ${OVERLAY_CSS}`);
         ["simple", "translate"],
         ["pro", "layers"]
       ]) {
-        const card = button$1("lt-mode", "");
-        card.setAttribute("role", "radio");
-        card.setAttribute("aria-checked", String(values.uiMode === mode));
+        const card2 = button$1("lt-mode", "");
+        card2.setAttribute("role", "radio");
+        card2.setAttribute("aria-checked", String(values.uiMode === mode));
         const title = el$1("span", "lt-mode-title");
         title.innerHTML = icon(glyph, 16);
         title.appendChild(el$1("span", void 0, t(`general.${mode}.title`)));
-        card.append(title, el$1("span", "lt-mode-desc", t(`general.${mode}.desc`)));
-        card.addEventListener("click", () => {
+        card2.append(title, el$1("span", "lt-mode-desc", t(`general.${mode}.desc`)));
+        card2.addEventListener("click", () => {
           if (select.value === mode) return;
           select.value = mode;
           select.dispatchEvent(new Event("change", { bubbles: true }));
         });
-        cards.appendChild(card);
+        cards.appendChild(card2);
       }
       row2.append(select, cards);
       return row2;
     };
     const buildLook = (values) => {
-      const card = el$1("div", "lt-card lt-look");
+      const card2 = el$1("div", "lt-card lt-look");
       const live2 = { theme: values.uiTheme, accent: values.uiAccent };
       const show2 = () => applyLook(live2.theme, live2.accent);
       const hiddenSelect = (field, value) => {
@@ -7673,7 +10830,7 @@ ${OVERLAY_CSS}`);
       };
       const theme = fieldOf("uiTheme");
       const accent = fieldOf("uiAccent");
-      card.append(
+      card2.append(
         group(theme, values.uiTheme, "lt-segmented", (option) => button$1("lt-seg", t(`set.uiTheme.opt.${option}`)), (option) => {
           live2.theme = option;
           show2();
@@ -7697,7 +10854,7 @@ ${OVERLAY_CSS}`);
         )
       );
       show2();
-      return card;
+      return card2;
     };
     const QUICK = [
       ["translateAll", "images"],
@@ -8407,6 +11564,91 @@ ${OVERLAY_CSS}`);
     });
     uiRoot().appendChild(backdrop);
   }
+  const MOST = 4;
+  function line(className, text2) {
+    const element = document.createElement("div");
+    element.className = className;
+    element.textContent = text2;
+    return element;
+  }
+  function copyButton(label, text2, actions, shown2, primary = false) {
+    const button2 = document.createElement("button");
+    button2.type = "button";
+    button2.className = primary ? "lt-btn lt-primary" : "lt-btn";
+    const reset = (words) => {
+      button2.innerHTML = icon("copy", 16);
+      button2.append(words);
+    };
+    reset(label);
+    let timer = 0;
+    button2.addEventListener("click", () => {
+      void actions.copy(text2).then((done) => {
+        window.clearTimeout(timer);
+        if (done) {
+          reset(t("qr.copied"));
+          timer = window.setTimeout(() => reset(label), 1500);
+          return;
+        }
+        reset(t("qr.copyFailed"));
+        const range = document.createRange();
+        range.selectNodeContents(shown2);
+        const selection = shown2.ownerDocument.defaultView?.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      });
+    });
+    return button2;
+  }
+  function card(reading, raw, actions) {
+    const box = document.createElement("div");
+    box.className = "lt-code";
+    const buttons = document.createElement("div");
+    buttons.className = "lt-code-actions";
+    if (reading.kind === "link") {
+      box.appendChild(line("lt-code-host", reading.host));
+      const full = line("lt-code-text", reading.href);
+      box.appendChild(full);
+      for (const warning of reading.warnings) box.appendChild(line("lt-code-warn", t(`qr.warn.${warning}`)));
+      const open2 = document.createElement("a");
+      open2.className = "lt-btn lt-primary";
+      open2.href = reading.href;
+      open2.target = "_blank";
+      open2.rel = "noopener noreferrer";
+      open2.innerHTML = icon("external", 16);
+      open2.append(t("qr.open"));
+      open2.addEventListener("click", () => actions.close());
+      buttons.append(open2, copyButton(t("qr.copy"), reading.href, actions, full));
+    } else if (reading.kind === "wifi") {
+      const name = line("lt-code-host", t("qr.wifi", { name: reading.ssid }));
+      box.appendChild(name);
+      if (reading.password) {
+        const secret = line("lt-code-text", t("qr.password", { password: reading.password }));
+        box.appendChild(secret);
+        buttons.appendChild(copyButton(t("qr.copyPassword"), reading.password, actions, secret, true));
+      }
+      buttons.appendChild(copyButton(t("qr.copyName"), reading.ssid, actions, name));
+    } else {
+      const text2 = line("lt-code-text lt-code-long", raw);
+      box.appendChild(text2);
+      if (reading.scheme) box.appendChild(line("lt-code-warn", t("qr.notOpened", { scheme: reading.scheme })));
+      buttons.appendChild(copyButton(t("qr.copy"), raw, actions, text2, true));
+    }
+    box.appendChild(buttons);
+    return box;
+  }
+  function fillCodes(box, found, actions) {
+    box.textContent = "";
+    const list = document.createElement("div");
+    list.className = "lt-codes-list";
+    for (const code2 of found.slice(0, MOST)) list.appendChild(card(readCode(code2.text), code2.text, actions));
+    const close2 = document.createElement("button");
+    close2.type = "button";
+    close2.className = "lt-btn lt-ghost lt-square lt-codes-close";
+    close2.setAttribute("aria-label", t("toast.dismiss"));
+    close2.innerHTML = icon("close", 16);
+    close2.addEventListener("click", () => actions.close());
+    box.append(list, close2);
+  }
   let active = null;
   function closeTool() {
     active?.close();
@@ -8521,7 +11763,7 @@ ${OVERLAY_CSS}`);
     const selection = document.createElement("div");
     selection.className = "lt-sel";
     selection.hidden = true;
-    const draw = () => {
+    const draw2 = () => {
       if (!frame2 || !box) return;
       const rect2 = boxToRect(box, frame2.size());
       selection.style.left = `${rect2.left}px`;
@@ -8529,7 +11771,7 @@ ${OVERLAY_CSS}`);
       selection.style.width = `${rect2.width}px`;
       selection.style.height = `${rect2.height}px`;
     };
-    const frame2 = openFrame(options, "region", draw);
+    const frame2 = openFrame(options, "region", draw2);
     if (!frame2) return false;
     frame2.layer.appendChild(selection);
     const idle = () => {
@@ -8548,7 +11790,17 @@ ${OVERLAY_CSS}`);
             primary: true,
             run: () => send("visual")
           },
-          { label: t("tool.askAi"), icon: "sparkles", run: () => send("ai") }
+          { label: t("tool.askAi"), icon: "sparkles", run: () => send("ai") },
+          ...options.onScan ? [
+            {
+              label: t("tool.scanQr"),
+              icon: "qr",
+              run: () => {
+                closeTool();
+                options.onScan?.(chosenBox);
+              }
+            }
+          ] : []
         ]
       });
       const send = (mode) => {
@@ -8581,7 +11833,7 @@ ${OVERLAY_CSS}`);
       if (!dragged) return;
       box = dragged;
       selection.hidden = false;
-      draw();
+      draw2();
     });
     const finish = (event) => {
       if (!start2) return;
@@ -8590,7 +11842,7 @@ ${OVERLAY_CSS}`);
       box = released.box;
       if (!box) return;
       selection.hidden = false;
-      draw();
+      draw2();
       if (released.changed) chosen();
     };
     frame2.layer.addEventListener("pointerup", finish);
@@ -8599,7 +11851,7 @@ ${OVERLAY_CSS}`);
       start2 = null;
       box = before;
       selection.hidden = !box;
-      draw();
+      draw2();
     });
     return true;
   }
@@ -8811,6 +12063,7 @@ ${OVERLAY_CSS}`);
     }
     function toast(message, ms = 3200, link) {
       toastEl.textContent = "";
+      toastEl.classList.remove("lt-codes");
       const text2 = document.createElement("span");
       text2.textContent = message;
       toastEl.appendChild(text2);
@@ -9227,7 +12480,7 @@ ${OVERLAY_CSS}`);
       const view = visibleViewport();
       const margin = 4;
       const gap = Number.parseFloat(getComputedStyle(controls2).columnGap) || 0;
-      const widths = [...controls2.children].map((child) => child.offsetWidth);
+      const widths = [...controls2.children].map((child) => child.offsetWidth).filter((width2) => width2 > 0);
       const width = Math.ceil(wrapWidth(widths, gap, view.width - margin * 2)) + 1;
       controls2.style.width = `${width}px`;
       const size = { width, height: controls2.offsetHeight };
@@ -9276,6 +12529,7 @@ ${OVERLAY_CSS}`);
       placeControls(target, rect2);
       controls2.classList.add("lt-on");
       markTranslated(isTranslated(img));
+      lookForCode(target);
       window.clearTimeout(gearTimer);
       if (!extrasShown) {
         const wait = Math.max(0, Number(settings.extrasDelayMs) || 0);
@@ -9536,7 +12790,7 @@ ${OVERLAY_CSS}`);
       void redrawShowing();
       toast(t("toast.saved"));
     }
-    const REPEATABLE = ["translate", "search", "ask", "area", "objects", "text", "copy"];
+    const REPEATABLE = ["translate", "search", "ask", "area", "objects", "text", "qr", "copy"];
     function mainButton() {
       const last = getState().lastAction;
       return settings.repeatLast && REPEATABLE.includes(last) ? last : settings.mainAction;
@@ -9571,6 +12825,9 @@ ${OVERLAY_CSS}`);
           break;
         case "text":
           void pickText(target);
+          break;
+        case "qr":
+          void scanCodes(target);
           break;
         case "copy":
           void copyAny(target);
@@ -9650,9 +12907,20 @@ ${OVERLAY_CSS}`);
         }
         controls2.appendChild(element);
       }
+      codeHint = null;
+      if (!ids.includes("qr")) {
+        const hint = control("lt-act-qr", t("qr.hint"), icon(BUTTON_ICONS.qr, 16));
+        hint.className = "lt-ctl lt-found";
+        hint.dataset["action"] = "qr";
+        hint.style.display = "none";
+        hint.addEventListener("click", (event) => pressed("qr", false, event), true);
+        button2.after(hint);
+        codeHint = hint;
+      }
       menuControl = menuFound ?? button2;
       button2.classList.toggle("lt-busy", working > 0);
       if (currentTarget) markTranslated(isTranslated(currentTarget.element));
+      showCodeHint();
       if (controls2.classList.contains("lt-on")) reposition();
     }
     function applySettings() {
@@ -9823,19 +13091,19 @@ ${OVERLAY_CSS}`);
       const drawWith = settings;
       const displayedWidth = img.getBoundingClientRect().width || prepared.width;
       const size = { width: prepared.width, height: prepared.height };
-      const draw = (edits) => renderToBlob(prepared.source, prepared.width, prepared.height, result.blocks, drawWith, displayedWidth, edits);
+      const draw2 = (edits) => renderToBlob(prepared.source, prepared.width, prepared.height, result.blocks, drawWith, displayedWidth, edits);
       const name = pictureName(target);
       openEditor({
         blocks: result.blocks,
         edits: result.edits,
-        render: draw,
+        render: draw2,
         copy: (picture) => copyPicture(picture.then((blob) => atOwnSize({ blob, ...size })), name),
         save: (blob) => void atOwnSize({ blob, ...size }).then((own) => savePicture(own, name), failed),
         apply: (edits) => {
           if (edits) result.edits = edits;
           else delete result.edits;
           void putEdits(result);
-          void draw(result.edits).then((blob) => {
+          void draw2(result.edits).then((blob) => {
             if (!img.isConnected) return;
             if (target.url && target.kind !== "background") {
               putRender(renderKey(cacheKey(target.url, drawWith), drawWith, displayedWidth, result.edits), blob, drawWith, size);
@@ -10021,7 +13289,8 @@ ${OVERLAY_CSS}`);
       if (!rect2) return;
       openRegionTool({
         rect: rect2,
-        onSearch: (box, mode, text2) => searchPicture(target, { kind: "region", box }, mode, text2)
+        onSearch: (box, mode, text2) => searchPicture(target, { kind: "region", box }, mode, text2),
+        onScan: (box) => void scanCodes(target, box)
       });
     }
     async function showObjects(target) {
@@ -10050,6 +13319,94 @@ ${OVERLAY_CSS}`);
     }
     async function copied(text2, done) {
       toast(await copyText(text2) ? t(done, { count: text2.length }) : t("toast.clipboardDenied"));
+    }
+    async function scanCodes(target, box) {
+      closeMenu();
+      const tab = settings.qrOpen ? prepareTab(false) : null;
+      toast(t("qr.looking"), 6e4);
+      let found;
+      try {
+        const acquired = await acquireSource(target);
+        try {
+          const { width, height } = acquired;
+          const crop = box && {
+            x: Math.max(0, (box.cx - box.w / 2) * width),
+            y: Math.max(0, (box.cy - box.h / 2) * height),
+            width: Math.min(width, box.w * width),
+            height: Math.min(height, box.h * height)
+          };
+          found = await findCodes(acquired.source, width, height, crop ? { crop } : {});
+        } finally {
+          acquired.release();
+        }
+      } catch (error) {
+        toast(t("qr.unreadable", { message: error.message }), 5e3);
+        return;
+      }
+      if (!box && target.url) codeVerdict(target.url, found.length > 0);
+      if (!found.length) {
+        toast(t("qr.none"));
+        return;
+      }
+      const only = found.length === 1 && found[0] ? readCode(found[0].text) : null;
+      if (tab && only && opensUnseen(only) && tab.go(only.href)) {
+        toast(t("qr.opened", { host: only.host }), 6e3, { href: only.href, label: t("toast.openAgain") });
+        return;
+      }
+      showCodes(found);
+    }
+    function showCodes(found) {
+      hideToast();
+      fillCodes(toastEl, found, { copy: copyText, close: hideToast });
+      toastEl.classList.remove("lt-has-link");
+      toastEl.classList.add("lt-codes", "lt-show");
+    }
+    const codeVerdicts = /* @__PURE__ */ new Map();
+    let codeTimer = 0;
+    let codeLookingAt = "";
+    const CODE_LOOK_BUDGET_MS = 250;
+    let codeLooksTooSlow = false;
+    const codeVerdict = (url, has) => {
+      codeVerdicts.delete(url);
+      codeVerdicts.set(url, has);
+      const oldest = codeVerdicts.keys().next();
+      if (codeVerdicts.size > VERDICTS && !oldest.done) codeVerdicts.delete(oldest.value);
+      if (currentTarget?.url === url) showCodeHint();
+    };
+    let codeHint = null;
+    function showCodeHint() {
+      if (!codeHint) return;
+      const url = currentTarget?.url;
+      const on = Boolean(settings.qrHint && url && codeVerdicts.get(url));
+      const was = codeHint.style.display !== "none";
+      codeHint.style.display = on ? "" : "none";
+      if (on !== was && currentTarget && controls2.classList.contains("lt-on")) reposition();
+    }
+    function lookForCode(target) {
+      if (!settings.qrHint || !codeHint || codeLooksTooSlow) return;
+      const url = target.url;
+      showCodeHint();
+      if (!url || codeVerdicts.has(url) || codeLookingAt === url) return;
+      window.clearTimeout(codeTimer);
+      codeLookingAt = url;
+      codeTimer = window.setTimeout(() => {
+        if (currentTarget?.url !== url) {
+          codeLookingAt = "";
+          return;
+        }
+        const saving = navigator.connection?.saveData === true;
+        void (async () => {
+          const pixels = await peekSource(target, { network: !saving });
+          if (!pixels) return null;
+          const started = performance.now();
+          const found = await findCodes(pixels.source, pixels.width, pixels.height, { quick: true });
+          if (performance.now() - started > CODE_LOOK_BUDGET_MS) codeLooksTooSlow = true;
+          return found.length > 0;
+        })().catch(() => null).then((has) => {
+          if (codeLookingAt === url) codeLookingAt = "";
+          if (has !== null) codeVerdict(url, has);
+        });
+      }, LOOK_AFTER_MS + 150);
     }
     async function copyAny(target) {
       const result = results.get(target.element);
@@ -10115,6 +13472,8 @@ ${OVERLAY_CSS}`);
           add("tools", { id, label: t("menu.objects"), icon: "objects", run: act(id) });
         } else if (id === "text" && pro) {
           add("tools", { id, label: t("menu.text"), icon: "text", run: act(id) });
+        } else if (id === "qr") {
+          add("qr", { id, label: t("menu.qr"), icon: "qr", run: act(id) });
         } else if (id === "edit") {
           if (drawnAs.has(target.element)) {
             add("picture", { id, label: t("menu.edit"), icon: "edit", run: act(id) });

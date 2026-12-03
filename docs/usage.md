@@ -21,6 +21,7 @@ Alt+click an image, or use the button that appears when you hover one. Click aga
 | **Translate the pictures with the page** | translate the page with the browser (Chrome's translate bar, or any browser that marks the page's language) and the pictures follow, into the same language, as you scroll; **Show original** takes them down. **Follow the browser's page translation** under Behaviour turns it off |
 | **Copy or save the translated picture** | *Copy the picture* / *Save the picture* in the menu of a translated picture. A copy that the browser refuses is saved instead; on a phone, saving opens the share sheet |
 | **Fix a translation by hand** | *Edit the translation* in the same menu: tap a paragraph to change its words, size, colours, hide it or show the original there; drag it to move the text. The edits are kept with the stored answer, so they come back after a reload |
+| **Scan a QR code** | *Scan QR code* in the menu. Over a picture that has a code, the scan button also turns up in the row by itself (blue). The card shows the whole address with **Open** and **Copy**, a Wi-Fi code's network and password, and warns about addresses that imitate another site; anything that is not a web, mail or phone link is only copied. A small code on a large picture: *Select an area* around it, then *Scan QR*. **Scanned links: open at once** under Buttons opens a plain web address straight away |
 | Clear the cache, undo a whole page, run diagnostics | the menu, or **Quick actions** in General |
 
 ## Settings, buttons and shortcuts
