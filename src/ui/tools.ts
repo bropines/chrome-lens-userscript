@@ -2,7 +2,7 @@ import type { DetectedObject, NormalizedBox, OcrParagraph } from '../types.js';
 import { boxAfterRelease, boxToRect, centreOf, dragToBox, joinPicked, objectsStillValid, pickables } from './geometry.js';
 import type { ObjectSource, Point, Rect } from './geometry.js';
 import { t } from '../i18n/index.js';
-import { input as kitInput } from 'userscript-ui-kit';
+import { input as kitInput } from 'pinus-ui-kit';
 import { iconNode } from './icons.js';
 import { uiButton } from './kit.js';
 import type { IconName } from './icons.js';
@@ -98,8 +98,12 @@ function openFrame(options: ToolOptions, kind: string, onLayout: () => void): Fr
   place(first);
 
   const escape = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // One Escape closes one layer, across copies of the kit on the page (ours
+    // and, say, Kemono's): one already handled is `defaultPrevented`, and so
+    // is ours once handled.
     event.stopPropagation();
+    event.preventDefault();
     closeTool();
   };
   document.addEventListener('keydown', escape, true);

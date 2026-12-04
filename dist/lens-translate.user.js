@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.18.0
+// @version      2.18.1
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -489,16 +489,16 @@
     let depth = 0;
     let quote = "";
     let start2 = 0;
-    for (let at = 0; at < value.length; at += 1) {
-      const char = value.charAt(at);
+    for (let at2 = 0; at2 < value.length; at2 += 1) {
+      const char = value.charAt(at2);
       if (quote) {
         if (char === quote) quote = "";
       } else if (char === '"' || char === "'") quote = char;
       else if (char === "(") depth += 1;
       else if (char === ")") depth -= 1;
       else if (char === "," && depth === 0) {
-        parts.push(value.slice(start2, at).trim());
-        start2 = at + 1;
+        parts.push(value.slice(start2, at2).trim());
+        start2 = at2 + 1;
       }
     }
     parts.push(value.slice(start2).trim());
@@ -538,21 +538,21 @@
   }
   const boxOf = (value, fallback) => value === "border-box" || value === "padding-box" || value === "content-box" ? value : fallback;
   function parseBackground$1(raw) {
-    const layers = splitList(raw.image);
-    const index = layers.findIndex((layer) => {
+    const layers2 = splitList(raw.image);
+    const index = layers2.findIndex((layer) => {
       const url2 = urlOf(layer);
       return url2 !== "" && !url2.startsWith("#");
     });
     if (index < 0) return null;
-    const url = urlOf(layers[index] ?? "");
-    const at = (list) => {
+    const url = urlOf(layers2[index] ?? "");
+    const at2 = (list) => {
       const entries2 = splitList(list);
       return entries2[index % Math.max(1, entries2.length)] ?? "";
     };
-    if (at(raw.attachment) === "fixed") return null;
-    const clipValue = at(raw.clip);
+    if (at2(raw.attachment) === "fixed") return null;
+    const clipValue = at2(raw.clip);
     if (clipValue === "text") return null;
-    const sizeText = at(raw.size).trim() || "auto";
+    const sizeText = at2(raw.size).trim() || "auto";
     let size;
     if (sizeText === "cover" || sizeText === "contain") size = { kind: sizeText };
     else {
@@ -562,10 +562,10 @@
       if (!width || !height) return null;
       size = { kind: "lengths", width, height };
     }
-    const x = lengthOf(at(raw.positionX));
-    const y = lengthOf(at(raw.positionY));
+    const x = lengthOf(at2(raw.positionX));
+    const y = lengthOf(at2(raw.positionY));
     if (!x || !y) return null;
-    const [first = "repeat", second] = at(raw.repeat).trim().split(/\s+/);
+    const [first = "repeat", second] = at2(raw.repeat).trim().split(/\s+/);
     if ([first, second].some((word) => word === "space" || word === "round")) return null;
     const repeatX = second === void 0 ? first === "repeat" || first === "repeat-x" : first === "repeat";
     const repeatY = second === void 0 ? first === "repeat" || first === "repeat-y" : second === "repeat";
@@ -577,7 +577,7 @@
         y,
         repeatX,
         repeatY,
-        origin: boxOf(at(raw.origin), "padding-box"),
+        origin: boxOf(at2(raw.origin), "padding-box"),
         clip: boxOf(clipValue, "border-box")
       }
     };
@@ -711,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.18.0";
+  const VERSION = "2.18.1";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -1369,9 +1369,9 @@
       adopt$1("en", {});
       return;
     }
-    const held = cached(wanted);
-    if (held) {
-      adopt$1(wanted, held);
+    const held2 = cached(wanted);
+    if (held2) {
+      adopt$1(wanted, held2);
       return;
     }
     if (recentMiss(readStored(MISS_KEY), VERSION, wanted, Date.now())) {
@@ -1541,9 +1541,9 @@
   function placeButton(list, id, index) {
     const moving = list.find((entry) => entry.id === id);
     if (!moving) return [...list];
-    const rest = list.filter((entry) => entry.id !== id);
-    const at = Math.max(0, Math.min(rest.length, index));
-    return [...rest.slice(0, at), moving, ...rest.slice(at)];
+    const rest2 = list.filter((entry) => entry.id !== id);
+    const at2 = Math.max(0, Math.min(rest2.length, index));
+    return [...rest2.slice(0, at2), moving, ...rest2.slice(at2)];
   }
   function togglePinned(list, id) {
     return list.map((entry) => entry.id === id ? { ...entry, pinned: !entry.pinned } : entry);
@@ -2803,14 +2803,14 @@
   }
   function difference(a, b) {
     if (a.length !== b.length || !a.length) return { cells: 1, mean: 255 };
-    let off = 0;
+    let off2 = 0;
     let total2 = 0;
     for (let i = 0; i < a.length; i += 1) {
       const d = Math.abs(a[i] - b[i]);
       total2 += d;
-      if (d > CELL_DIFFERENCE) off += 1;
+      if (d > CELL_DIFFERENCE) off2 += 1;
     }
-    return { cells: off / a.length, mean: total2 / a.length };
+    return { cells: off2 / a.length, mean: total2 / a.length };
   }
   function sameFrame(a, b) {
     if (!candidate(a, b)) return false;
@@ -6577,9 +6577,9 @@
   const OPENS = /* @__PURE__ */ new Set(["http:", "https:", "mailto:", "tel:", "sms:"]);
   const BARE_HOST = /^(?:www\.)?[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)*\.[a-z]{2,63}(?:[/:?#]\S*)?$/i;
   function wifiField(body2, key) {
-    let at = 0;
-    while (at < body2.length) {
-      let end = at;
+    let at2 = 0;
+    while (at2 < body2.length) {
+      let end = at2;
       let value = "";
       while (end < body2.length && body2[end] !== ";") {
         if (body2[end] === "\\" && end + 1 < body2.length) {
@@ -6592,7 +6592,7 @@
       }
       const colon = value.indexOf(":");
       if (colon > 0 && value.slice(0, colon).toUpperCase() === key) return value.slice(colon + 1);
-      at = end + 1;
+      at2 = end + 1;
     }
     return null;
   }
@@ -6819,9 +6819,9 @@
     let clear = 0;
     for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
       const stack2 = stackAt(part.left + part.width * fx, part.top + part.height * fy, ours);
-      const at = stack2.indexOf(element);
-      if (at < 0) continue;
-      if (stack2.slice(0, at).some((above) => !holds(element, above) && covers$1(above))) continue;
+      const at2 = stack2.indexOf(element);
+      if (at2 < 0) continue;
+      if (stack2.slice(0, at2).some((above) => !holds(element, above) && covers$1(above))) continue;
       clear += 1;
       if (clear === 2) return true;
     }
@@ -7408,15 +7408,15 @@
       const faces = tx.objectStore(FACES);
       const cursor = metas.index("used").openCursor();
       cursor.onsuccess = () => {
-        const at = cursor.result;
-        if (!at || remaining <= budget) return;
-        const meta = at.value;
+        const at2 = cursor.result;
+        if (!at2 || remaining <= budget) return;
+        const meta = at2.value;
         remaining -= meta.bytes;
         responses.delete(meta.key);
         faces.delete(meta.key);
         lastTouched.delete(meta.key);
-        at.delete();
-        at.continue();
+        at2.delete();
+        at2.continue();
       };
     });
     total = done ? remaining : null;
@@ -7887,7 +7887,7 @@
 }
 `;
   const overlays = /* @__PURE__ */ new WeakMap();
-  const live = /* @__PURE__ */ new Set();
+  const live$1 = /* @__PURE__ */ new Set();
   const pct = (value) => `${(value * 100).toFixed(4)}%`;
   function textShadow(radius, colour) {
     const r = radius.toFixed(2);
@@ -7911,7 +7911,7 @@
     for (const url of entry.objectUrls) URL.revokeObjectURL(url);
     entry.layer.remove();
     overlays.delete(img);
-    live.delete(entry.ref);
+    live$1.delete(entry.ref);
     return true;
   }
   function showOrHide$1(entry) {
@@ -7944,9 +7944,9 @@
   }
   function overlaid() {
     const out = [];
-    for (const ref of live) {
+    for (const ref of live$1) {
       const element = ref.deref();
-      if (!element || !overlays.has(element)) live.delete(ref);
+      if (!element || !overlays.has(element)) live$1.delete(ref);
       else out.push(element);
     }
     return out;
@@ -8019,7 +8019,7 @@
       }
     });
     overlays.set(img, entry);
-    live.add(ref);
+    live$1.add(ref);
     let rendered = 0;
     for (const block2 of blocks) {
       const rtl = isRtl(block2);
@@ -8174,12 +8174,12 @@
     blue /= members;
     const state = new Uint8Array(width * height);
     for (let p2 = 0, i = 0; p2 < state.length; p2 += 1, i += 4) {
-      const off = Math.max(
+      const off2 = Math.max(
         Math.abs(data[i] - red),
         Math.abs(data[i + 1] - green),
         Math.abs(data[i + 2] - blue)
       );
-      if (off <= BG_TOLERANCE) state[p2] = 1;
+      if (off2 <= BG_TOLERANCE) state[p2] = 1;
     }
     for (const rect2 of blocked) {
       const box = gridBox(rect2, width, height);
@@ -8441,9 +8441,9 @@
     if (hull.length < 3) return;
     ctx.save();
     ctx.beginPath();
-    const [first, ...rest] = hull;
+    const [first, ...rest2] = hull;
     ctx.moveTo(first.x, first.y);
-    for (const point of rest) ctx.lineTo(point.x, point.y);
+    for (const point of rest2) ctx.lineTo(point.x, point.y);
     ctx.closePath();
     ctx.fillStyle = colour;
     if (pad > 0) {
@@ -8930,7 +8930,7 @@
         ctx.translate(-cx2, -cy);
       }
       if (reflow && own && block2.geometry) {
-        const others = boxes.filter((rect2, at) => rect2 !== null && at !== index);
+        const others = boxes.filter((rect2, at2) => rect2 !== null && at2 !== index);
         let shaped = false;
         if (settings2.bubbleShape) {
           const angle = block2.geometry.angle;
@@ -9197,9 +9197,9 @@
       const raw = readStored(STATE_KEY);
       const parsed = typeof raw === "string" ? JSON.parse(raw) : raw;
       if (parsed && typeof parsed === "object") {
-        const held = parsed;
-        if (typeof held["lastAction"] === "string") cache.lastAction = held["lastAction"];
-        if (typeof held["lastQuestion"] === "string") cache.lastQuestion = held["lastQuestion"];
+        const held2 = parsed;
+        if (typeof held2["lastAction"] === "string") cache.lastAction = held2["lastAction"];
+        if (typeof held2["lastQuestion"] === "string") cache.lastQuestion = held2["lastQuestion"];
       }
     } catch {
     }
@@ -9312,7 +9312,7 @@
   const PREFIX_RE = /^[a-z][a-z0-9]*$/;
   function configureKit(options) {
     if (options.prefix !== void 0) {
-      if (!PREFIX_RE.test(options.prefix)) throw new Error(`userscript-ui-kit: bad prefix "${options.prefix}"`);
+      if (!PREFIX_RE.test(options.prefix)) throw new Error(`pinus-ui-kit: bad prefix "${options.prefix}"`);
       P = options.prefix;
     }
     Object.assign(config, options, {
@@ -9343,7 +9343,7 @@
   function css(rules2) {
     let out = "";
     for (const [selector, properties] of Object.entries(rules2)) {
-      if (selector.startsWith("@media") || selector.startsWith("@supports") || selector.startsWith("@keyframes")) {
+      if (selector.startsWith("@media") || selector.startsWith("@supports") || selector.startsWith("@keyframes") || selector.startsWith("@container")) {
         out += `${selector} {
 `;
         for (const [sub2, subProps] of Object.entries(properties)) out += block(sub2, subProps, "  ");
@@ -9369,7 +9369,7 @@
     const element = document.createElement(tag);
     for (const [key, value] of Object.entries(props)) {
       if (value === void 0) continue;
-      if (isMarkupProp(key)) throw new Error(`userscript-ui-kit: el() does not take ${key}`);
+      if (isMarkupProp(key)) throw new Error(`pinus-ui-kit: el() does not take ${key}`);
       if (key === "style" && typeof value === "object" && value !== null) {
         Object.assign(element.style, value);
       } else if (key === "dataset" && typeof value === "object" && value !== null) {
@@ -9388,11 +9388,15 @@
     const node = document.createElementNS(SVG_NS, tag);
     for (const [name, value] of Object.entries(attrs)) {
       if (value === void 0) continue;
-      if (name === "style") throw new Error("userscript-ui-kit: svgEl() does not take a style attribute");
+      if (name === "style") throw new Error("pinus-ui-kit: svgEl() does not take a style attribute");
       node.setAttribute(name, String(value));
     }
     appendChildren(node, children);
     return node;
+  }
+  const isElement = (node) => !!node && node.nodeType === 1;
+  function isTag(node, tag) {
+    return isElement(node) && node.localName === tag;
   }
   const p = (d) => ["path", { d }];
   const KIT_ICONS = {
@@ -9409,6 +9413,9 @@
     "triangle-alert": [p("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"), p("M12 9v4"), p("M12 17h.01")],
     info: [["circle", { cx: 12, cy: 12, r: 10 }], p("M12 16v-4"), p("M12 8h.01")],
     pipette: [p("m2 22 1-1h3l9-9"), p("M3 21v-3l9-9"), p("m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z")],
+    copy: [["rect", { width: 14, height: 14, x: 8, y: 8, rx: 2, ry: 2 }], p("M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2")],
+    plus: [p("M5 12h14"), p("M12 5v14")],
+    minus: [p("M5 12h14")],
     image: [["rect", { width: 18, height: 18, x: 3, y: 3, rx: 2, ry: 2 }], ["circle", { cx: 9, cy: 9, r: 2 }], p("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")]
   };
   function builtinIcon(name, className) {
@@ -9478,6 +9485,9 @@
   function resolveContent(content) {
     const value = typeof content === "function" ? content() : content;
     return Array.isArray(value) ? value : [value];
+  }
+  function prefersReducedMotion() {
+    return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
   const svgUrl = (inner, stroke2, width = 2) => `url("data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${stroke2}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`
@@ -9979,7 +9989,7 @@
     try {
       sheet.replaceSync(cssText);
       const r = root;
-      if (!r.adoptedStyleSheets.includes(sheet)) r.adoptedStyleSheets = [...r.adoptedStyleSheets, sheet];
+      if (!r.adoptedStyleSheets.includes(sheet)) r.adoptedStyleSheets = [sheet, ...r.adoptedStyleSheets];
       return true;
     } catch {
       return false;
@@ -10178,6 +10188,7 @@
     return `${P}-root`;
   }
   let host$1 = null;
+  const hostData = /* @__PURE__ */ new Map();
   const styledRoots = /* @__PURE__ */ new WeakSet();
   let watching = false;
   function hostCss() {
@@ -10217,16 +10228,31 @@
     }
     return config2.container?.() ?? document.documentElement;
   }
+  let waitingForRoot = false;
   function placeHost$1() {
     if (!host$1) return;
     const parent = hostParent();
+    if (!parent) {
+      if (!waitingForRoot) {
+        waitingForRoot = true;
+        const retry = new MutationObserver(() => {
+          if (!document.documentElement) return;
+          retry.disconnect();
+          waitingForRoot = false;
+          placeHost$1();
+        });
+        retry.observe(document, { childList: true });
+      }
+      return;
+    }
     if (host$1.parentNode !== parent) parent.appendChild(host$1);
   }
   function updateKeyboardInset() {
     const vv = window.visualViewport;
     const target = activeHost();
     if (!target || !vv) return;
-    const inset2 = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    const zoomed = typeof vv.scale === "number" && Math.abs(vv.scale - 1) > 0.01;
+    const inset2 = zoomed ? 0 : Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
     target.style.setProperty(`--${P}-kb`, `${inset2}px`);
   }
   function activeHost() {
@@ -10274,6 +10300,7 @@
     if (!node) return;
     delete node.dataset["theme"];
     delete node.dataset["accent"];
+    hostData.forEach((value, key) => node.dataset[key] = value);
   }
   function portal(element) {
     getKitRoot().appendChild(element);
@@ -10299,7 +10326,7 @@
   }
   function onKeyDown(event) {
     const layer = top();
-    if (!layer || event.key !== "Escape" || layer.escape === false) return;
+    if (!layer || event.key !== "Escape" || layer.escape === false || event.defaultPrevented) return;
     event.stopPropagation();
     event.preventDefault();
     layer.onDismiss("escape");
@@ -10310,7 +10337,7 @@
     if ((layer.outsideEvent ?? "pointerdown") !== event.type) return;
     const path = event.composedPath();
     const inside = [layer.element, ...layer.ignore ?? []].some((node) => node && path.includes(node));
-    const exempt = path.some((node) => node instanceof Element && node.hasAttribute(`data-${P}-dismiss-ignore`));
+    const exempt = path.some((node) => isElement(node) && node.hasAttribute(`data-${P}-dismiss-ignore`));
     if (!inside && !exempt) layer.onDismiss("outside");
   }
   function dismissable(element, options) {
@@ -10335,7 +10362,7 @@
   }
   const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
   function computePosition(anchor, floating, { side = "bottom", align = "center", offset = 6, padding = 8 } = {}) {
-    const a = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
+    const a = isElement(anchor) ? anchor.getBoundingClientRect() : anchor;
     const w = floating.offsetWidth;
     const h = floating.offsetHeight;
     const vw = window.innerWidth;
@@ -10385,8 +10412,151 @@
   function setValueHook(node, hook) {
     hooks.set(node, hook);
   }
+  const ROOTS = ":host, .__P__-scope, .__P__-tokens";
+  const at = (level) => `:host([data-motion="${level}"]), .__P__-scope[data-motion="${level}"]`;
+  const SPRING_LINEAR = "linear(0, 0.04, 0.139, 0.271, 0.417, 0.561, 0.693, 0.807, 0.9, 0.971, 1.023, 1.056, 1.076, 1.083, 1.082, 1.075, 1.065, 1.053, 1.041, 1.029, 1.019, 1.011, 1.004, 0.999, 1)";
+  const SPRING_BEZIER = "cubic-bezier(0.34, 1.56, 0.64, 1)";
+  const EASE_OUT = "cubic-bezier(0.22, 1, 0.36, 1)";
+  const M = {
+    spring: `var(--__P__-ease-spring, ${SPRING_BEZIER})`,
+    out: `var(--__P__-ease-out, ${EASE_OUT})`,
+    in: "var(--__P__-ease-in, cubic-bezier(0.4, 0, 1, 1))",
+    fast: "var(--__P__-dur-fast, 140ms)",
+    dur: "var(--__P__-dur, 240ms)",
+    slow: "var(--__P__-dur-slow, 420ms)",
+    /** Amount of movement: multiply distances and scale deltas by it. */
+    k: "var(--__P__-motion, 1)"
+  };
+  const off = {
+    "--__P__-dur-fast": "0s",
+    "--__P__-dur": "0s",
+    "--__P__-dur-slow": "0s",
+    "--__P__-motion": 0
+  };
+  const motionTokenStyles = defineStyles("motion-tokens", 19, css({
+    [ROOTS]: {
+      "--__P__-ease-spring": SPRING_BEZIER,
+      "--__P__-ease-out": EASE_OUT,
+      "--__P__-ease-in": "cubic-bezier(0.4, 0, 1, 1)",
+      "--__P__-dur-fast": "140ms",
+      "--__P__-dur": "240ms",
+      "--__P__-dur-slow": "420ms",
+      "--__P__-motion": 1
+    },
+    "@supports (transition-timing-function: linear(0, 1))": {
+      [ROOTS]: { "--__P__-ease-spring": SPRING_LINEAR }
+    },
+    [at("subtle")]: { "--__P__-ease-spring": EASE_OUT, "--__P__-motion": 0.4 },
+    [at("off")]: off,
+    "@media (prefers-reduced-motion: reduce)": {
+      [`${ROOTS}, ${at("full")}, ${at("subtle")}`]: off
+    },
+    // Pops in from the transform-origin, optionally shifted by --__P__-m-dx / --__P__-m-dy
+    "@keyframes __P__-ui-m-pop-in": {
+      from: {
+        opacity: 0,
+        transform: "translate(calc(var(--__P__-m-dx, 0px) * var(--__P__-motion, 1)), calc(var(--__P__-m-dy, 0px) * var(--__P__-motion, 1))) scale(calc(1 - 0.1 * var(--__P__-motion, 1)))"
+      }
+    },
+    "@keyframes __P__-ui-m-pop-out": {
+      to: { opacity: 0, transform: "scale(calc(1 - 0.05 * var(--__P__-motion, 1)))" }
+    },
+    "@keyframes __P__-ui-m-fade-in": { from: { opacity: 0 } },
+    "@keyframes __P__-ui-m-fade-out": { to: { opacity: 0 } },
+    // Draws a stroked path; give the path stroke-dasharray/-dashoffset 24 (Lucide's check is ~20 long)
+    "@keyframes __P__-ui-m-draw": { to: { strokeDashoffset: 0 } }
+  }));
+  const live = ':not(:disabled):not([aria-disabled="true"])';
+  const buttonMotionStyles = defineStyles("button-motion", 105, css({
+    ".__P__-ui-btn": {
+      transition: `background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s, box-shadow ${M.fast}, transform ${M.dur} ${M.spring}`,
+      WebkitTapHighlightColor: "transparent"
+    },
+    "@media (hover: hover)": {
+      [`.__P__-ui-btn${live}:not(.__P__-ui-btn--link):hover`]: { transform: `translateY(calc(-1px * ${M.k}))` }
+    },
+    [`.__P__-ui-btn${live}:active`]: {
+      transform: `scale(calc(1 - 0.04 * ${M.k}))`,
+      transitionDuration: `0.15s, 0.15s, 0.15s, 0.15s, ${M.fast}, 60ms`
+    },
+    ".__P__-ui-btn > .__P__-ui-btn__spinner.__P__-ui-spin": {
+      animation: `__P__-ui-spin 0.8s linear infinite, __P__-ui-m-pop-in ${M.dur} ${M.spring}`
+    },
+    ".__P__-ui-btn > *": { transition: `opacity ${M.fast} ${M.out}, transform ${M.dur} ${M.spring}` },
+    ".__P__-ui-btn[data-success]": { position: "relative" },
+    '.__P__-ui-btn[data-success="in"]': {
+      background: "var(--__P__-success)",
+      borderColor: "transparent",
+      color: "#ffffff",
+      opacity: 1
+    },
+    '.__P__-ui-btn[data-success="in"] > :not(.__P__-ui-btn__check)': {
+      opacity: 0,
+      transform: `scale(calc(1 - 0.4 * ${M.k}))`
+    },
+    ".__P__-ui-btn > .__P__-ui-btn__check": {
+      position: "absolute",
+      inset: 0,
+      margin: "auto",
+      animation: `__P__-ui-m-pop-in ${M.slow} ${M.spring}`
+    },
+    ".__P__-ui-btn > .__P__-ui-btn__check path": {
+      strokeDasharray: 24,
+      strokeDashoffset: 24,
+      animation: `__P__-ui-m-draw ${M.dur} ${M.out} calc(${M.fast} / 2) forwards`
+    },
+    '.__P__-ui-btn[data-success="out"] > .__P__-ui-btn__check': {
+      animation: `__P__-ui-m-pop-out ${M.fast} ${M.in} forwards`
+    }
+  }));
+  const LEVELS = ["full", "subtle", "off"];
+  function getKitMotion() {
+    return "full";
+  }
+  function motionLevel(node) {
+    if (prefersReducedMotion()) return "off";
+    let current = node ?? null;
+    while (current) {
+      const value = current.closest("[data-motion]")?.getAttribute("data-motion");
+      if (value && LEVELS.includes(value)) return value;
+      const root = current.getRootNode();
+      current = root.nodeType === 11 && "host" in root ? root.host : null;
+    }
+    return getKitMotion();
+  }
+  const EXIT_MS = 160;
+  const pending = /* @__PURE__ */ new WeakMap();
+  function settle(node) {
+    if (node.dataset["state"] === "closed") delete node.dataset["state"];
+    node.inert = false;
+  }
+  function cancelLeave(node) {
+    const timer = pending.get(node);
+    if (timer === void 0) return false;
+    clearTimeout(timer);
+    pending.delete(node);
+    settle(node);
+    return true;
+  }
+  function leave(node, done, ms = EXIT_MS) {
+    cancelLeave(node);
+    if (!node.isConnected || motionLevel(node) === "off") {
+      done();
+      return;
+    }
+    node.dataset["state"] = "closed";
+    node.inert = true;
+    pending.set(
+      node,
+      window.setTimeout(() => {
+        pending.delete(node);
+        settle(node);
+        done();
+      }, ms)
+    );
+  }
   function button$2(options = {}) {
-    useStyles(buttonStyles);
+    useStyles(buttonStyles, motionTokenStyles, buttonMotionStyles);
     const { variant = "default", size = "default" } = options;
     const className = cx(`${P}-ui-btn`, `${P}-ui-btn--${variant}`, `${P}-ui-btn--size-${size}`, options.className);
     let btn;
@@ -10491,8 +10661,21 @@
 .__P__-ui-combobox__empty[hidden] { display: none; }
 `
   );
+  function originRules(name, gap) {
+    return {
+      [`${name}, ${name}[data-side="bottom"]`]: { transformOrigin: "top center", "--__P__-m-dx": "0px", "--__P__-m-dy": `${-gap}px` },
+      [`${name}[data-side="top"]`]: { transformOrigin: "bottom center", "--__P__-m-dx": "0px", "--__P__-m-dy": `${gap}px` },
+      [`${name}[data-side="left"]`]: { transformOrigin: "right center", "--__P__-m-dx": `${gap}px`, "--__P__-m-dy": "0px" },
+      [`${name}[data-side="right"]`]: { transformOrigin: "left center", "--__P__-m-dx": `${-gap}px`, "--__P__-m-dy": "0px" }
+    };
+  }
+  const popoverMotionStyles = defineStyles("popover-motion", 245, css({
+    ...originRules(".__P__-ui-popover", 6),
+    ".__P__-ui-popover": { animation: `__P__-ui-m-pop-in ${M.dur} ${M.spring}` },
+    '.__P__-ui-popover[data-state="closed"]': { animation: `__P__-ui-m-pop-out ${M.fast} ${M.in} forwards` }
+  }));
   function popover(options) {
-    useStyles(popoverStyles);
+    useStyles(popoverStyles, motionTokenStyles, popoverMotionStyles);
     const { trigger } = options;
     const element = el$2("div", { id: uid(`${P}-ui-popover`), className: cx(`${P}-ui-popover`, options.className) });
     element.setAttribute("role", "dialog");
@@ -10507,13 +10690,14 @@
       if (!cleanup.length) return;
       cleanup.forEach((fn) => fn());
       cleanup = [];
-      element.remove();
+      leave(element, () => element.remove());
       trigger.setAttribute("aria-expanded", "false");
       if (restoreFocus) trigger.focus({ preventScroll: true });
       options.onOpenChange?.(false);
     };
     const open2 = () => {
       if (cleanup.length) return;
+      cancelLeave(element);
       if (!rendered) {
         element.append(...resolveContent(options.content).filter((c) => !!c));
         rendered = true;
@@ -10618,6 +10802,7 @@
             option.value === current ? kitIcon("check", `${P}-ui-combobox__check`) : null
           ]);
           item.setAttribute("role", "option");
+          item.dataset["value"] = option.value;
           item.setAttribute("aria-selected", String(option.value === current));
           if (option.disabled) item.setAttribute("aria-disabled", "true");
           item.addEventListener("pointerdown", (e) => e.preventDefault());
@@ -10685,8 +10870,32 @@
     show(options.value ?? null);
     return trigger;
   }
+  const layers = "linear-gradient(var(--__P__-primary), var(--__P__-primary)), var(--__P__-check)";
+  const checkboxMotionStyles = defineStyles("checkbox-motion", 145, css({
+    ".__P__-ui-checkbox": {
+      transition: `background-color 0.15s, transform ${M.dur} ${M.spring}`,
+      WebkitTapHighlightColor: "transparent"
+    },
+    ".__P__-ui-checkbox:active:not(:disabled)": {
+      transform: `scale(calc(1 - 0.12 * ${M.k}))`,
+      transitionDuration: "0.15s, 60ms"
+    },
+    ".__P__-ui-checkbox:checked": {
+      animation: `__P__-ui-m-check-pop ${M.slow} ${M.out}, __P__-ui-m-check-draw ${M.dur} ${M.out}`
+    },
+    ".__P__-ui-checkbox:indeterminate": { animation: `__P__-ui-m-check-pop ${M.slow} ${M.out}` },
+    "@keyframes __P__-ui-m-check-pop": {
+      "0%": { transform: `scale(calc(1 - 0.15 * ${M.k}))` },
+      "45%": { transform: `scale(calc(1 + 0.15 * ${M.k}))` },
+      "100%": { transform: "scale(1)" }
+    },
+    "@keyframes __P__-ui-m-check-draw": {
+      from: { backgroundImage: layers, backgroundSize: "16px 16px, 12px", backgroundPosition: "0 0, center" },
+      to: { backgroundImage: layers, backgroundSize: "16px 16px, 12px", backgroundPosition: "16px 0, center" }
+    }
+  }));
   function checkbox(options = {}) {
-    useStyles(checkboxStyles);
+    useStyles(checkboxStyles, motionTokenStyles, checkboxMotionStyles);
     const node = el$2("input", {
       type: "checkbox",
       className: cx(`${P}-ui-checkbox`, options.className),
@@ -10700,8 +10909,21 @@
     if (options.onChange) node.addEventListener("change", (e) => options.onChange(node.checked, e));
     return node;
   }
+  const stretch = `scaleX(calc(1 + 0.25 * ${M.k}))`;
+  const switchMotionStyles = defineStyles("switch-motion", 155, css({
+    ".__P__-ui-switch": { transition: `background-color ${M.dur} ${M.out}`, WebkitTapHighlightColor: "transparent" },
+    ".__P__-ui-switch__thumb": {
+      transformOrigin: "left center",
+      transition: `transform ${M.slow} ${M.spring}`
+    },
+    '.__P__-ui-switch[aria-checked="true"] .__P__-ui-switch__thumb': { transformOrigin: "right center" },
+    ".__P__-ui-switch:active:not(:disabled) .__P__-ui-switch__thumb": { transform: stretch, transitionDuration: M.dur },
+    '.__P__-ui-switch[aria-checked="true"]:active:not(:disabled) .__P__-ui-switch__thumb': {
+      transform: `translateX(16px) ${stretch}`
+    }
+  }));
   function switchControl(options = {}) {
-    useStyles(switchStyles);
+    useStyles(switchStyles, motionTokenStyles, switchMotionStyles);
     const node = el$2(
       "button",
       { type: "button", className: cx(`${P}-ui-switch`, options.className), disabled: !!options.disabled },
@@ -10726,10 +10948,25 @@
     node.setAttribute("aria-checked", String(checked));
     node.dataset["state"] = checked ? "checked" : "unchecked";
   }
+  const rest = { transition: `transform ${M.slow} ${M.spring}, box-shadow ${M.dur} ${M.out}` };
+  const held = {
+    transform: `scale(calc(1 + 0.3 * ${M.k}))`,
+    boxShadow: "0 0 0 4px color-mix(in srgb, var(--__P__-primary) 20%, transparent), 0 1px 3px rgba(0,0,0,0.3)",
+    transitionDuration: `${M.dur}, ${M.fast}`
+  };
+  const sliderMotionStyles = defineStyles("slider-motion", 165, css({
+    ".__P__-ui-slider__input::-webkit-slider-thumb": rest,
+    ".__P__-ui-slider__input::-moz-range-thumb": rest,
+    ".__P__-ui-slider__input:active:not(:disabled)::-webkit-slider-thumb": held,
+    ".__P__-ui-slider__input:active:not(:disabled)::-moz-range-thumb": held
+  }));
   const syncers = /* @__PURE__ */ new WeakMap();
-  const rangeOf = (node) => node instanceof HTMLInputElement ? node : node.querySelector(`.${P}-ui-slider__input`);
+  const rangeOf = (node) => (
+    // localName, not instanceof: the node may come from another realm (a userscript sandbox)
+    isTag(node, "input") ? node : node.querySelector(`.${P}-ui-slider__input`)
+  );
   function slider(options = {}) {
-    useStyles(sliderStyles);
+    useStyles(sliderStyles, motionTokenStyles, sliderMotionStyles);
     const { min = 0, max = 100, step = 1 } = options;
     const range = el$2("input", { type: "range", className: `${P}-ui-slider__input`, disabled: !!options.disabled });
     range.min = String(min);
@@ -10918,18 +11155,18 @@ text.__P__-ui-schem__dim { fill: var(--__P__-muted-foreground); }
         area.setPointerCapture(event.pointerId);
       } catch {
       }
-      const at = (e) => {
+      const at2 = (e) => {
         const r = area.getBoundingClientRect();
         fn(clamp((e.clientX - r.left) / (r.width || 1)), clamp((e.clientY - r.top) / (r.height || 1)));
       };
-      at(event);
+      at2(event);
       area.querySelector("[role=slider]")?.focus({ preventScroll: true });
       const up = () => {
-        area.removeEventListener("pointermove", at);
+        area.removeEventListener("pointermove", at2);
         area.removeEventListener("pointerup", up);
         area.removeEventListener("pointercancel", up);
       };
-      area.addEventListener("pointermove", at);
+      area.addEventListener("pointermove", at2);
       area.addEventListener("pointerup", up);
       area.addEventListener("pointercancel", up);
     });
@@ -11337,7 +11574,7 @@ text.__P__-ui-schem__dim { fill: var(--__P__-muted-foreground); }
       y: clamp2(y, view.top, view.height, row2.height, onBottom)
     };
   }
-  const styles = "/* Lives inside a shadow root, so these selectors compete with nothing. The\n   :host is a fixed, click-through, full-viewport layer; everything here is\n   positioned in viewport coordinates.\n\n   The look is userscript-ui-kit's (shadcn/ui's, in turn): neutrals named by\n   role, one radius, hairline borders, a ring on focus. */\n\n:host {\n  /* Our names for the kit's colours. The palette is userscript-ui-kit's -\n     its themes, its presets, its accents - and ui/root.ts picks one by\n     writing data-theme and inline tokens on the host (applyLook). These only\n     rename, so the rest of this sheet reads as it always did. */\n  --background: var(--lt-background);\n  --foreground: var(--lt-foreground);\n  --muted: var(--lt-muted);\n  --muted-foreground: var(--lt-muted-foreground);\n  --accent: var(--lt-accent);\n  --border: var(--lt-border);\n  --input: var(--lt-input);\n  --ring: var(--lt-ring);\n  --primary: var(--lt-primary);\n  --primary-foreground: var(--lt-primary-foreground);\n  /* The kit's `destructive` is a dark fill for a button; ours is drawn as\n     text and as the failed main button, which wants the bright one. */\n  --destructive: var(--lt-danger);\n  --success: var(--lt-success);\n  --shadow: var(--lt-shadow);\n  /* 0.5rem, written in pixels: inside a shadow root `rem` is still the page's\n     root font size, and a site that sets that to 10px would shrink every\n     corner and control here with it. */\n  --radius: var(--lt-radius, 8px);\n  /* What the keyboard covers; ui/root.ts keeps it current where it can. */\n  --lt-kb: 0px;\n  /* A hundredth of the viewport, by the best unit this browser has. `svh` is\n     the height with the address bar showing, so a sheet sized by it does not\n     jump when the bar slides away; `dvh` follows the bar. */\n  --lt-svh: 1vh;\n  --lt-dvh: 1vh;\n  /* The backgrounds of our popups, and only those: the menu, the panels, the\n     messages and a tool's bar. ui/root.ts sets --lt-opacity on the host from\n     the \"Popup opacity\" setting. Text and icons are drawn in --foreground and\n     friends, which are never touched, so the words stay solid while what is\n     behind them shows through. Without color-mix the surfaces simply stay\n     opaque: a custom property that fails to compute does not fall back to an\n     earlier declaration, it makes the background transparent, so the mix is\n     only declared where it is known to parse - and only while the setting is\n     below 100, so a fully opaque popup is the plain colour it always was. */\n  --lt-opacity: 100%;\n  --surface: var(--background);\n  --surface-muted: var(--muted);\n\n  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;\n  color: var(--foreground);\n}\n@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  :host([data-translucent]) {\n    --surface: color-mix(in srgb, var(--background) var(--lt-opacity), transparent);\n    --surface-muted: color-mix(in srgb, var(--muted) var(--lt-opacity), transparent);\n  }\n  /* The kit's own popovers (a combobox list, the colour picker) too. Declared\n     below the host, not on it: a palette writes --lt-popover inline on the\n     host, which no rule there can outrank, and a descendant's own value wins\n     over an inherited one. --surface is resolved on the host and inherited. */\n  :host([data-translucent]) * {\n    --lt-popover: var(--surface);\n  }\n}\n/* A see-through popup over a photograph is a popup over noise, and the blur is\n   what turns the noise back into a tint. Only while it is see-through: a\n   backdrop filter costs a compositing pass under every surface that has one. */\n:host([data-translucent]) .lt-menu,\n:host([data-translucent]) .lt-panel,\n:host([data-translucent]) #lt-toast,\n:host([data-translucent]) .lt-bar {\n  -webkit-backdrop-filter: blur(14px) saturate(1.3);\n  backdrop-filter: blur(14px) saturate(1.3);\n}\n@supports (height: 1dvh) {\n  :host {\n    --lt-svh: 1svh;\n    --lt-dvh: 1dvh;\n  }\n}\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n.lt-icon {\n  display: block;\n  flex: none;\n  width: 18px;\n}\n.lt-icon-loader {\n  animation: lt-spin 0.9s linear infinite;\n}\n@keyframes lt-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n/* ------------------------------------------------------------- controls */\n\n/* Hung from a corner of the picture by its own matching corner, so the row\n   can be any size: main.ts measures it, sets its width and puts its top-left\n   where that corner lands - moved back onto the screen if it would leave it.\n   The controls are listed corner-first; a right-hand corner reverses them, so\n   the first - the main one - is the one in the corner whichever side that is.\n   A row wider than the screen wraps, and for a bottom corner the lines stack\n   upwards so the main control's line is still the one at the corner. */\n#lt-controls {\n  --lt-ctl: 32px;\n  --lt-idle: 1;\n  position: absolute;\n  z-index: 1;\n  display: flex;\n  flex-direction: row-reverse;\n  flex-wrap: wrap;\n  gap: 4px;\n  pointer-events: none;\n}\n#lt-controls[data-corner='br'] {\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-corner='tl'] {\n  flex-direction: row;\n}\n#lt-controls[data-corner='bl'] {\n  flex-direction: row;\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-size='s'] {\n  --lt-ctl: 28px;\n}\n#lt-controls[data-size='l'] {\n  --lt-ctl: 40px;\n}\n.lt-ctl {\n  flex: none;\n  width: var(--lt-ctl);\n  height: var(--lt-ctl);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  /* These sit on somebody's photograph, not on a surface of ours, so they do\n     not follow the theme: dark glass reads on any picture. */\n  background: rgba(9, 9, 11, 0.72);\n  color: #fafafa;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  border-radius: var(--radius);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);\n  -webkit-backdrop-filter: blur(6px);\n  backdrop-filter: blur(6px);\n  opacity: 0;\n  transform: scale(0.92);\n  pointer-events: none;\n  cursor: pointer;\n  transition: opacity 0.15s, transform 0.15s, background 0.15s;\n  -webkit-tap-highlight-color: transparent;\n}\n/* With its name beside the icon a control is as wide as the name. */\n.lt-ctl.lt-labelled {\n  width: auto;\n  padding: 0 10px 0 8px;\n  font-size: 13px;\n  font-weight: 500;\n  white-space: nowrap;\n}\n#lt-controls.lt-on .lt-main,\n/* A beat after the main button, so a passing cursor does not summon the row. */\n#lt-controls.lt-on.lt-extras .lt-ctl {\n  opacity: var(--lt-idle);\n  transform: none;\n  pointer-events: auto;\n}\n/* Dimmed until pointed at, when that was asked for; solid under the cursor. */\n#lt-controls.lt-on:hover .lt-main,\n#lt-controls.lt-on.lt-extras:hover .lt-ctl {\n  opacity: 1;\n}\n.lt-ctl:hover {\n  background: rgba(9, 9, 11, 0.92);\n}\n/* Held down, and on a touch screen a long press: the browser must not take\n   either for a scroll or a text selection. */\n.lt-main {\n  touch-action: none;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Held down to look at the original: the button says so with a ring. */\n.lt-main.lt-peeking {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);\n}\n.lt-main .lt-icon-loader,\n.lt-main.lt-busy .lt-icon:not(.lt-icon-loader) {\n  display: none;\n}\n.lt-main.lt-busy .lt-icon-loader {\n  display: block;\n}\n.lt-ctl.lt-active {\n  background: var(--success);\n  border-color: transparent;\n}\n.lt-main.lt-error {\n  background: var(--destructive);\n  border-color: transparent;\n}\n/* The scan button that came up because the picture has a code: news, like green. */\n.lt-ctl.lt-found {\n  background: #2563eb;\n  border-color: transparent;\n}\n\n/* -------------------------------------------------------- buttons, fields */\n\n.lt-tab:focus-visible,\n.lt-reset:focus-visible,\n.lt-dot:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n/* A checkbox is a switch. The knob is a gradient, not a pseudo-element: an\n   input has no ::before in every engine, and a background it always has. */\n\n/* ----------------------------------------------------------------- menu */\n\n.lt-menu {\n  position: absolute;\n  z-index: 4;\n  width: 260px;\n  padding: 4px;\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-height: 36px;\n  padding: 6px 10px;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 4px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-menu-item .lt-icon {\n  color: var(--muted-foreground);\n}\n/* The item the keyboard is on is highlighted like the one the cursor is on,\n   not ringed: the first item is focused when the menu opens, and a ring there\n   reads as a selection nobody made. */\n.lt-menu-item:hover:not(:disabled),\n.lt-menu-item:focus-visible {\n  background: var(--accent);\n  outline: none;\n}\n.lt-menu-item:disabled {\n  color: var(--muted-foreground);\n  opacity: 0.6;\n  cursor: default;\n}\n.lt-menu-rule {\n  height: 1px;\n  margin: 4px -4px;\n  background: var(--border);\n}\n/* The item and the field under it are one thing to ask. */\n.lt-field-row {\n  display: flex;\n  gap: 6px;\n  padding: 2px 6px 6px 38px;\n}\n\n/* A sheet has to sit on something that takes the press meant to dismiss it. */\n.lt-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-menu.lt-sheet {\n  left: 0;\n  right: 0;\n  bottom: var(--lt-kb);\n  width: auto;\n  max-width: 560px;\n  margin: 0 auto;\n  max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))\n    max(8px, env(safe-area-inset-left, 0px));\n  border-width: 1px 0 0;\n  border-radius: 14px 14px 0 0;\n}\n/* The handle a sheet is expected to have; it says \"this slides\", nothing more. */\n.lt-menu.lt-sheet::before {\n  content: '';\n  flex: none;\n  align-self: center;\n  width: 40px;\n  height: 4px;\n  margin: 0 0 6px;\n  border-radius: 2px;\n  background: var(--input);\n}\n.lt-sheet .lt-menu-item {\n  min-height: 48px;\n  padding: 8px 12px;\n  gap: 14px;\n  font-size: 16px;\n}\n.lt-sheet .lt-menu-item .lt-icon {\n  width: 20px;\n  height: 20px;\n}\n.lt-sheet .lt-field-row {\n  padding: 2px 8px 8px 46px;\n}\n.lt-sheet .lt-menu-rule {\n  margin: 4px 0;\n}\n\n/* ---------------------------------------------------------------- toast */\n\n#lt-toast {\n  position: absolute;\n  z-index: 6;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(520px, calc(100% - 24px));\n  padding: 10px 14px;\n  font-size: 13px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: none;\n  opacity: 0;\n  visibility: hidden;\n  transition: opacity 0.2s, visibility 0.2s;\n}\n#lt-toast.lt-show {\n  opacity: 1;\n  visibility: visible;\n}\n/* A message with a link in it is something to press. */\n#lt-toast.lt-show.lt-has-link {\n  pointer-events: auto;\n  padding: 8px 8px 8px 14px;\n}\n#lt-toast > span {\n  flex: 1;\n  min-width: 0;\n}\n/* An address shown because it could not be opened: one line, cut short, and\n   selectable for a host where copying is out of reach too. */\n.lt-url {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 11px;\n  user-select: text;\n  -webkit-user-select: text;\n}\n/* While a tool's bar has the bottom of the screen, messages go to the top. */\n/* What a scanned code says: a card to read and press, not a passing message. */\n#lt-toast.lt-show.lt-codes {\n  pointer-events: auto;\n  align-items: flex-start;\n  width: min(460px, calc(100% - 24px));\n  padding: 10px 8px 10px 14px;\n}\n.lt-codes-list {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  max-height: min(60vh, 420px);\n  overflow-y: auto;\n}\n.lt-code {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n.lt-code + .lt-code {\n  padding-top: 12px;\n  border-top: 1px solid var(--border);\n}\n.lt-code-host {\n  font-weight: 600;\n  overflow-wrap: anywhere;\n}\n/* Shown whole, never cut short: what is hidden in an address is what matters. */\n.lt-code-text {\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  user-select: text;\n  -webkit-user-select: text;\n}\n.lt-code-long {\n  max-height: 8.5em;\n  overflow-y: auto;\n}\n.lt-code-warn {\n  color: var(--destructive);\n  font-size: 12px;\n}\n.lt-code-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 4px;\n}\n\n:host([data-tool]) #lt-toast {\n  bottom: auto;\n  top: calc(12px + env(safe-area-inset-top, 0px));\n}\n\n/* --------------------------------------------------------------- panels */\n\n.lt-panel-backdrop {\n  position: absolute;\n  inset: 0;\n  z-index: 5;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-panel {\n  width: min(560px, 92vw);\n  max-height: calc(var(--lt-dvh) * 86);\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  overflow: hidden;\n}\n.lt-panel-head,\n.lt-panel-foot {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 18px;\n  flex: none;\n}\n.lt-panel-head {\n  border-bottom: 1px solid var(--border);\n  justify-content: space-between;\n  font-size: 15px;\n  font-weight: 600;\n  padding-right: 10px;\n}\n.lt-panel-foot {\n  border-top: 1px solid var(--border);\n}\n.lt-spacer {\n  flex: 1;\n}\n.lt-panel-body {\n  padding: 8px 18px 16px;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n\n/* ------------------------------------------------------ settings window */\n\n/* A header, the tabs, the fields and a footer. The tabs are a strip along the\n   top by default - which is what a phone and a narrow window get - and become\n   a rail down the left side where there is room for one (see below). */\n.lt-settings-main {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n.lt-settings .lt-panel-head {\n  gap: 12px;\n}\n.lt-settings .lt-panel-head strong {\n  flex: none;\n}\n.lt-search {\n  flex: 1;\n  max-width: 320px;\n  margin-left: auto;\n}\n.lt-search[hidden] {\n  display: none;\n}\n.lt-tabs {\n  flex: none;\n  display: flex;\n  gap: 4px;\n  padding: 8px 14px;\n  overflow-x: auto;\n  overscroll-behavior: contain;\n  border-bottom: 1px solid var(--border);\n  /* The strip scrolls under a finger; a bar across it would only be noise. */\n  scrollbar-width: none;\n}\n.lt-tabs::-webkit-scrollbar {\n  display: none;\n}\n.lt-tab {\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 32px;\n  padding: 0 12px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-tab:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-tab[aria-selected='true'] {\n  color: var(--foreground);\n  background: var(--surface-muted);\n}\n.lt-settings .lt-panel-body {\n  flex: 1;\n  min-height: 0;\n  padding-top: 4px;\n}\n.lt-pane[hidden],\n.lt-row[hidden],\n.lt-extra[hidden],\n.lt-note[hidden],\n.lt-guard[hidden] {\n  display: none;\n}\n.lt-pane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  min-height: 28px;\n  margin: 10px 0 2px;\n}\n.lt-pane-head h3 {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 600;\n}\n/* One tab at a time needs no heading over it: the tab says where you are.\n   Search results come from several, and each group says which. */\n.lt-settings:not(.lt-searching) .lt-pane-head h3 {\n  visibility: hidden;\n}\n/* ...and with nothing to reset there is nothing in it at all. */\n.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-ui-btn:not([hidden]))) {\n  min-height: 0;\n  height: 0;\n  margin: 0;\n  overflow: hidden;\n}\n.lt-grid {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  column-gap: 28px;\n}\n\n/* A field: its name, the control, and a line about what it does. Stacked, so\n   the control gets the full width of its column whatever the name's length. */\n.lt-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  align-content: start;\n  gap: 6px;\n  padding: 9px 0;\n}\n.lt-row.lt-row-check {\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n}\n.lt-label {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 20px;\n  font-weight: 500;\n}\n/* The name is a <label for> its control: pressing it focuses or toggles. */\n.lt-label-text {\n  cursor: pointer;\n}\n.lt-hint {\n  grid-column: 1 / -1;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n/* Back to the default; only there when the value is not the default. */\n.lt-reset {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: 4px;\n  cursor: pointer;\n}\n.lt-reset:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-reset .lt-icon {\n  width: 14px;\n}\n.lt-guard {\n  font-size: 13px;\n  font-weight: 500;\n}\n\n.lt-color,\n.lt-chord-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-chord {\n  flex: 1;\n  min-width: 0;\n  justify-content: flex-start;\n  font-variant-numeric: tabular-nums;\n}\n.lt-chord.lt-recording {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n  color: var(--muted-foreground);\n}\n\n/* The buttons over a picture, as a list to tick and to drag into order. */\n.lt-order,\n.lt-site-list {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n.lt-order {\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  overflow: hidden;\n}\n.lt-order-item,\n.lt-site {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 40px;\n  padding: 2px 6px 2px 4px;\n  background: var(--background);\n}\n.lt-order-item + .lt-order-item,\n.lt-site + .lt-site {\n  border-top: 1px solid var(--border);\n}\n.lt-order-item.lt-dragging {\n  background: var(--accent);\n}\n/* The handle is the only part that drags, so the rest of the row still\n   scrolls the sheet under a finger. */\n.lt-grip {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 36px;\n  color: var(--muted-foreground);\n  cursor: grab;\n  touch-action: none;\n}\n.lt-order-name {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-order-name .lt-icon {\n  color: var(--muted-foreground);\n}\n.lt-order-moves {\n  display: flex;\n  flex: none;\n}\n.lt-site {\n  padding-left: 10px;\n}\n.lt-site-host {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n.lt-site-rule {\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n.lt-version {\n  padding-top: 4px;\n  font-weight: 600;\n}\n.lt-link {\n  display: inline-flex;\n  align-items: center;\n  height: 32px;\n  color: var(--foreground);\n  text-underline-offset: 3px;\n}\n.lt-facts {\n  border-radius: calc(var(--radius) - 2px);\n  padding: 10px 12px;\n}\n\n/* Room for a rail: the tabs go down the left and short fields sit two to a\n   row. Only for a pointer that can aim - a wide tablet keeps the strip. */\n@media (min-width: 900px) and (pointer: fine) {\n  .lt-settings.lt-pro {\n    width: min(960px, 94vw);\n    height: min(720px, calc(var(--lt-dvh) * 88));\n    max-height: none;\n  }\n  .lt-pro .lt-settings-main {\n    flex-direction: row;\n  }\n  .lt-pro .lt-tabs {\n    flex-direction: column;\n    width: 196px;\n    padding: 12px 8px;\n    overflow-x: hidden;\n    overflow-y: auto;\n    border-bottom: 0;\n    border-right: 1px solid var(--border);\n  }\n  .lt-pro .lt-tab {\n    width: 100%;\n    height: 34px;\n  }\n  .lt-pro .lt-panel-body {\n    padding: 4px 24px 20px;\n  }\n  .lt-pro .lt-grid {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .lt-pro .lt-row-wide {\n    grid-column: 1 / -1;\n  }\n}\n\n/* Outline slider with its live sample. */\n.lt-slider {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-preview {\n  grid-column: 1 / -1;\n  width: 100%;\n  height: auto;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n  margin-top: 6px;\n}\n\n/* The sample translation on the Appearance tab (ui/preview.ts). Stuck to the\n   top of the scrolling body so it is in view from whichever field is being\n   changed, and opaque whatever the popup opacity is: fields scroll under it. */\n.lt-live {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  margin: 2px 0 6px;\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  /* The body's own padding is above it, and fields would show in that strip. */\n  box-shadow: 0 -6px 0 var(--background);\n}\n.lt-live[hidden] {\n  display: none;\n}\n.lt-live-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 32px;\n  padding: 0 10px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n  cursor: pointer;\n  list-style: none;\n  user-select: none;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-live-head::-webkit-details-marker {\n  display: none;\n}\n.lt-live-head:hover {\n  color: var(--foreground);\n}\n.lt-live-chevron {\n  display: flex;\n  transition: transform 0.15s ease;\n}\n.lt-live:not([open]) .lt-live-chevron {\n  transform: rotate(-90deg);\n}\n.lt-live-body {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 0 10px 10px;\n}\n/* Sized here and not by its bitmap, which changes with the render sharpness.\n   The height gives way as the window does - a phone with its keyboard up has\n   a body a few fields tall, and the sample may not be most of it. 210px is\n   roughly what the header, the tabs and the footer take. */\n.lt-live-canvas {\n  flex: none;\n  display: block;\n  height: clamp(56px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 176px);\n  width: auto;\n  max-width: 100%;\n  aspect-ratio: 20 / 11;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n}\n.lt-live-note {\n  min-width: 0;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n/* A choice that is about where something goes, with a picture of the chosen\n   value (ui/schematics.ts). Tones are classes so the theme colours them. */\n.lt-sch-dim {\n  stroke: var(--muted-foreground);\n  stroke-width: 1.25;\n}\n.lt-sch-ink {\n  stroke: currentColor;\n}\n.lt-sch-solid {\n  fill: currentColor;\n}\n.lt-sch-soft {\n  fill: var(--input);\n  stroke: var(--input);\n}\n\n/* The General tab: what is true now, in a card; the interface as two cards. */\n.lt-card {\n  margin: 6px 0 8px;\n  padding: 2px 16px;\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n}\n.lt-card > * + * {\n  border-top: 1px solid var(--border);\n}\n.lt-card > .lt-row {\n  padding: 12px 0;\n}\n.lt-status > .lt-row:first-child .lt-label {\n  font-size: 15px;\n  font-weight: 600;\n}\n.lt-searching .lt-card {\n  padding: 0;\n  border: 0;\n}\n.lt-quick {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));\n  gap: 8px;\n  padding-top: 6px;\n}\n.lt-quick-btn {\n  justify-content: flex-start;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-quick-btn > span:not(.lt-quick-meta) {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.lt-quick-meta {\n  margin-inline-start: auto;\n  padding-inline-start: 8px;\n  color: var(--muted-foreground);\n  font-size: 12px;\n  font-weight: 400;\n}\n\n/* Section headings. */\n.lt-group {\n  margin: 18px 0 4px;\n  padding-bottom: 6px;\n  border-bottom: 1px solid var(--border);\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n}\n.lt-group:first-child {\n  margin-top: 6px;\n}\n\n/* Menu commands, for a host that has no menu of its own. */\n.lt-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 6px 0 0;\n}\n.lt-note {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  padding-top: 10px;\n}\n\n/* The diagnostics report: fixed width, so columns line up as written. */\n.lt-report {\n  margin: 0;\n  padding: 14px 18px;\n  overflow: auto;\n  white-space: pre-wrap;\n  word-break: break-word;\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--foreground);\n  background: var(--surface-muted);\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n/* ---------------------------------------------------------------- tools */\n\n/* The layer over a picture while an area, an object or words are being\n   chosen. It scrolls by default: a webtoon page is taller than the screen,\n   and a layer that swallowed every pan would strand the reader halfway down\n   it with only the close button for a way out. Only a gesture that has to be\n   a drag locks the page - see the region layer and the words. */\n.lt-tool {\n  position: absolute;\n  z-index: 2;\n  overflow: hidden;\n  background: rgba(9, 9, 11, 0.2);\n  outline: 2px solid rgba(255, 255, 255, 0.85);\n  outline-offset: -2px;\n  pointer-events: auto;\n  touch-action: pan-x pan-y;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Dragging out a rectangle is the whole of this tool; without `none` the\n   finger scrolls the page instead. */\n.lt-tool-region {\n  cursor: crosshair;\n  touch-action: none;\n}\n/* The chosen area is the one part left undimmed; the shadow is the dimming,\n   clipped by the layer so it stops at the picture's edge. */\n.lt-sel {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 4px;\n  box-shadow: 0 0 0 9999px rgba(9, 9, 11, 0.45);\n  pointer-events: none;\n}\n.lt-sel[hidden] {\n  display: none;\n}\n\n/* A dot is 16px to look at and 44px to hit. */\n.lt-dot {\n  position: absolute;\n  width: 44px;\n  height: 44px;\n  margin: -22px 0 0 -22px;\n  padding: 0;\n  background: transparent;\n  border: 0;\n  border-radius: 50%;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-dot::after {\n  content: '';\n  position: absolute;\n  inset: 14px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.55), 0 1px 5px rgba(0, 0, 0, 0.6);\n  transition: transform 0.12s;\n}\n.lt-dot:hover::after,\n.lt-dot:focus-visible::after,\n.lt-dot:active::after {\n  transform: scale(1.3);\n}\n.lt-objbox {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 6px;\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.12s;\n}\n.lt-dot:hover + .lt-objbox,\n.lt-dot:focus-visible + .lt-objbox,\n.lt-dot:active + .lt-objbox {\n  opacity: 1;\n}\n\n/* A stroke that starts on a word is a drag across words and must not pan; one\n   that starts between them scrolls. touch-action is read from where the touch\n   lands, intersected up the tree, and settled before any pointer event - so it\n   has to be on the word itself; setting it from a handler is too late. */\n.lt-word {\n  position: absolute;\n  border-radius: 3px;\n  background: rgba(255, 255, 255, 0.28);\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.45);\n  cursor: pointer;\n  touch-action: none;\n}\n.lt-word.lt-on {\n  background: rgba(56, 189, 248, 0.5);\n  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(9, 9, 11, 0.6);\n}\n\n.lt-bar {\n  position: absolute;\n  z-index: 3;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  width: max-content;\n  max-width: min(720px, calc(100% - 24px));\n  padding: 8px 8px 8px 14px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-bar-text {\n  flex: 1 1 180px;\n  min-width: 0;\n  max-height: 2.9em;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-bar .lt-ui-input {\n  flex: 1 1 200px;\n  width: auto;\n}\n.lt-bar-buttons {\n  display: flex;\n  gap: 6px;\n  margin-left: auto;\n}\n\n/* ------------------------------------------------ a thumb, not a cursor */\n\n/* The same question ui/menu.ts asks. Narrow, or touched: either way the\n   targets are 44px, the fields are 16px so iOS does not zoom into them, and\n   whatever opens does so from the bottom edge, where the thumb already is. */\n@media (max-width: 640px), (pointer: coarse) {\n  /* Never under 44px here, whatever size was chosen: small is a mouse's size. */\n  #lt-controls,\n  #lt-controls[data-size='s'] {\n    --lt-ctl: 44px;\n    gap: 6px;\n  }\n  #lt-controls[data-size='l'] {\n    --lt-ctl: 52px;\n  }\n\n  .lt-panel-backdrop {\n    align-items: flex-end;\n  }\n  .lt-panel {\n    width: 100%;\n    max-width: 640px;\n    margin-bottom: var(--lt-kb);\n    max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n    border-width: 1px 0 0;\n    border-radius: 14px 14px 0 0;\n  }\n  .lt-panel-head,\n  .lt-panel-foot {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-head {\n    padding-right: max(6px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-foot {\n    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));\n  }\n  .lt-panel-body {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  /* The settings sheet is as tall as it may be whatever tab is open, so\n     changing tab does not move the strip out from under the thumb. */\n  .lt-settings {\n    height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  }\n  .lt-tabs {\n    padding-left: max(10px, env(safe-area-inset-left, 0px));\n    padding-right: max(10px, env(safe-area-inset-right, 0px));\n  }\n  .lt-tab {\n    height: 44px;\n    padding: 0 14px;\n  }\n  .lt-search {\n    max-width: none;\n  }\n  .lt-reset {\n    width: 32px;\n    height: 32px;\n  }\n  /* The title says what it is; the sentence would cost the picture its room. */\n  .lt-live-head {\n    min-height: 40px;\n  }\n  .lt-live-body {\n    justify-content: center;\n  }\n  .lt-live-note {\n    display: none;\n  }\n  .lt-live-canvas {\n    height: clamp(48px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 132px);\n  }\n  .lt-order-item {\n    min-height: 52px;\n  }\n  .lt-grip {\n    width: 40px;\n    height: 44px;\n  }\n  .lt-panel-foot {\n    flex-wrap: wrap;\n  }\n\n  .lt-bar {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    bottom: calc(8px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n    transform: none;\n    width: auto;\n    max-width: none;\n  }\n  .lt-bar .lt-ui-input {\n    flex-basis: 100%;\n  }\n  #lt-toast {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    transform: none;\n    max-width: none;\n    font-size: 14px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .lt-ctl,\n  .lt-live-chevron,\n  #lt-toast,\n  .lt-dot::after,\n  .lt-objbox {\n    transition: none;\n  }\n}\n\n/* --------------------------------------------------------------- quick editor */\n\n.lt-panel.lt-editor {\n  width: min(1080px, 96vw);\n  max-width: none;\n}\n.lt-editor-body {\n  display: flex;\n  gap: 14px;\n  min-height: 0;\n  padding: 12px 18px;\n  overflow: auto;\n  overscroll-behavior: contain;\n}\n.lt-editor-stage {\n  flex: 1 1 auto;\n  min-width: 0;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n}\n.lt-editor-frame {\n  position: relative;\n  display: inline-block;\n  line-height: 0;\n  max-width: 100%;\n  border-radius: var(--radius);\n  overflow: hidden;\n  background: var(--muted);\n  /* A finger dragging a box must not scroll the sheet. */\n  touch-action: none;\n}\n.lt-editor-img {\n  display: block;\n  max-width: 100%;\n  max-height: calc(var(--lt-dvh) * 66);\n  width: auto;\n  height: auto;\n  min-width: 120px;\n  min-height: 80px;\n  user-select: none;\n  -webkit-user-select: none;\n  transition: opacity 0.15s;\n}\n.lt-editor-frame.lt-busy .lt-editor-img {\n  opacity: 0.75;\n}\n.lt-editor-box {\n  position: absolute;\n  margin: 0;\n  padding: 0;\n  min-width: 14px;\n  min-height: 14px;\n  border: 1.5px dashed rgba(255, 255, 255, 0.85);\n  border-radius: 4px;\n  outline: 1px solid rgba(0, 0, 0, 0.45);\n  background: transparent;\n  cursor: grab;\n  touch-action: none;\n}\n.lt-editor-box:hover {\n  background: rgba(59, 130, 246, 0.12);\n}\n.lt-editor-box.lt-edited {\n  border-style: solid;\n  border-color: rgba(250, 204, 21, 0.95);\n}\n.lt-editor-box.lt-off {\n  border-color: rgba(161, 161, 170, 0.9);\n}\n.lt-editor-box.lt-picked {\n  border: 2px solid #3b82f6;\n  background: rgba(59, 130, 246, 0.16);\n  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);\n}\n.lt-editor-box:active {\n  cursor: grabbing;\n}\n.lt-editor-box:focus-visible {\n  outline: 2px solid var(--ring);\n}\n.lt-editor-side {\n  flex: 0 0 280px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n}\n.lt-editor-hint {\n  margin: 0;\n}\n.lt-editor-fields {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.lt-editor-fields[hidden],\n.lt-editor-hint[hidden] {\n  display: none;\n}\n.lt-editor-field {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.lt-editor-field .lt-label {\n  display: flex;\n  justify-content: space-between;\n}\n.lt-editor-value {\n  color: var(--muted-foreground);\n  font-variant-numeric: tabular-nums;\n}\n.lt-editor-text {\n  min-height: 72px;\n  resize: vertical;\n  font: inherit;\n  line-height: 1.4;\n}\n.lt-editor-range {\n  width: 100%;\n  accent-color: var(--primary);\n}\n.lt-editor-colours {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 10px 16px;\n}\n.lt-editor-colour {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.lt-editor-swatch {\n  width: 36px;\n  height: 28px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n}\n.lt-editor-toggles {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n.lt-editor-toggles .lt-ui-btn[aria-pressed='true'] {\n  color: var(--primary-foreground, #fff);\n  background: var(--primary);\n}\n.lt-editor-foot {\n  flex-wrap: wrap;\n}\n\n@media (max-width: 760px), (pointer: coarse) {\n  .lt-panel.lt-editor {\n    width: 100%;\n  }\n  .lt-editor-body {\n    flex-direction: column;\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-editor-side {\n    flex: none;\n  }\n  .lt-editor-img {\n    max-height: calc(var(--lt-svh) * 46 - var(--lt-kb));\n  }\n  .lt-editor-swatch {\n    width: 44px;\n    height: 36px;\n  }\n  .lt-editor-toggles .lt-ui-btn,\n  .lt-editor-foot .lt-ui-btn {\n    min-height: 40px;\n  }\n  /* Two rows: what to do with the picture, then the way out, on the right\n     where the thumb is - not wherever the wrap happens to leave Apply. */\n  .lt-editor-foot .lt-spacer {\n    flex-basis: 100%;\n    height: 0;\n  }\n  .lt-editor-foot .lt-spacer + .lt-ui-btn {\n    margin-left: auto;\n  }\n}\n\n/* The tint swatches in General. Their colours are the tints themselves, not\n   the theme's, so each says what it will do before it is chosen. */\n/* Translated and failed keep their own colours: they are news, the tint is not. */\n:host([data-accent]) .lt-main:not(.lt-active):not(.lt-error) {\n  background: var(--primary);\n  border-color: transparent;\n}\n@media (hover: none), (pointer: coarse) {\n}\n\n/* ------------------------------------------------- the kit, fitted to us */\n\n/* The controls are userscript-ui-kit's (ui/kit.ts): `lt-ui-*`, coloured by our\n   tokens. What follows only fits them into our layout. A kit control sets\n   `display` on itself, which beats the browser's own [hidden]. */\n[hidden] {\n  display: none !important;\n}\n/* Tiles are the width of the row: under the name, not beside it. */\n.lt-row-tiles > .lt-ui-tiles {\n  min-width: 0;\n}\n/* The picture in a tile is one of our schematics: drawn in the tile's own\n   colour, the chosen one in the primary. */\n.lt-ui-tile .lt-ui-schem {\n  color: var(--foreground);\n  fill: none;\n  stroke: none;\n  stroke-width: 1.5;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.lt-ui-tile[aria-checked='true'] .lt-ui-schem {\n  color: var(--primary);\n}\n.lt-ui-tile .lt-ui-schem text {\n  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;\n  text-anchor: middle;\n  stroke: none;\n}\n.lt-tile-glyph {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  height: 100%;\n  color: var(--muted-foreground);\n}\n.lt-ui-tile[aria-checked='true'] .lt-tile-glyph {\n  color: var(--primary);\n}\n/* The interface tiles say what each one is, which takes more than a line. */\n.lt-modes .lt-ui-tile__hint {\n  white-space: normal;\n  text-align: start;\n  line-height: 1.4;\n}\n/* The neutral tint is the theme's own primary. */\n.lt-tint-neutral {\n  background: var(--primary) !important;\n  border-style: solid !important;\n}\n.lt-slider {\n  flex: 1;\n}\n.lt-color .lt-ui-input {\n  flex: 1;\n}\n.lt-color-pick.lt-unset .lt-ui-cp-chip,\n.lt-color-pick.lt-unset .lt-ui-cp-code {\n  opacity: 0.35;\n}\n.lt-chord.lt-ui-btn {\n  justify-content: flex-start;\n}\n.lt-order-moves .lt-ui-btn {\n  width: 32px;\n  height: 32px;\n}\n.lt-bar .lt-ui-input {\n  flex: 1;\n  min-width: 0;\n}\n.lt-field-row .lt-ui-input {\n  flex: 1;\n  min-width: 0;\n}\n\n/* A finger needs 44 pixels, whatever the kit's size for a mouse. */\n@media (max-width: 640px), (pointer: coarse) {\n  .lt-ui-btn,\n  .lt-ui-input,\n  .lt-ui-select,\n  .lt-ui-combobox {\n    min-height: 44px;\n  }\n  .lt-ui-btn--size-icon {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-ui-input {\n    font-size: 16px;\n  }\n  .lt-ui-tile {\n    min-height: 44px;\n  }\n  .lt-order-moves .lt-ui-btn {\n    width: 40px;\n    height: 44px;\n  }\n}\n/* Our choices are said in a few words, not one: they wrap rather than end\n   in an ellipsis that hides the part that tells them apart. */\n.lt-ui-tile__label {\n  white-space: normal;\n  overflow: visible;\n  text-overflow: clip;\n  line-height: 1.3;\n}\n";
+  const styles = "/* Lives inside a shadow root, so these selectors compete with nothing. The\n   :host is a fixed, click-through, full-viewport layer; everything here is\n   positioned in viewport coordinates.\n\n   The look is pinus-ui-kit's (shadcn/ui's, in turn): neutrals named by\n   role, one radius, hairline borders, a ring on focus. */\n\n:host {\n  /* Our names for the kit's colours. The palette is pinus-ui-kit's -\n     its themes, its presets, its accents - and ui/root.ts picks one by\n     writing data-theme and inline tokens on the host (applyLook). These only\n     rename, so the rest of this sheet reads as it always did. */\n  --background: var(--lt-background);\n  --foreground: var(--lt-foreground);\n  --muted: var(--lt-muted);\n  --muted-foreground: var(--lt-muted-foreground);\n  --accent: var(--lt-accent);\n  --border: var(--lt-border);\n  --input: var(--lt-input);\n  --ring: var(--lt-ring);\n  --primary: var(--lt-primary);\n  --primary-foreground: var(--lt-primary-foreground);\n  /* The kit's `destructive` is a dark fill for a button; ours is drawn as\n     text and as the failed main button, which wants the bright one. */\n  --destructive: var(--lt-danger);\n  --success: var(--lt-success);\n  --shadow: var(--lt-shadow);\n  /* 0.5rem, written in pixels: inside a shadow root `rem` is still the page's\n     root font size, and a site that sets that to 10px would shrink every\n     corner and control here with it. */\n  --radius: var(--lt-radius, 8px);\n  /* What the keyboard covers; ui/root.ts keeps it current where it can. */\n  --lt-kb: 0px;\n  /* A hundredth of the viewport, by the best unit this browser has. `svh` is\n     the height with the address bar showing, so a sheet sized by it does not\n     jump when the bar slides away; `dvh` follows the bar. */\n  --lt-svh: 1vh;\n  --lt-dvh: 1vh;\n  /* The backgrounds of our popups, and only those: the menu, the panels, the\n     messages and a tool's bar. ui/root.ts sets --lt-opacity on the host from\n     the \"Popup opacity\" setting. Text and icons are drawn in --foreground and\n     friends, which are never touched, so the words stay solid while what is\n     behind them shows through. Without color-mix the surfaces simply stay\n     opaque: a custom property that fails to compute does not fall back to an\n     earlier declaration, it makes the background transparent, so the mix is\n     only declared where it is known to parse - and only while the setting is\n     below 100, so a fully opaque popup is the plain colour it always was. */\n  --lt-opacity: 100%;\n  --surface: var(--background);\n  --surface-muted: var(--muted);\n\n  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;\n  color: var(--foreground);\n}\n@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  :host([data-translucent]) {\n    --surface: color-mix(in srgb, var(--background) var(--lt-opacity), transparent);\n    --surface-muted: color-mix(in srgb, var(--muted) var(--lt-opacity), transparent);\n  }\n  /* The kit's own popovers (a combobox list, the colour picker) too. Declared\n     below the host, not on it: a palette writes --lt-popover inline on the\n     host, which no rule there can outrank, and a descendant's own value wins\n     over an inherited one. --surface is resolved on the host and inherited. */\n  :host([data-translucent]) * {\n    --lt-popover: var(--surface);\n  }\n}\n/* A see-through popup over a photograph is a popup over noise, and the blur is\n   what turns the noise back into a tint. Only while it is see-through: a\n   backdrop filter costs a compositing pass under every surface that has one. */\n:host([data-translucent]) .lt-menu,\n:host([data-translucent]) .lt-panel,\n:host([data-translucent]) #lt-toast,\n:host([data-translucent]) .lt-bar {\n  -webkit-backdrop-filter: blur(14px) saturate(1.3);\n  backdrop-filter: blur(14px) saturate(1.3);\n}\n@supports (height: 1dvh) {\n  :host {\n    --lt-svh: 1svh;\n    --lt-dvh: 1dvh;\n  }\n}\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n.lt-icon {\n  display: block;\n  flex: none;\n  width: 18px;\n}\n.lt-icon-loader {\n  animation: lt-spin 0.9s linear infinite;\n}\n@keyframes lt-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n/* ------------------------------------------------------------- controls */\n\n/* Hung from a corner of the picture by its own matching corner, so the row\n   can be any size: main.ts measures it, sets its width and puts its top-left\n   where that corner lands - moved back onto the screen if it would leave it.\n   The controls are listed corner-first; a right-hand corner reverses them, so\n   the first - the main one - is the one in the corner whichever side that is.\n   A row wider than the screen wraps, and for a bottom corner the lines stack\n   upwards so the main control's line is still the one at the corner. */\n#lt-controls {\n  --lt-ctl: 32px;\n  --lt-idle: 1;\n  position: absolute;\n  z-index: 1;\n  display: flex;\n  flex-direction: row-reverse;\n  flex-wrap: wrap;\n  gap: 4px;\n  pointer-events: none;\n}\n#lt-controls[data-corner='br'] {\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-corner='tl'] {\n  flex-direction: row;\n}\n#lt-controls[data-corner='bl'] {\n  flex-direction: row;\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-size='s'] {\n  --lt-ctl: 28px;\n}\n#lt-controls[data-size='l'] {\n  --lt-ctl: 40px;\n}\n.lt-ctl {\n  flex: none;\n  width: var(--lt-ctl);\n  height: var(--lt-ctl);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  /* These sit on somebody's photograph, not on a surface of ours, so they do\n     not follow the theme: dark glass reads on any picture. */\n  background: rgba(9, 9, 11, 0.72);\n  color: #fafafa;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  border-radius: var(--radius);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);\n  -webkit-backdrop-filter: blur(6px);\n  backdrop-filter: blur(6px);\n  opacity: 0;\n  transform: scale(0.92);\n  pointer-events: none;\n  cursor: pointer;\n  transition: opacity 0.15s, transform 0.15s, background 0.15s;\n  -webkit-tap-highlight-color: transparent;\n}\n/* With its name beside the icon a control is as wide as the name. */\n.lt-ctl.lt-labelled {\n  width: auto;\n  padding: 0 10px 0 8px;\n  font-size: 13px;\n  font-weight: 500;\n  white-space: nowrap;\n}\n#lt-controls.lt-on .lt-main,\n/* A beat after the main button, so a passing cursor does not summon the row. */\n#lt-controls.lt-on.lt-extras .lt-ctl {\n  opacity: var(--lt-idle);\n  transform: none;\n  pointer-events: auto;\n}\n/* Dimmed until pointed at, when that was asked for; solid under the cursor. */\n#lt-controls.lt-on:hover .lt-main,\n#lt-controls.lt-on.lt-extras:hover .lt-ctl {\n  opacity: 1;\n}\n.lt-ctl:hover {\n  background: rgba(9, 9, 11, 0.92);\n}\n/* Held down, and on a touch screen a long press: the browser must not take\n   either for a scroll or a text selection. */\n.lt-main {\n  touch-action: none;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Held down to look at the original: the button says so with a ring. */\n.lt-main.lt-peeking {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);\n}\n.lt-main .lt-icon-loader,\n.lt-main.lt-busy .lt-icon:not(.lt-icon-loader) {\n  display: none;\n}\n.lt-main.lt-busy .lt-icon-loader {\n  display: block;\n}\n.lt-ctl.lt-active {\n  background: var(--success);\n  border-color: transparent;\n}\n.lt-main.lt-error {\n  background: var(--destructive);\n  border-color: transparent;\n}\n/* The scan button that came up because the picture has a code: news, like green. */\n.lt-ctl.lt-found {\n  background: #2563eb;\n  border-color: transparent;\n}\n\n/* -------------------------------------------------------- buttons, fields */\n\n.lt-tab:focus-visible,\n.lt-reset:focus-visible,\n.lt-dot:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n/* A checkbox is a switch. The knob is a gradient, not a pseudo-element: an\n   input has no ::before in every engine, and a background it always has. */\n\n/* ----------------------------------------------------------------- menu */\n\n.lt-menu {\n  position: absolute;\n  z-index: 4;\n  width: 260px;\n  padding: 4px;\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-height: 36px;\n  padding: 6px 10px;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 4px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-menu-item .lt-icon {\n  color: var(--muted-foreground);\n}\n/* The item the keyboard is on is highlighted like the one the cursor is on,\n   not ringed: the first item is focused when the menu opens, and a ring there\n   reads as a selection nobody made. */\n.lt-menu-item:hover:not(:disabled),\n.lt-menu-item:focus-visible {\n  background: var(--accent);\n  outline: none;\n}\n.lt-menu-item:disabled {\n  color: var(--muted-foreground);\n  opacity: 0.6;\n  cursor: default;\n}\n.lt-menu-rule {\n  height: 1px;\n  margin: 4px -4px;\n  background: var(--border);\n}\n/* The item and the field under it are one thing to ask. */\n.lt-field-row {\n  display: flex;\n  gap: 6px;\n  padding: 2px 6px 6px 38px;\n}\n\n/* A sheet has to sit on something that takes the press meant to dismiss it. */\n.lt-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-menu.lt-sheet {\n  left: 0;\n  right: 0;\n  bottom: var(--lt-kb);\n  width: auto;\n  max-width: 560px;\n  margin: 0 auto;\n  max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))\n    max(8px, env(safe-area-inset-left, 0px));\n  border-width: 1px 0 0;\n  border-radius: 14px 14px 0 0;\n}\n/* The handle a sheet is expected to have; it says \"this slides\", nothing more. */\n.lt-menu.lt-sheet::before {\n  content: '';\n  flex: none;\n  align-self: center;\n  width: 40px;\n  height: 4px;\n  margin: 0 0 6px;\n  border-radius: 2px;\n  background: var(--input);\n}\n.lt-sheet .lt-menu-item {\n  min-height: 48px;\n  padding: 8px 12px;\n  gap: 14px;\n  font-size: 16px;\n}\n.lt-sheet .lt-menu-item .lt-icon {\n  width: 20px;\n  height: 20px;\n}\n.lt-sheet .lt-field-row {\n  padding: 2px 8px 8px 46px;\n}\n.lt-sheet .lt-menu-rule {\n  margin: 4px 0;\n}\n\n/* ---------------------------------------------------------------- toast */\n\n#lt-toast {\n  position: absolute;\n  z-index: 6;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(520px, calc(100% - 24px));\n  padding: 10px 14px;\n  font-size: 13px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: none;\n  opacity: 0;\n  visibility: hidden;\n  transition: opacity 0.2s, visibility 0.2s;\n}\n#lt-toast.lt-show {\n  opacity: 1;\n  visibility: visible;\n}\n/* A message with a link in it is something to press. */\n#lt-toast.lt-show.lt-has-link {\n  pointer-events: auto;\n  padding: 8px 8px 8px 14px;\n}\n#lt-toast > span {\n  flex: 1;\n  min-width: 0;\n}\n/* An address shown because it could not be opened: one line, cut short, and\n   selectable for a host where copying is out of reach too. */\n.lt-url {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 11px;\n  user-select: text;\n  -webkit-user-select: text;\n}\n/* While a tool's bar has the bottom of the screen, messages go to the top. */\n/* What a scanned code says: a card to read and press, not a passing message. */\n#lt-toast.lt-show.lt-codes {\n  pointer-events: auto;\n  align-items: flex-start;\n  width: min(460px, calc(100% - 24px));\n  padding: 10px 8px 10px 14px;\n}\n.lt-codes-list {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  max-height: min(60vh, 420px);\n  overflow-y: auto;\n}\n.lt-code {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n.lt-code + .lt-code {\n  padding-top: 12px;\n  border-top: 1px solid var(--border);\n}\n.lt-code-host {\n  font-weight: 600;\n  overflow-wrap: anywhere;\n}\n/* Shown whole, never cut short: what is hidden in an address is what matters. */\n.lt-code-text {\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  user-select: text;\n  -webkit-user-select: text;\n}\n.lt-code-long {\n  max-height: 8.5em;\n  overflow-y: auto;\n}\n.lt-code-warn {\n  color: var(--destructive);\n  font-size: 12px;\n}\n.lt-code-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 4px;\n}\n\n:host([data-tool]) #lt-toast {\n  bottom: auto;\n  top: calc(12px + env(safe-area-inset-top, 0px));\n}\n\n/* --------------------------------------------------------------- panels */\n\n.lt-panel-backdrop {\n  position: absolute;\n  inset: 0;\n  z-index: 5;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-panel {\n  width: min(560px, 92vw);\n  max-height: calc(var(--lt-dvh) * 86);\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  overflow: hidden;\n}\n.lt-panel-head,\n.lt-panel-foot {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 18px;\n  flex: none;\n}\n.lt-panel-head {\n  border-bottom: 1px solid var(--border);\n  justify-content: space-between;\n  font-size: 15px;\n  font-weight: 600;\n  padding-right: 10px;\n}\n.lt-panel-foot {\n  border-top: 1px solid var(--border);\n}\n.lt-spacer {\n  flex: 1;\n}\n.lt-panel-body {\n  padding: 8px 18px 16px;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n\n/* ------------------------------------------------------ settings window */\n\n/* A header, the tabs, the fields and a footer. The tabs are a strip along the\n   top by default - which is what a phone and a narrow window get - and become\n   a rail down the left side where there is room for one (see below). */\n.lt-settings-main {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n.lt-settings .lt-panel-head {\n  gap: 12px;\n}\n.lt-settings .lt-panel-head strong {\n  flex: none;\n}\n.lt-search {\n  flex: 1;\n  max-width: 320px;\n  margin-left: auto;\n}\n.lt-search[hidden] {\n  display: none;\n}\n.lt-tabs {\n  flex: none;\n  display: flex;\n  gap: 4px;\n  padding: 8px 14px;\n  overflow-x: auto;\n  overscroll-behavior: contain;\n  border-bottom: 1px solid var(--border);\n  /* The strip scrolls under a finger; a bar across it would only be noise. */\n  scrollbar-width: none;\n}\n.lt-tabs::-webkit-scrollbar {\n  display: none;\n}\n.lt-tab {\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 32px;\n  padding: 0 12px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-tab:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-tab[aria-selected='true'] {\n  color: var(--foreground);\n  background: var(--surface-muted);\n}\n.lt-settings .lt-panel-body {\n  flex: 1;\n  min-height: 0;\n  padding-top: 4px;\n}\n.lt-pane[hidden],\n.lt-row[hidden],\n.lt-extra[hidden],\n.lt-note[hidden],\n.lt-guard[hidden] {\n  display: none;\n}\n.lt-pane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  min-height: 28px;\n  margin: 10px 0 2px;\n}\n.lt-pane-head h3 {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 600;\n}\n/* One tab at a time needs no heading over it: the tab says where you are.\n   Search results come from several, and each group says which. */\n.lt-settings:not(.lt-searching) .lt-pane-head h3 {\n  visibility: hidden;\n}\n/* ...and with nothing to reset there is nothing in it at all. */\n.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-ui-btn:not([hidden]))) {\n  min-height: 0;\n  height: 0;\n  margin: 0;\n  overflow: hidden;\n}\n.lt-grid {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  column-gap: 28px;\n}\n\n/* A field: its name, the control, and a line about what it does. Stacked, so\n   the control gets the full width of its column whatever the name's length. */\n.lt-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  align-content: start;\n  gap: 6px;\n  padding: 9px 0;\n}\n.lt-row.lt-row-check {\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n}\n.lt-label {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 20px;\n  font-weight: 500;\n}\n/* The name is a <label for> its control: pressing it focuses or toggles. */\n.lt-label-text {\n  cursor: pointer;\n}\n.lt-hint {\n  grid-column: 1 / -1;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n/* Back to the default; only there when the value is not the default. */\n.lt-reset {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: 4px;\n  cursor: pointer;\n}\n.lt-reset:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-reset .lt-icon {\n  width: 14px;\n}\n.lt-guard {\n  font-size: 13px;\n  font-weight: 500;\n}\n\n.lt-color,\n.lt-chord-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-chord {\n  flex: 1;\n  min-width: 0;\n  justify-content: flex-start;\n  font-variant-numeric: tabular-nums;\n}\n.lt-chord.lt-recording {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n  color: var(--muted-foreground);\n}\n\n/* The buttons over a picture, as a list to tick and to drag into order. */\n.lt-order,\n.lt-site-list {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n.lt-order {\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  overflow: hidden;\n}\n.lt-order-item,\n.lt-site {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 40px;\n  padding: 2px 6px 2px 4px;\n  background: var(--background);\n}\n.lt-order-item + .lt-order-item,\n.lt-site + .lt-site {\n  border-top: 1px solid var(--border);\n}\n.lt-order-item.lt-dragging {\n  background: var(--accent);\n}\n/* The handle is the only part that drags, so the rest of the row still\n   scrolls the sheet under a finger. */\n.lt-grip {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 36px;\n  color: var(--muted-foreground);\n  cursor: grab;\n  touch-action: none;\n}\n.lt-order-name {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-order-name .lt-icon {\n  color: var(--muted-foreground);\n}\n.lt-order-moves {\n  display: flex;\n  flex: none;\n}\n.lt-site {\n  padding-left: 10px;\n}\n.lt-site-host {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n.lt-site-rule {\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n.lt-version {\n  padding-top: 4px;\n  font-weight: 600;\n}\n.lt-link {\n  display: inline-flex;\n  align-items: center;\n  height: 32px;\n  color: var(--foreground);\n  text-underline-offset: 3px;\n}\n.lt-facts {\n  border-radius: calc(var(--radius) - 2px);\n  padding: 10px 12px;\n}\n\n/* Room for a rail: the tabs go down the left and short fields sit two to a\n   row. Only for a pointer that can aim - a wide tablet keeps the strip. */\n@media (min-width: 900px) and (pointer: fine) {\n  .lt-settings.lt-pro {\n    width: min(960px, 94vw);\n    height: min(720px, calc(var(--lt-dvh) * 88));\n    max-height: none;\n  }\n  .lt-pro .lt-settings-main {\n    flex-direction: row;\n  }\n  .lt-pro .lt-tabs {\n    flex-direction: column;\n    width: 196px;\n    padding: 12px 8px;\n    overflow-x: hidden;\n    overflow-y: auto;\n    border-bottom: 0;\n    border-right: 1px solid var(--border);\n  }\n  .lt-pro .lt-tab {\n    width: 100%;\n    height: 34px;\n  }\n  .lt-pro .lt-panel-body {\n    padding: 4px 24px 20px;\n  }\n  .lt-pro .lt-grid {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .lt-pro .lt-row-wide {\n    grid-column: 1 / -1;\n  }\n}\n\n/* Outline slider with its live sample. */\n.lt-slider {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-preview {\n  grid-column: 1 / -1;\n  width: 100%;\n  height: auto;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n  margin-top: 6px;\n}\n\n/* The sample translation on the Appearance tab (ui/preview.ts). Stuck to the\n   top of the scrolling body so it is in view from whichever field is being\n   changed, and opaque whatever the popup opacity is: fields scroll under it. */\n.lt-live {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  margin: 2px 0 6px;\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  /* The body's own padding is above it, and fields would show in that strip. */\n  box-shadow: 0 -6px 0 var(--background);\n}\n.lt-live[hidden] {\n  display: none;\n}\n.lt-live-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 32px;\n  padding: 0 10px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n  cursor: pointer;\n  list-style: none;\n  user-select: none;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-live-head::-webkit-details-marker {\n  display: none;\n}\n.lt-live-head:hover {\n  color: var(--foreground);\n}\n.lt-live-chevron {\n  display: flex;\n  transition: transform 0.15s ease;\n}\n.lt-live:not([open]) .lt-live-chevron {\n  transform: rotate(-90deg);\n}\n.lt-live-body {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 0 10px 10px;\n}\n/* Sized here and not by its bitmap, which changes with the render sharpness.\n   The height gives way as the window does - a phone with its keyboard up has\n   a body a few fields tall, and the sample may not be most of it. 210px is\n   roughly what the header, the tabs and the footer take. */\n.lt-live-canvas {\n  flex: none;\n  display: block;\n  height: clamp(56px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 176px);\n  width: auto;\n  max-width: 100%;\n  aspect-ratio: 20 / 11;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n}\n.lt-live-note {\n  min-width: 0;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n/* A choice that is about where something goes, with a picture of the chosen\n   value (ui/schematics.ts). Tones are classes so the theme colours them. */\n.lt-sch-dim {\n  stroke: var(--muted-foreground);\n  stroke-width: 1.25;\n}\n.lt-sch-ink {\n  stroke: currentColor;\n}\n.lt-sch-solid {\n  fill: currentColor;\n}\n.lt-sch-soft {\n  fill: var(--input);\n  stroke: var(--input);\n}\n\n/* The General tab: what is true now, in a card; the interface as two cards. */\n.lt-card {\n  margin: 6px 0 8px;\n  padding: 2px 16px;\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n}\n.lt-card > * + * {\n  border-top: 1px solid var(--border);\n}\n.lt-card > .lt-row {\n  padding: 12px 0;\n}\n.lt-status > .lt-row:first-child .lt-label {\n  font-size: 15px;\n  font-weight: 600;\n}\n.lt-searching .lt-card {\n  padding: 0;\n  border: 0;\n}\n.lt-quick {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));\n  gap: 8px;\n  padding-top: 6px;\n}\n.lt-quick-btn {\n  justify-content: flex-start;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-quick-btn > span:not(.lt-quick-meta) {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.lt-quick-meta {\n  margin-inline-start: auto;\n  padding-inline-start: 8px;\n  color: var(--muted-foreground);\n  font-size: 12px;\n  font-weight: 400;\n}\n\n/* Section headings. */\n.lt-group {\n  margin: 18px 0 4px;\n  padding-bottom: 6px;\n  border-bottom: 1px solid var(--border);\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n}\n.lt-group:first-child {\n  margin-top: 6px;\n}\n\n/* Menu commands, for a host that has no menu of its own. */\n.lt-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 6px 0 0;\n}\n.lt-note {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  padding-top: 10px;\n}\n\n/* The diagnostics report: fixed width, so columns line up as written. */\n.lt-report {\n  margin: 0;\n  padding: 14px 18px;\n  overflow: auto;\n  white-space: pre-wrap;\n  word-break: break-word;\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--foreground);\n  background: var(--surface-muted);\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n/* ---------------------------------------------------------------- tools */\n\n/* The layer over a picture while an area, an object or words are being\n   chosen. It scrolls by default: a webtoon page is taller than the screen,\n   and a layer that swallowed every pan would strand the reader halfway down\n   it with only the close button for a way out. Only a gesture that has to be\n   a drag locks the page - see the region layer and the words. */\n.lt-tool {\n  position: absolute;\n  z-index: 2;\n  overflow: hidden;\n  background: rgba(9, 9, 11, 0.2);\n  outline: 2px solid rgba(255, 255, 255, 0.85);\n  outline-offset: -2px;\n  pointer-events: auto;\n  touch-action: pan-x pan-y;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Dragging out a rectangle is the whole of this tool; without `none` the\n   finger scrolls the page instead. */\n.lt-tool-region {\n  cursor: crosshair;\n  touch-action: none;\n}\n/* The chosen area is the one part left undimmed; the shadow is the dimming,\n   clipped by the layer so it stops at the picture's edge. */\n.lt-sel {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 4px;\n  box-shadow: 0 0 0 9999px rgba(9, 9, 11, 0.45);\n  pointer-events: none;\n}\n.lt-sel[hidden] {\n  display: none;\n}\n\n/* A dot is 16px to look at and 44px to hit. */\n.lt-dot {\n  position: absolute;\n  width: 44px;\n  height: 44px;\n  margin: -22px 0 0 -22px;\n  padding: 0;\n  background: transparent;\n  border: 0;\n  border-radius: 50%;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-dot::after {\n  content: '';\n  position: absolute;\n  inset: 14px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.55), 0 1px 5px rgba(0, 0, 0, 0.6);\n  transition: transform 0.12s;\n}\n.lt-dot:hover::after,\n.lt-dot:focus-visible::after,\n.lt-dot:active::after {\n  transform: scale(1.3);\n}\n.lt-objbox {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 6px;\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.12s;\n}\n.lt-dot:hover + .lt-objbox,\n.lt-dot:focus-visible + .lt-objbox,\n.lt-dot:active + .lt-objbox {\n  opacity: 1;\n}\n\n/* A stroke that starts on a word is a drag across words and must not pan; one\n   that starts between them scrolls. touch-action is read from where the touch\n   lands, intersected up the tree, and settled before any pointer event - so it\n   has to be on the word itself; setting it from a handler is too late. */\n.lt-word {\n  position: absolute;\n  border-radius: 3px;\n  background: rgba(255, 255, 255, 0.28);\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.45);\n  cursor: pointer;\n  touch-action: none;\n}\n.lt-word.lt-on {\n  background: rgba(56, 189, 248, 0.5);\n  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(9, 9, 11, 0.6);\n}\n\n.lt-bar {\n  position: absolute;\n  z-index: 3;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  width: max-content;\n  max-width: min(720px, calc(100% - 24px));\n  padding: 8px 8px 8px 14px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-bar-text {\n  flex: 1 1 180px;\n  min-width: 0;\n  max-height: 2.9em;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-bar .lt-ui-input {\n  flex: 1 1 200px;\n  width: auto;\n}\n.lt-bar-buttons {\n  display: flex;\n  gap: 6px;\n  margin-left: auto;\n}\n\n/* ------------------------------------------------ a thumb, not a cursor */\n\n/* The same question ui/menu.ts asks. Narrow, or touched: either way the\n   targets are 44px, the fields are 16px so iOS does not zoom into them, and\n   whatever opens does so from the bottom edge, where the thumb already is. */\n@media (max-width: 640px), (pointer: coarse) {\n  /* Never under 44px here, whatever size was chosen: small is a mouse's size. */\n  #lt-controls,\n  #lt-controls[data-size='s'] {\n    --lt-ctl: 44px;\n    gap: 6px;\n  }\n  #lt-controls[data-size='l'] {\n    --lt-ctl: 52px;\n  }\n\n  .lt-panel-backdrop {\n    align-items: flex-end;\n  }\n  .lt-panel {\n    width: 100%;\n    max-width: 640px;\n    margin-bottom: var(--lt-kb);\n    max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n    border-width: 1px 0 0;\n    border-radius: 14px 14px 0 0;\n  }\n  .lt-panel-head,\n  .lt-panel-foot {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-head {\n    padding-right: max(6px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-foot {\n    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));\n  }\n  .lt-panel-body {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  /* The settings sheet is as tall as it may be whatever tab is open, so\n     changing tab does not move the strip out from under the thumb. */\n  .lt-settings {\n    height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  }\n  .lt-tabs {\n    padding-left: max(10px, env(safe-area-inset-left, 0px));\n    padding-right: max(10px, env(safe-area-inset-right, 0px));\n  }\n  .lt-tab {\n    height: 44px;\n    padding: 0 14px;\n  }\n  .lt-search {\n    max-width: none;\n  }\n  .lt-reset {\n    width: 32px;\n    height: 32px;\n  }\n  /* The title says what it is; the sentence would cost the picture its room. */\n  .lt-live-head {\n    min-height: 40px;\n  }\n  .lt-live-body {\n    justify-content: center;\n  }\n  .lt-live-note {\n    display: none;\n  }\n  .lt-live-canvas {\n    height: clamp(48px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 132px);\n  }\n  .lt-order-item {\n    min-height: 52px;\n  }\n  .lt-grip {\n    width: 40px;\n    height: 44px;\n  }\n  .lt-panel-foot {\n    flex-wrap: wrap;\n  }\n\n  .lt-bar {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    bottom: calc(8px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n    transform: none;\n    width: auto;\n    max-width: none;\n  }\n  .lt-bar .lt-ui-input {\n    flex-basis: 100%;\n  }\n  #lt-toast {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    transform: none;\n    max-width: none;\n    font-size: 14px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .lt-ctl,\n  .lt-live-chevron,\n  #lt-toast,\n  .lt-dot::after,\n  .lt-objbox {\n    transition: none;\n  }\n}\n\n/* --------------------------------------------------------------- quick editor */\n\n.lt-panel.lt-editor {\n  width: min(1080px, 96vw);\n  max-width: none;\n}\n.lt-editor-body {\n  display: flex;\n  gap: 14px;\n  min-height: 0;\n  padding: 12px 18px;\n  overflow: auto;\n  overscroll-behavior: contain;\n}\n.lt-editor-stage {\n  flex: 1 1 auto;\n  min-width: 0;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n}\n.lt-editor-frame {\n  position: relative;\n  display: inline-block;\n  line-height: 0;\n  max-width: 100%;\n  border-radius: var(--radius);\n  overflow: hidden;\n  background: var(--muted);\n  /* A finger dragging a box must not scroll the sheet. */\n  touch-action: none;\n}\n.lt-editor-img {\n  display: block;\n  max-width: 100%;\n  max-height: calc(var(--lt-dvh) * 66);\n  width: auto;\n  height: auto;\n  min-width: 120px;\n  min-height: 80px;\n  user-select: none;\n  -webkit-user-select: none;\n  transition: opacity 0.15s;\n}\n.lt-editor-frame.lt-busy .lt-editor-img {\n  opacity: 0.75;\n}\n.lt-editor-box {\n  position: absolute;\n  margin: 0;\n  padding: 0;\n  min-width: 14px;\n  min-height: 14px;\n  border: 1.5px dashed rgba(255, 255, 255, 0.85);\n  border-radius: 4px;\n  outline: 1px solid rgba(0, 0, 0, 0.45);\n  background: transparent;\n  cursor: grab;\n  touch-action: none;\n}\n.lt-editor-box:hover {\n  background: rgba(59, 130, 246, 0.12);\n}\n.lt-editor-box.lt-edited {\n  border-style: solid;\n  border-color: rgba(250, 204, 21, 0.95);\n}\n.lt-editor-box.lt-off {\n  border-color: rgba(161, 161, 170, 0.9);\n}\n.lt-editor-box.lt-picked {\n  border: 2px solid #3b82f6;\n  background: rgba(59, 130, 246, 0.16);\n  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);\n}\n.lt-editor-box:active {\n  cursor: grabbing;\n}\n.lt-editor-box:focus-visible {\n  outline: 2px solid var(--ring);\n}\n.lt-editor-side {\n  flex: 0 0 280px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n}\n.lt-editor-hint {\n  margin: 0;\n}\n.lt-editor-fields {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.lt-editor-fields[hidden],\n.lt-editor-hint[hidden] {\n  display: none;\n}\n.lt-editor-field {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.lt-editor-field .lt-label {\n  display: flex;\n  justify-content: space-between;\n}\n.lt-editor-value {\n  color: var(--muted-foreground);\n  font-variant-numeric: tabular-nums;\n}\n.lt-editor-text {\n  min-height: 72px;\n  resize: vertical;\n  font: inherit;\n  line-height: 1.4;\n}\n.lt-editor-range {\n  width: 100%;\n  accent-color: var(--primary);\n}\n.lt-editor-colours {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 10px 16px;\n}\n.lt-editor-colour {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.lt-editor-swatch {\n  width: 36px;\n  height: 28px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n}\n.lt-editor-toggles {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n.lt-editor-toggles .lt-ui-btn[aria-pressed='true'] {\n  color: var(--primary-foreground, #fff);\n  background: var(--primary);\n}\n.lt-editor-foot {\n  flex-wrap: wrap;\n}\n\n@media (max-width: 760px), (pointer: coarse) {\n  .lt-panel.lt-editor {\n    width: 100%;\n  }\n  .lt-editor-body {\n    flex-direction: column;\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-editor-side {\n    flex: none;\n  }\n  .lt-editor-img {\n    max-height: calc(var(--lt-svh) * 46 - var(--lt-kb));\n  }\n  .lt-editor-swatch {\n    width: 44px;\n    height: 36px;\n  }\n  .lt-editor-toggles .lt-ui-btn,\n  .lt-editor-foot .lt-ui-btn {\n    min-height: 40px;\n  }\n  /* Two rows: what to do with the picture, then the way out, on the right\n     where the thumb is - not wherever the wrap happens to leave Apply. */\n  .lt-editor-foot .lt-spacer {\n    flex-basis: 100%;\n    height: 0;\n  }\n  .lt-editor-foot .lt-spacer + .lt-ui-btn {\n    margin-left: auto;\n  }\n}\n\n/* The tint swatches in General. Their colours are the tints themselves, not\n   the theme's, so each says what it will do before it is chosen. */\n/* Translated and failed keep their own colours: they are news, the tint is not. */\n:host([data-accent]) .lt-main:not(.lt-active):not(.lt-error) {\n  background: var(--primary);\n  border-color: transparent;\n}\n@media (hover: none), (pointer: coarse) {\n}\n\n/* ------------------------------------------------- the kit, fitted to us */\n\n/* The controls are pinus-ui-kit's (ui/kit.ts): `lt-ui-*`, coloured by our\n   tokens. What follows only fits them into our layout. A kit control sets\n   `display` on itself, which beats the browser's own [hidden]. */\n[hidden] {\n  display: none !important;\n}\n/* Tiles are the width of the row: under the name, not beside it. */\n.lt-row-tiles > .lt-ui-tiles {\n  min-width: 0;\n}\n/* The picture in a tile is one of our schematics: drawn in the tile's own\n   colour, the chosen one in the primary. */\n.lt-ui-tile .lt-ui-schem {\n  color: var(--foreground);\n  fill: none;\n  stroke: none;\n  stroke-width: 1.5;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.lt-ui-tile[aria-checked='true'] .lt-ui-schem {\n  color: var(--primary);\n}\n.lt-ui-tile .lt-ui-schem text {\n  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;\n  text-anchor: middle;\n  stroke: none;\n}\n.lt-tile-glyph {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  height: 100%;\n  color: var(--muted-foreground);\n}\n.lt-ui-tile[aria-checked='true'] .lt-tile-glyph {\n  color: var(--primary);\n}\n/* The interface tiles say what each one is, which takes more than a line. */\n.lt-modes .lt-ui-tile__hint {\n  white-space: normal;\n  text-align: start;\n  line-height: 1.4;\n}\n/* The neutral tint is the theme's own primary. */\n.lt-tint-neutral {\n  background: var(--primary) !important;\n  border-style: solid !important;\n}\n.lt-slider {\n  flex: 1;\n}\n.lt-color .lt-ui-input {\n  flex: 1;\n}\n.lt-color-pick.lt-unset .lt-ui-cp-chip,\n.lt-color-pick.lt-unset .lt-ui-cp-code {\n  opacity: 0.35;\n}\n.lt-chord.lt-ui-btn {\n  justify-content: flex-start;\n}\n.lt-order-moves .lt-ui-btn {\n  width: 32px;\n  height: 32px;\n}\n.lt-bar .lt-ui-input {\n  flex: 1;\n  min-width: 0;\n}\n.lt-field-row .lt-ui-input {\n  flex: 1;\n  min-width: 0;\n}\n\n/* A finger needs 44 pixels, whatever the kit's size for a mouse. */\n@media (max-width: 640px), (pointer: coarse) {\n  .lt-ui-btn,\n  .lt-ui-input,\n  .lt-ui-select,\n  .lt-ui-combobox {\n    min-height: 44px;\n  }\n  .lt-ui-btn--size-icon {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-ui-input {\n    font-size: 16px;\n  }\n  .lt-ui-tile {\n    min-height: 44px;\n  }\n  .lt-order-moves .lt-ui-btn {\n    width: 40px;\n    height: 44px;\n  }\n}\n/* Our choices are said in a few words, not one: they wrap rather than end\n   in an ellipsis that hides the part that tells them apart. */\n.lt-ui-tile__label {\n  white-space: normal;\n  overflow: visible;\n  text-overflow: clip;\n  line-height: 1.3;\n}\n";
   const HOST_ID = "lens-translate-root";
   let shadow = null;
   let host = null;
@@ -11525,7 +11762,7 @@ ${OVERLAY_CSS}`);
     });
     return group;
   }
-  function openMenu(at, items, opener) {
+  function openMenu(at2, items, opener) {
     closeMenu();
     const compact = isCompact();
     const element = document.createElement("div");
@@ -11561,8 +11798,8 @@ ${OVERLAY_CSS}`);
     menu = outer;
     if (!compact) {
       const box = element.getBoundingClientRect();
-      const left = Math.max(4, Math.min(at.left, window.innerWidth - box.width - 4));
-      const top2 = Math.max(4, Math.min(at.top, window.innerHeight - box.height - 4));
+      const left = Math.max(4, Math.min(at2.left, window.innerWidth - box.width - 4));
+      const top2 = Math.max(4, Math.min(at2.top, window.innerHeight - box.height - 4));
       element.style.left = `${left}px`;
       element.style.top = `${top2}px`;
     }
@@ -11572,8 +11809,9 @@ ${OVERLAY_CSS}`);
       closeMenu();
     };
     const escape = (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.stopPropagation();
+      event.preventDefault();
       closeMenu();
     };
     const scrolled = (event) => {
@@ -11712,7 +11950,7 @@ ${OVERLAY_CSS}`);
   function sampleBlocks(targetLang, patches = []) {
     const language = sampleLanguage(targetLang);
     const text2 = TEXTS[language];
-    let at = 0;
+    let at2 = 0;
     return SAMPLE.map((paragraph) => {
       const parts = text2[paragraph.id];
       let translation = "";
@@ -11725,8 +11963,8 @@ ${OVERLAY_CSS}`);
           words.push([start2, start2 + match[0].length]);
         }
         translation += part;
-        const bytes2 = patches[at] ?? null;
-        at += 1;
+        const bytes2 = patches[at2] ?? null;
+        at2 += 1;
         return {
           words,
           textColor: paragraph.textColor,
@@ -11922,17 +12160,17 @@ ${OVERLAY_CSS}`);
     body2.append(canvas, note);
     element.append(summary, body2);
     let timer;
-    let pending = null;
+    let pending2 = null;
     let shown2 = "";
     let generation2 = 0;
     let disposed = false;
     const draw2 = async () => {
-      const read = pending;
+      const read = pending2;
       if (!read || disposed || canvas.getClientRects().length === 0) return;
       const settings = read();
       const width = SAMPLE_W;
       const signature = previewSignature(settings, width);
-      pending = null;
+      pending2 = null;
       if (signature === shown2) return;
       const mine = ++generation2;
       try {
@@ -11965,20 +12203,20 @@ ${OVERLAY_CSS}`);
     };
     const schedule = (read, delay = DEBOUNCE_MS) => {
       if (disposed) return;
-      pending = read;
+      pending2 = read;
       window.clearTimeout(timer);
       timer = window.setTimeout(() => void draw2(), delay);
     };
     element.addEventListener("toggle", () => {
       open = element.open;
-      if (element.open && pending) schedule(pending, 0);
+      if (element.open && pending2) schedule(pending2, 0);
     });
     return {
       element,
       schedule,
       dispose() {
         disposed = true;
-        pending = null;
+        pending2 = null;
         window.clearTimeout(timer);
       }
     };
@@ -12416,10 +12654,10 @@ ${OVERLAY_CSS}`);
         if (!dragging) return;
         const items = [...list.children];
         let index = items.length;
-        for (const [at, item] of items.entries()) {
+        for (const [at2, item] of items.entries()) {
           const box = item.getBoundingClientRect();
           if (event.clientY < box.top + box.height / 2) {
-            index = at;
+            index = at2;
             break;
           }
         }
@@ -12810,11 +13048,11 @@ ${OVERLAY_CSS}`);
       const grid = el$1("div", "lt-grid");
       grid.append(buildField(fieldOf("language"), values), buildField(fieldOf("popupOpacity"), values));
       parts.push(grid, buildLook(values));
-      const rest = fields.filter((field) => !GENERAL_OWN.has(field.key));
-      if (rest.length) {
+      const rest2 = fields.filter((field) => !GENERAL_OWN.has(field.key));
+      if (rest2.length) {
         parts.push(el$1("div", "lt-group lt-extra", t("general.essentials")));
         const more = el$1("div", "lt-grid");
-        for (const field of rest) more.appendChild(buildField(field, values));
+        for (const field of rest2) more.appendChild(buildField(field, values));
         parts.push(more);
       }
       const quick = buildQuick();
@@ -13049,8 +13287,9 @@ ${OVERLAY_CSS}`);
       });
     }
     const onKey = (event) => {
-      if (event.key !== "Escape" || recording) return;
+      if (event.key !== "Escape" || recording || event.defaultPrevented) return;
       event.stopPropagation();
+      event.preventDefault();
       if (!guard.hidden) setGuard(false);
       else requestClose?.();
     };
@@ -13208,8 +13447,8 @@ ${OVERLAY_CSS}`);
       hide.setAttribute("aria-pressed", String(Boolean(edit?.hidden)));
       original.setAttribute("aria-pressed", String(Boolean(edit?.original)));
       resetOne.disabled = !edit;
-      const off = Boolean(edit?.original);
-      for (const control of [text2, size, fill.input, outline.input, hide]) control.disabled = off;
+      const off2 = Boolean(edit?.original);
+      for (const control of [text2, size, fill.input, outline.input, hide]) control.disabled = off2;
     };
     const pick = (index) => {
       picked = index;
@@ -13359,7 +13598,7 @@ ${OVERLAY_CSS}`);
       if (event.target === backdrop) finish();
     });
     const escape = (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.stopPropagation();
       event.preventDefault();
       finish();
@@ -13562,8 +13801,9 @@ ${OVERLAY_CSS}`);
     };
     place2(first);
     const escape = (event) => {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.defaultPrevented) return;
       event.stopPropagation();
+      event.preventDefault();
       closeTool();
     };
     document.addEventListener("keydown", escape, true);
@@ -14268,10 +14508,10 @@ ${OVERLAY_CSS}`);
     let autoRetry = 0;
     let autoRetryAt = 0;
     function autoRetryIn(ms) {
-      const at = Date.now() + ms;
-      if (autoRetry && autoRetryAt <= at) return;
+      const at2 = Date.now() + ms;
+      if (autoRetry && autoRetryAt <= at2) return;
       window.clearTimeout(autoRetry);
-      autoRetryAt = at;
+      autoRetryAt = at2;
       autoRetry = window.setTimeout(() => {
         autoRetry = 0;
         scheduleAuto();
@@ -14350,18 +14590,18 @@ ${OVERLAY_CSS}`);
       let next = preferred;
       if (pinned && settings.dodgeControls) {
         const clear = (where) => {
-          const at2 = put(where);
-          return !wouldCover({ left: at2.x, top: at2.y, ...size }, target, rect2, notPage);
+          const at22 = put(where);
+          return !wouldCover({ left: at22.x, top: at22.y, ...size }, target, rect2, notPage);
         };
-        const held = spotFor?.deref() === target.element ? spot : preferred;
-        next = clear(held) ? held : spotsFrom(settings.buttonCorner).find(clear) ?? preferred;
+        const held2 = spotFor?.deref() === target.element ? spot : preferred;
+        next = clear(held2) ? held2 : spotsFrom(settings.buttonCorner).find(clear) ?? preferred;
       }
       spot = next;
       spotFor = new WeakRef(target.element);
       controls2.dataset["corner"] = spot.corner;
-      const at = put(spot);
-      controls2.style.left = `${at.x}px`;
-      controls2.style.top = `${at.y}px`;
+      const at2 = put(spot);
+      controls2.style.left = `${at2.x}px`;
+      controls2.style.top = `${at2.y}px`;
     }
     let spot = { corner: settings.buttonCorner, along: 0 };
     let spotFor = null;
@@ -14759,9 +14999,9 @@ ${OVERLAY_CSS}`);
           element.addEventListener("contextmenu", (event) => {
             event.preventDefault();
             event.stopPropagation();
-            const held = holding !== null || swallowClick;
+            const held2 = holding !== null || swallowClick;
             window.clearTimeout(holdTimer);
-            if (!held) openActions();
+            if (!held2) openActions();
           });
         }
         controls2.appendChild(element);
@@ -14997,11 +15237,11 @@ ${OVERLAY_CSS}`);
     function sessionFor(target) {
       if (!target.url) return upload(target);
       const key = cacheKey(target.url, settings);
-      const held = uploads.get(key);
-      if (held && (!held.search || held.search.fresh)) {
+      const held2 = uploads.get(key);
+      if (held2 && (!held2.search || held2.search.fresh)) {
         uploads.delete(key);
-        uploads.set(key, held);
-        return held.promise;
+        uploads.set(key, held2);
+        return held2.promise;
       }
       const entry = { promise: upload(target) };
       uploads.set(key, entry);
@@ -15031,7 +15271,7 @@ ${OVERLAY_CSS}`);
       else if (framed) toast(t("toast.ready"), 0, { href: url, label: t("toast.open"), copy: true });
       else toast(t("toast.ready"), 0, { href: url, label: t("toast.openResults") });
     }
-    function searchPicture(target, pick, mode, text2, held) {
+    function searchPicture(target, pick, mode, text2, held2) {
       if (!stillShows(target)) {
         closeTool();
         toast(t("toast.changed"));
@@ -15042,7 +15282,7 @@ ${OVERLAY_CSS}`);
       button2.classList.remove("lt-error");
       toast(mode === "ai" ? t("toast.asking") : t("toast.searching"), 12e4);
       void (async () => {
-        const search = held ?? await sessionFor(target);
+        const search = held2 ?? await sessionFor(target);
         let selection = pick;
         if (pick.kind === "region") {
           if (!stillShows(target)) throw new Error(CHANGED);
@@ -15162,8 +15402,8 @@ ${OVERLAY_CSS}`);
       });
     }
     function readText(target) {
-      const held = results.get(target.element);
-      if (held?.ocr.length) return Promise.resolve(held.ocr);
+      const held2 = results.get(target.element);
+      if (held2?.ocr.length) return Promise.resolve(held2.ocr);
       return sessionFor(target).then((search) => search.result.ocr);
     }
     async function pickText(target) {

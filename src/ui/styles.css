@@ -2,11 +2,11 @@
    :host is a fixed, click-through, full-viewport layer; everything here is
    positioned in viewport coordinates.
 
-   The look is userscript-ui-kit's (shadcn/ui's, in turn): neutrals named by
+   The look is pinus-ui-kit's (shadcn/ui's, in turn): neutrals named by
    role, one radius, hairline borders, a ring on focus. */
 
 :host {
-  /* Our names for the kit's colours. The palette is userscript-ui-kit's -
+  /* Our names for the kit's colours. The palette is pinus-ui-kit's -
      its themes, its presets, its accents - and ui/root.ts picks one by
      writing data-theme and inline tokens on the host (applyLook). These only
      rename, so the rest of this sheet reads as it always did. */
@@ -1446,7 +1446,7 @@
 
 /* ------------------------------------------------- the kit, fitted to us */
 
-/* The controls are userscript-ui-kit's (ui/kit.ts): `lt-ui-*`, coloured by our
+/* The controls are pinus-ui-kit's (ui/kit.ts): `lt-ui-*`, coloured by our
    tokens. What follows only fits them into our layout. A kit control sets
    `display` on itself, which beats the browser's own [hidden]. */
 [hidden] {

@@ -153,7 +153,7 @@ export type UiMode = 'simple' | 'pro';
 /** Light or dark for our own surfaces; 'auto' follows the system. */
 /**
  * The look of menus and panels: the system's light or dark, either one fixed,
- * or one of userscript-ui-kit's palettes by its id.
+ * or one of pinus-ui-kit's palettes by its id.
  */
 export type UiTheme =
   | 'auto'

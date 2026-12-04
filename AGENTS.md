@@ -110,7 +110,7 @@ src/
     editor.ts           the quick editor: the drawing, a box per paragraph
     codes.ts            the card a scanned code is shown on
     icons.ts            stroke icons as path data, and as nodes
-    kit.ts              userscript-ui-kit set up on our root; the theme,
+    kit.ts              pinus-ui-kit set up on our root; the theme,
                         palette and accent put on the host
 ```
 
@@ -260,11 +260,11 @@ the host and the cover are styled through `style.cssText`: both are CSSOM, which
 CSP does not govern. Never `setAttribute('style', ...)` and never markup with a
 `style=` in it.
 
-### The controls are userscript-ui-kit's
+### The controls are pinus-ui-kit's
 
 Every control in the shadow root - buttons, switches, tiles, selects, sliders,
 colour pickers, menus, toasts, sheets - comes from
-[userscript-ui-kit](https://github.com/bropines/userscript-ui-kit), shared with
+[pinus-ui-kit](https://github.com/bropines/pinus-ui-kit), shared with
 kemono-download-button and BetterFanbox and pinned by tag in `package.json`.
 It is above the engine's line, like everything in `ui/`. `src/ui/kit.ts` is
 where it meets this script:
@@ -274,10 +274,18 @@ where it meets this script:
   it never makes a host of its own. Its icons are ours (`iconNode`), its words
   are keys (`kit.*`, plus `panel.close` and `toast.dismiss`), and
   `followFullscreen` is off because `placeHost` already does that.
-- **Its sheet goes in first.** Its reset is `:host *`, as strong as most of our
-  rules, and the later sheet wins a tie. `mountKitStyles` appends, so it is
-  called before `adoptStyles`, which appends ours after it; the other way round
-  `border-width: 0` from the reset took the border off what is still ours.
+- **Its sheet is first.** Its reset is `:host *`, as strong as most of our
+  rules, and the later sheet wins a tie; the other way round `border-width: 0`
+  from the reset took the border off what is still ours. Since 0.3.0 the kit
+  keeps its sheet at the front of `adoptedStyleSheets` itself, so the order of
+  `setUpKit` and `adoptStyles` no longer matters.
+- **One Escape, one layer.** Two scripts on one page may each carry a copy of
+  the kit (Lens beside Kemono). Its layers skip an Escape that is
+  `defaultPrevented`, and ours do the same and prevent the one they handle -
+  the editor, the menu, the settings window and the tools.
+- **A closed kit popover stays in the DOM for about 160 ms** with
+  `data-state="closed"`, while it fades. Look for open ones by
+  `[data-state="open"]`, not by class.
 - **Our colours are its.** The design system is the kit's: its zinc themes,
   its palettes (`PRESETS`, less its own 'dark', which would be a second dark)
   and its accents (`ACCENTS`). Our stylesheet's `--background`, `--primary`
@@ -305,8 +313,6 @@ where it meets this script:
   which fires `input` and `change` so dirty tracking and the preview hear it.
 - **A row of tiles is named by `aria-labelledby`.** A radiogroup cannot be the
   target of `<label for>`.
-- Combobox options carry no `data-value` (v0.2.0), so a test picks them by
-  their text.
 
 The kit costs about 70 kB of bundle. That bought one look across three scripts
 and an end to keeping our own versions of each control.
@@ -956,7 +962,7 @@ on a phone. The interface cards edit a hidden select that holds the value, so
 everywhere: its knob is a radial gradient, not a pseudo-element, since an
 `<input>` has no `::before` in every engine.
 
-The theme and the accent are userscript-ui-kit's (see the kit section):
+The theme and the accent are pinus-ui-kit's (see the kit section):
 `applyLook` in `ui/root.ts` hands them to `applyKitLook`. An accent
 replaces only the primary colour and the ring, so it reads the same on any
 theme; 'zinc' is none, which leaves a palette its own accent. The controls over

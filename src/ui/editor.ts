@@ -3,8 +3,8 @@ import { SCALE_MAX, SCALE_MIN, argbToHex, cleanEdit, cleanEdits } from '../rende
 import type { LooseEdit } from '../render/edits.js';
 import { t } from '../i18n/index.js';
 import type { Key } from '../i18n/index.js';
-import { colorPicker, setColorPickerValue, setSliderValue, slider, textarea as kitTextarea } from 'userscript-ui-kit';
-import type { ButtonVariant } from 'userscript-ui-kit';
+import { colorPicker, setColorPickerValue, setSliderValue, slider, textarea as kitTextarea } from 'pinus-ui-kit';
+import type { ButtonVariant } from 'pinus-ui-kit';
 import { uiButton } from './kit.js';
 import type { IconName } from './icons.js';
 import { uiRoot } from './root.js';
@@ -385,7 +385,10 @@ export function openEditor(options: EditorOptions): void {
   });
 
   const escape = (event: KeyboardEvent): void => {
-    if (event.key !== 'Escape') return;
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    // One Escape closes one layer, across copies of the kit on the page (ours
+    // and, say, Kemono's): one already handled is `defaultPrevented`, and so
+    // is ours once handled.
     event.stopPropagation();
     event.preventDefault();
     finish();

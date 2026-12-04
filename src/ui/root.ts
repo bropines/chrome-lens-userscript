@@ -181,7 +181,7 @@ export function applyPopupOpacity(raw: unknown): void {
 }
 
 /**
- * The theme, palette and accent, from userscript-ui-kit (see `applyKitLook`).
+ * The theme, palette and accent, from pinus-ui-kit (see `applyKitLook`).
  * Like the opacity, also what the settings window calls while a choice is
  * being looked at.
  */
@@ -205,7 +205,7 @@ function adoptStyles(root: ShadowRoot, css: string): void {
     if ('adoptedStyleSheets' in root && typeof CSSStyleSheet.prototype.replaceSync === 'function') {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(css);
-      // After the kit's sheet, which is already there: see ./kit.ts.
+      // Behind the kit's, which keeps itself first: see ./kit.ts.
       root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
       return;
     }

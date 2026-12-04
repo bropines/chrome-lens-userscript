@@ -15,8 +15,8 @@ import {
   slider,
   splitSwatch,
   switchControl,
-} from 'userscript-ui-kit';
-import type { ButtonVariant } from 'userscript-ui-kit';
+} from 'pinus-ui-kit';
+import type { ButtonVariant } from 'pinus-ui-kit';
 import { cacheStats } from '../cache.js';
 import { hostFacts, panelCommands } from '../gm.js';
 import { storedStats } from '../store.js';
@@ -1324,8 +1324,12 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
 
   const onKey = (event: KeyboardEvent): void => {
     // A shortcut being recorded takes its own Escape, as "never mind".
-    if (event.key !== 'Escape' || recording) return;
+    if (event.key !== 'Escape' || recording || event.defaultPrevented) return;
+    // One Escape closes one layer, across copies of the kit on the page (ours
+    // and, say, Kemono's): one already handled is `defaultPrevented`, and so
+    // is ours once handled.
     event.stopPropagation();
+    event.preventDefault();
     // Escape from the question is "keep editing"; from the form, "close".
     if (!guard.hidden) setGuard(false);
     else requestClose?.();

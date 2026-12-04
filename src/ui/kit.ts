@@ -1,23 +1,22 @@
-import { ACCENTS, PRESETS, applyAccent, applyPalette, button as kitButton, configureKit, isDarkPalette, mountKitStyles } from 'userscript-ui-kit';
-import type { ButtonOptions, ButtonVariant } from 'userscript-ui-kit';
+import { ACCENTS, PRESETS, applyAccent, applyPalette, button as kitButton, configureKit, isDarkPalette, mountKitStyles } from 'pinus-ui-kit';
+import type { ButtonOptions, ButtonVariant } from 'pinus-ui-kit';
 import { t } from '../i18n/index.js';
 import { iconNode, isIconName } from './icons.js';
 import type { IconName } from './icons.js';
 
 /**
- * userscript-ui-kit, set up on our shadow root.
+ * pinus-ui-kit, set up on our shadow root.
  *
  * The kit is shared with kemono-download-button and BetterFanbox. It draws
  * into the root `uiRoot` made, never a host of its own, and with our prefix,
  * so its classes are `lt-ui-*` and its tokens `--lt-*` - which do not collide
  * with anything of ours, since our own tokens have no prefix.
  *
- * **Its sheet goes in first.** Its reset is `:host *`, one class strong, the
- * same as most of our rules; whichever sheet comes later wins a tie, and ours
- * must, or `border-width: 0` from the reset takes the border off every control
- * of ours that is not a kit one. `mountKitStyles` appends, so it is called
- * before our sheet is adopted, and the kit writes its later CSS into the same
- * constructed sheet in place.
+ * **Its sheet is first.** Its reset is `:host *`, one class strong, the same
+ * as most of our rules; whichever sheet comes later wins a tie, and ours must,
+ * or `border-width: 0` from the reset takes the border off every control of
+ * ours that is not a kit one. The kit keeps its sheet at the front of
+ * `adoptedStyleSheets` itself (0.3.0), and writes its later CSS into it.
  *
  * The colours are the kit's too: our stylesheet's names (`--background`,
  * `--primary`, ...) are only aliases of its tokens, and `applyKitLook` picks
