@@ -3,7 +3,7 @@ import { argbToCss } from '../render/layout.js';
 import { renderToCanvas } from '../render/canvas.js';
 import { WritingDirection } from '../types.js';
 import type { Bytes } from '../types.js';
-import { icon } from './icons.js';
+import { iconNode } from './icons.js';
 import {
   SAMPLE,
   SAMPLE_BAND_TOP,
@@ -205,7 +205,7 @@ export function createPreview(): Preview {
   summary.className = 'lt-live-head';
   const chevron = document.createElement('span');
   chevron.className = 'lt-live-chevron';
-  chevron.innerHTML = icon('down', 14);
+  chevron.replaceChildren(iconNode('down', 14));
   const title = document.createElement('span');
   title.textContent = t('preview.title');
   summary.append(chevron, title);

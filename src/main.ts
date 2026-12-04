@@ -69,7 +69,8 @@ import { onReportSettings, openReport } from './ui/report.js';
 import { HOST_ID, applyLook, applyPopupOpacity, isOurs, tendHost, uiRoot } from './ui/root.js';
 import { fittedRect, insetRect, placeRow, wrapWidth } from './ui/geometry.js';
 import type { Rect, Size } from './ui/geometry.js';
-import { icon } from './ui/icons.js';
+import { iconNode } from './ui/icons.js';
+import { uiButton, uiLink } from './ui/kit.js';
 import { fillCodes } from './ui/codes.js';
 import { closeTool, openObjectsTool, openRegionTool, openTextTool, repositionTool } from './ui/tools.js';
 import type { Edits, LensResult, NormalizedBox, OcrParagraph, PeekKey, Settings } from './types.js';
@@ -150,10 +151,10 @@ export function start({ framed, hovered }: StartOptions): void {
   controls.id = 'lt-controls';
   root.appendChild(controls);
 
-  function control(id: string, label: string, content: string): HTMLDivElement {
+  function control(id: string, label: string, ...content: Node[]): HTMLDivElement {
     const element = document.createElement('div');
     element.id = id;
-    element.innerHTML = content;
+    element.append(...content);
     element.title = label;
     element.setAttribute('role', 'button');
     element.setAttribute('aria-label', label);
@@ -214,21 +215,11 @@ export function start({ framed, hovered }: StartOptions): void {
     text.textContent = message;
     toastEl.appendChild(text);
     if (link) {
-      const anchor = document.createElement('a');
-      anchor.className = 'lt-btn lt-primary';
-      anchor.href = link.href;
-      anchor.target = '_blank';
       // No opener for Google to reach back through, and no Referer naming the
       // page the picture was on.
-      anchor.rel = 'noopener noreferrer';
-      anchor.innerHTML = icon('external', 16);
-      anchor.append(link.label);
+      const anchor = uiLink(link.label, link.href, { icon: 'external' });
       anchor.addEventListener('click', hideToast);
-      const close = document.createElement('button');
-      close.type = 'button';
-      close.className = 'lt-btn lt-ghost lt-square';
-      close.setAttribute('aria-label', t('toast.dismiss'));
-      close.innerHTML = icon('close', 16);
+      const close = uiButton('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('toast.dismiss') });
       close.addEventListener('click', hideToast);
       if (link.copy) {
         // Selectable, so a host whose clipboard is out of reach as well still
@@ -237,11 +228,7 @@ export function start({ framed, hovered }: StartOptions): void {
         address.className = 'lt-url';
         address.textContent = link.href;
         text.appendChild(address);
-        const copy = document.createElement('button');
-        copy.type = 'button';
-        copy.className = 'lt-btn';
-        copy.innerHTML = icon('copy', 16);
-        copy.append(t('toast.copy'));
+        const copy = uiButton(t('toast.copy'), { icon: 'copy' });
         copy.addEventListener('click', () => {
           void copyText(link.href).then((done) => {
             // A failed copy keeps the address on screen to be selected by hand.
@@ -1532,7 +1519,7 @@ export function start({ framed, hovered }: StartOptions): void {
         label,
         // The spinner is a second icon rather than the first one turning:
         // letters going round do not read as "working".
-        isMain ? icon(BUTTON_ICONS[id]) + icon('loader') : icon(BUTTON_ICONS[id], 16)
+        ...(isMain ? [iconNode(BUTTON_ICONS[id]), iconNode('loader')] : [iconNode(BUTTON_ICONS[id], 16)])
       );
       element.className = isMain ? 'lt-ctl lt-main' : 'lt-ctl';
       element.dataset['action'] = id;
@@ -1568,7 +1555,7 @@ export function start({ framed, hovered }: StartOptions): void {
     }
     codeHint = null;
     if (!ids.includes('qr')) {
-      const hint = control('lt-act-qr', t('qr.hint'), icon(BUTTON_ICONS.qr, 16));
+      const hint = control('lt-act-qr', t('qr.hint'), iconNode(BUTTON_ICONS.qr, 16));
       hint.className = 'lt-ctl lt-found';
       hint.dataset['action'] = 'qr';
       hint.style.display = 'none';

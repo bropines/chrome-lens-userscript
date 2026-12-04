@@ -45,3 +45,32 @@ export function icon(name: IconName, size = 18): string {
     `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`
   );
 }
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+export function isIconName(name: string): name is IconName {
+  return Object.prototype.hasOwnProperty.call(PATHS, name);
+}
+
+/**
+ * The same icon as a node. Built with `createElementNS` rather than parsed
+ * from `icon()`'s markup: no string of ours goes through `innerHTML`, and the
+ * UI kit takes its icons this way too.
+ */
+export function iconNode(name: IconName, size = 18, className = ''): SVGSVGElement {
+  const svg = document.createElementNS(SVG, 'svg');
+  svg.setAttribute('class', `lt-icon lt-icon-${name}${className ? ` ${className}` : ''}`);
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', String(size));
+  svg.setAttribute('height', String(size));
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '2');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(SVG, 'path');
+  path.setAttribute('d', PATHS[name]);
+  svg.appendChild(path);
+  return svg;
+}

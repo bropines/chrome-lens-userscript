@@ -2,7 +2,9 @@ import type { DetectedObject, NormalizedBox, OcrParagraph } from '../types.js';
 import { boxAfterRelease, boxToRect, centreOf, dragToBox, joinPicked, objectsStillValid, pickables } from './geometry.js';
 import type { ObjectSource, Point, Rect } from './geometry.js';
 import { t } from '../i18n/index.js';
-import { icon } from './icons.js';
+import { input as kitInput } from 'userscript-ui-kit';
+import { iconNode } from './icons.js';
+import { uiButton } from './kit.js';
 import type { IconName } from './icons.js';
 import { uiRoot } from './root.js';
 
@@ -147,15 +149,13 @@ function openFrame(options: ToolOptions, kind: string, onLayout: () => void): Fr
     bar.textContent = '';
     const text = document.createElement('div');
     text.className = 'lt-bar-text';
-    if (content.busy) text.innerHTML = icon('loader', 16);
+    if (content.busy) text.replaceChildren(iconNode('loader', 16));
     text.append(content.text);
     bar.appendChild(text);
 
     let input: HTMLInputElement | null = null;
     if (content.input) {
-      input = document.createElement('input');
-      input.type = 'text';
-      input.className = 'lt-input';
+      input = kitInput({ type: 'text' });
       input.placeholder = content.input.placeholder;
       input.setAttribute('aria-label', content.input.placeholder);
       input.value = typed;
@@ -169,22 +169,14 @@ function openFrame(options: ToolOptions, kind: string, onLayout: () => void): Fr
     const row = document.createElement('div');
     row.className = 'lt-bar-buttons';
     for (const button of content.buttons ?? []) {
-      const element = document.createElement('button');
-      element.type = 'button';
-      element.className = button.primary ? 'lt-btn lt-primary' : 'lt-btn';
-      element.innerHTML = button.icon ? icon(button.icon, 16) : '';
-      element.append(button.label);
+      const element = uiButton(button.label, { variant: button.primary ? 'default' : 'outline', ...(button.icon ? { icon: button.icon } : {}) });
       element.disabled = button.disabled === true;
       // Straight from the click, with nothing awaited first: this is where a
       // tab is asked for, and a browser only grants one during the press.
       element.addEventListener('click', () => button.run());
       row.appendChild(element);
     }
-    const close = document.createElement('button');
-    close.type = 'button';
-    close.className = 'lt-btn lt-ghost lt-square';
-    close.setAttribute('aria-label', t('tool.close'));
-    close.innerHTML = icon('close', 16);
+    const close = uiButton('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('tool.close') });
     close.addEventListener('click', closeTool);
     row.appendChild(close);
     bar.appendChild(row);

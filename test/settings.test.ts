@@ -260,6 +260,13 @@ describe('stored settings from an older version', () => {
     expect(importSettings({ reflowHorizontal: 'sometimes' })?.invalid).toEqual(['reflowHorizontal']);
   });
 
+  test('the rose tint of before the kit is its pink accent', async () => {
+    const { importSettings } = await load();
+    expect(importSettings({ uiAccent: 'rose' })?.patch).toEqual({ uiAccent: 'pink' });
+    expect(importSettings({ uiTheme: 'nord' })?.patch).toEqual({ uiTheme: 'nord' });
+    expect(importSettings({ uiTheme: 'solarized' })?.invalid).toEqual(['uiTheme']);
+  });
+
   test('saving writes one string, as every host can keep', async () => {
     const stored = new Map<string, unknown>();
     const { saveSettings } = await load(stored);

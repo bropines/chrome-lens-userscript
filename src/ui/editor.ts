@@ -3,7 +3,10 @@ import { SCALE_MAX, SCALE_MIN, argbToHex, cleanEdit, cleanEdits } from '../rende
 import type { LooseEdit } from '../render/edits.js';
 import { t } from '../i18n/index.js';
 import type { Key } from '../i18n/index.js';
-import { icon } from './icons.js';
+import { colorPicker, setColorPickerValue, setSliderValue, slider, textarea as kitTextarea } from 'userscript-ui-kit';
+import type { ButtonVariant } from 'userscript-ui-kit';
+import { uiButton } from './kit.js';
+import type { IconName } from './icons.js';
 import { uiRoot } from './root.js';
 
 /**
@@ -53,14 +56,9 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, t
   return node;
 };
 
-const button = (className: string, label: string, glyph?: Parameters<typeof icon>[0]): HTMLButtonElement => {
-  const node = el('button', className);
-  node.type = 'button';
-  if (glyph) node.innerHTML = icon(glyph, 16);
-  // Words as text, never markup: a locale is a file from the network.
-  node.appendChild(el('span', undefined, label));
-  return node;
-};
+// Words as text, never markup: a locale is a file from the network.
+const button = (label: string, variant: ButtonVariant, size: 'sm' | 'default', glyph?: IconName): HTMLButtonElement =>
+  uiButton(label, { variant, size, ...(glyph ? { icon: glyph } : {}) });
 
 /** How long after the last change the picture is drawn again. */
 const REDRAW_MS = 160;
@@ -81,10 +79,7 @@ export function openEditor(options: EditorOptions): void {
 
   const head = el('header', 'lt-panel-head');
   head.appendChild(el('strong', undefined, t('editor.title')));
-  const x = el('button', 'lt-x');
-  x.type = 'button';
-  x.innerHTML = icon('close');
-  x.setAttribute('aria-label', t('editor.cancel'));
+  const x = uiButton('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('editor.cancel') });
   head.appendChild(x);
 
   const body = el('div', 'lt-editor-body');
@@ -135,7 +130,7 @@ export function openEditor(options: EditorOptions): void {
 
   const textLabel = el('label', 'lt-editor-field');
   textLabel.appendChild(el('span', 'lt-label', t('editor.text')));
-  const text = el('textarea', 'lt-input lt-editor-text');
+  const text = kitTextarea({ className: 'lt-editor-text' });
   text.rows = 3;
   text.spellcheck = true;
   textLabel.appendChild(text);
@@ -144,24 +139,31 @@ export function openEditor(options: EditorOptions): void {
   const sizeHead = el('span', 'lt-label', t('editor.size'));
   const sizeValue = el('span', 'lt-editor-value');
   sizeHead.appendChild(sizeValue);
-  const size = el('input', 'lt-editor-range');
-  size.type = 'range';
-  size.min = String(Math.round(SCALE_MIN * 100));
-  size.max = String(Math.round(SCALE_MAX * 100));
-  size.step = '5';
-  sizeRow.append(sizeHead, size);
+  const sizeHolder = slider({
+    min: Math.round(SCALE_MIN * 100),
+    max: Math.round(SCALE_MAX * 100),
+    step: 5,
+    value: 100,
+    className: 'lt-editor-range',
+  });
+  // The range itself: its `.value` is what the rest of this reads and sets.
+  const size = sizeHolder.querySelector('input')!;
+  sizeRow.append(sizeHead, sizeHolder);
 
   const colourRow = el('div', 'lt-editor-colours');
   const colour = (key: 'color' | 'outline', label: Key) => {
     const wrap = el('div', 'lt-editor-colour');
     const name = el('span', 'lt-label', t(label));
-    const input = el('input', 'lt-editor-swatch');
-    input.type = 'color';
-    input.setAttribute('aria-label', t(label));
-    const auto = button('lt-btn lt-ghost lt-small', t('editor.auto'));
+    const input = colorPicker({
+      value: '#000000',
+      ariaLabel: t(label),
+      swatches: ['#ffffff', '#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6'],
+      className: 'lt-editor-swatch',
+      onInput: (hex) => change({ [key]: hex }),
+    });
+    const auto = button(t('editor.auto'), 'ghost', 'sm');
     wrap.append(name, input, auto);
     colourRow.appendChild(wrap);
-    input.addEventListener('input', () => change({ [key]: input.value }));
     auto.addEventListener('click', () => change({ [key]: undefined }));
     return { input, auto };
   };
@@ -169,9 +171,9 @@ export function openEditor(options: EditorOptions): void {
   const outline = colour('outline', 'editor.outline');
 
   const toggles = el('div', 'lt-editor-toggles');
-  const hide = button('lt-btn lt-ghost lt-small', t('editor.hide'));
-  const original = button('lt-btn lt-ghost lt-small', t('editor.original'));
-  const resetOne = button('lt-btn lt-ghost lt-small', t('editor.reset'), 'undo');
+  const hide = button(t('editor.hide'), 'ghost', 'sm');
+  const original = button(t('editor.original'), 'ghost', 'sm');
+  const resetOne = button(t('editor.reset'), 'ghost', 'sm', 'undo');
   toggles.append(hide, original, resetOne);
 
   fields.append(textLabel, sizeRow, colourRow, toggles);
@@ -179,11 +181,11 @@ export function openEditor(options: EditorOptions): void {
   body.append(stage, side);
 
   const foot = el('footer', 'lt-panel-foot lt-editor-foot');
-  const resetAll = button('lt-btn lt-ghost', t('editor.resetAll'));
-  const copy = button('lt-btn lt-ghost', t('editor.copy'), 'copy');
-  const save = button('lt-btn lt-ghost', t('editor.save'), 'download');
-  const cancel = button('lt-btn lt-ghost', t('editor.cancel'));
-  const apply = button('lt-btn lt-primary', t('editor.apply'));
+  const resetAll = button(t('editor.resetAll'), 'ghost', 'default');
+  const copy = button(t('editor.copy'), 'ghost', 'default', 'copy');
+  const save = button(t('editor.save'), 'ghost', 'default', 'download');
+  const cancel = button(t('editor.cancel'), 'ghost', 'default');
+  const apply = button(t('editor.apply'), 'default', 'default');
   foot.append(resetAll, copy, save, el('span', 'lt-spacer'), cancel, apply);
 
   panel.append(head, body, foot);
@@ -202,10 +204,10 @@ export function openEditor(options: EditorOptions): void {
       text.value = edit?.text ?? block.translation;
     }
     const percent = Math.round((edit?.scale ?? 1) * 100);
-    size.value = String(percent);
+    setSliderValue(sizeHolder, percent);
     sizeValue.textContent = `${percent}%`;
-    fill.input.value = edit?.color ?? (style ? argbToHex(style.textColor) : '#000000');
-    outline.input.value = edit?.outline ?? (style ? argbToHex(style.bgColor) : '#ffffff');
+    setColorPickerValue(fill.input, edit?.color ?? (style ? argbToHex(style.textColor) : '#000000'));
+    setColorPickerValue(outline.input, edit?.outline ?? (style ? argbToHex(style.bgColor) : '#ffffff'));
     fill.auto.disabled = !edit?.color;
     outline.auto.disabled = !edit?.outline;
     hide.setAttribute('aria-pressed', String(Boolean(edit?.hidden)));

@@ -1,3 +1,22 @@
+import {
+  ACCENTS,
+  button as kitButton,
+  checkbox as kitCheckbox,
+  colorDot,
+  colorPicker,
+  combobox,
+  getComboboxValue,
+  getTilesValue,
+  input as kitInput,
+  isSwitchOn,
+  optionTiles,
+  schematic as kitSchematic,
+  select as kitSelect,
+  slider,
+  splitSwatch,
+  switchControl,
+} from 'userscript-ui-kit';
+import type { ButtonVariant } from 'userscript-ui-kit';
 import { cacheStats } from '../cache.js';
 import { hostFacts, panelCommands } from '../gm.js';
 import { storedStats } from '../store.js';
@@ -26,8 +45,9 @@ import type { Settings } from '../types.js';
 import { VERSION } from '../version.js';
 import { moveButton, parseButtons, placeButton, serializeButtons, togglePinned } from './buttons.js';
 import type { ButtonEntry, ButtonId } from './buttons.js';
-import { icon } from './icons.js';
+import { iconNode } from './icons.js';
 import type { IconName } from './icons.js';
+import { PALETTES } from './kit.js';
 import { isCompact } from './menu.js';
 import { createPreview } from './preview.js';
 import { applyLook, applyPopupOpacity, uiRoot } from './root.js';
@@ -161,59 +181,96 @@ function button(className: string, text: string, act?: string): HTMLButtonElemen
   return element;
 }
 
-/** Tell the form a value was changed by something other than typing in it. */
-const changed = (input: HTMLElement): void => {
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-};
-
-const SVG = 'http://www.w3.org/2000/svg';
-
-/**
- * Draw one of the small pictures from ./schematics.ts into an <svg>.
- *
- * Built node by node: the shapes are data, and markup assembled from data is
- * the habit that ends with somebody's string in `innerHTML`. A tone becomes a
- * class, and the stylesheet gives the class the theme's colour.
- */
-function drawSchematic(svg: SVGSVGElement, key: keyof Settings, value: string): void {
-  svg.textContent = '';
-  for (const shape of schematic(key, value)) {
-    const node = document.createElementNS(SVG, shape.kind);
-    node.setAttribute('class', `lt-sch-${shape.tone}`);
-    const set = (attributes: Record<string, number>): void => {
-      for (const [name, number] of Object.entries(attributes)) node.setAttribute(name, String(number));
-    };
-    if (shape.kind === 'rect') {
-      set({ x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.r });
-    } else if (shape.kind === 'line') {
-      set({ x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2 });
-    } else if (shape.kind === 'ellipse') {
-      set({ cx: shape.cx, cy: shape.cy, rx: shape.rx, ry: shape.ry });
-    } else if (shape.kind === 'polygon') {
-      node.setAttribute('points', shape.points.map(([x, y]) => `${x},${y}`).join(' '));
-    } else {
-      set({ x: shape.x, y: shape.y });
-      node.textContent = shape.text;
-    }
-    svg.appendChild(node);
-  }
+interface ActionOptions {
+  variant?: ButtonVariant;
+  act?: string;
+  icon?: IconName;
+  size?: 'sm' | 'icon' | 'default';
+  /** Said by a screen reader and shown on hover, for a button that is only an icon. */
+  name?: string;
+  className?: string;
 }
 
-/** A select with a picture of the chosen value beside it. */
-function withSchematic(field: Field, select: HTMLSelectElement): HTMLElement {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('class', 'lt-sch');
-  svg.setAttribute('viewBox', `0 0 ${SCHEMATIC_W} ${SCHEMATIC_H}`);
-  // The option's own words say the same thing to a screen reader.
-  svg.setAttribute('aria-hidden', 'true');
-  const refresh = (): void => drawSchematic(svg, field.key, select.value);
-  select.addEventListener('input', refresh);
-  select.addEventListener('change', refresh);
-  refresh();
+/** A kit button, carrying the `data-act` the window's one click listener reads. */
+function action(label: string, options: ActionOptions = {}): HTMLButtonElement {
+  const node = kitButton({
+    label,
+    variant: options.variant ?? 'outline',
+    size: options.size ?? 'default',
+    ...(options.icon ? { icon: iconNode(options.icon, 16) } : {}),
+    ...(options.name ? { ariaLabel: options.name, title: options.name } : {}),
+    ...(options.className ? { className: options.className } : {}),
+  });
+  if (options.act) node.dataset['act'] = options.act;
+  return node;
+}
 
-  const holder = el('span', 'lt-pick');
-  holder.append(svg, select);
-  return holder;
+/**
+ * Tell the form a value was changed by something other than typing in it.
+ *
+ * Both events: `input` is what marks the form dirty and redraws the preview,
+ * `change` is what the few fields that redraw the window (the interface, the
+ * language) listen for. A switch, the tiles and the language list are buttons,
+ * which fire neither by themselves.
+ */
+const changed = (control: HTMLElement): void => {
+  control.dispatchEvent(new Event('input', { bubbles: true }));
+  control.dispatchEvent(new Event('change', { bubbles: true }));
+};
+
+/** Our schematic tones keep their own classes, so the theme colours them as before. */
+const toneClass = (tone: string): string => `lt-sch-${tone}`;
+
+/** A choice as tiles, with a small picture of each where there is one. */
+function buildTiles(field: Field, settings: Settings): HTMLElement {
+  const pictured = hasSchematic(field.key);
+  const group = optionTiles({
+    ariaLabel: fieldLabel(field),
+    value: String(settings[field.key]),
+    key: field.key,
+    minWidth: pictured ? 104 : 128,
+    ...(pictured ? { sampleHeight: 40 } : {}),
+    options: fieldChoices(field).map(([value, label]) => ({
+      value,
+      label,
+      ...(pictured
+        ? {
+            preview: () =>
+              kitSchematic(schematic(field.key, value), { width: SCHEMATIC_W, height: SCHEMATIC_H, toneClass }),
+          }
+        : {}),
+    })),
+    onChange: () => changed(group),
+  });
+  return group;
+}
+
+/**
+ * More than this many choices and tiles stop being a glance; a list it is.
+ * Languages are a list with a search whatever their number.
+ */
+const MOST_TILES = 4;
+
+function buildChoice(field: Field, settings: Settings): HTMLElement {
+  const value = String(settings[field.key]);
+  if (field.choices) {
+    const list = combobox({
+      ariaLabel: fieldLabel(field),
+      value,
+      key: field.key,
+      options: field.choices().map(([code, label]) => ({ value: code, label, keywords: code })),
+      onChange: () => changed(list),
+    });
+    return list;
+  }
+  if (hasSchematic(field.key) || (field.options?.length ?? 0) <= MOST_TILES) return buildTiles(field, settings);
+  const select = kitSelect({
+    value,
+    ariaLabel: fieldLabel(field),
+    options: fieldChoices(field).map(([option, label]) => ({ value: option, label })),
+  });
+  select.dataset['key'] = field.key;
+  return select;
 }
 
 function readout(field: Field, value: number): string {
@@ -224,15 +281,6 @@ function readout(field: Field, value: number): string {
 }
 
 function buildRange(field: Field, settings: Settings): HTMLElement[] {
-  const slider = el('input', 'lt-input');
-  slider.type = 'range';
-  if (field.min !== undefined) slider.min = String(field.min);
-  if (field.max !== undefined) slider.max = String(field.max);
-  if (field.step !== undefined) slider.step = String(field.step);
-  slider.value = String(settings[field.key]);
-  slider.dataset['key'] = field.key;
-
-  const value = el('span', 'lt-readout');
   const wantsPreview = field.key === 'outlineScale';
   // The panel is a popup too, so moving this slider shows the result on the
   // very surface being looked at. Nothing is kept until Save.
@@ -240,55 +288,64 @@ function buildRange(field: Field, settings: Settings): HTMLElement[] {
   const preview = el('canvas', 'lt-preview');
   preview.width = 460;
   preview.height = 64;
-
-  const refresh = (): void => {
-    const number = Number(slider.value);
-    value.textContent = readout(field, number);
+  const react = (number: number): void => {
     if (wantsPreview) drawOutlinePreview(preview, number);
     if (livePopup) applyPopupOpacity(number);
   };
-  slider.addEventListener('input', refresh);
-  refresh();
 
-  const holder = el('span', 'lt-slider');
-  holder.append(slider, value);
+  const holder = slider({
+    value: Number(settings[field.key]),
+    ...(field.min !== undefined ? { min: field.min } : {}),
+    ...(field.max !== undefined ? { max: field.max } : {}),
+    ...(field.step !== undefined ? { step: field.step } : {}),
+    ariaLabel: fieldLabel(field),
+    showValue: (number) => readout(field, number),
+    className: 'lt-slider',
+    onInput: react,
+  });
+  // The key is on the range itself, whose `.value` is the value, as on every
+  // other control the form reads.
+  const range = holder.querySelector('input');
+  if (range) range.dataset['key'] = field.key;
+  react(Number(settings[field.key]));
   return wantsPreview ? [holder, preview] : [holder];
 }
+
+/** Bright colours that read on most pictures, offered beside the picker. */
+const SWATCHES = ['#ffffff', '#000000', '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
 
 /**
  * A colour, or nothing.
  *
- * `<input type="color">` cannot be empty, and empty is the default here: it
- * means "use what Lens sampled". So the value lives in a text field that can
- * be blank, and the swatch beside it is only a way of filling it in.
+ * Empty is the default here: it means "use what Lens sampled", and no picker
+ * can show it. So the value lives in a text field that can be blank, and the
+ * picker beside it - the kit's, in the window's own theme rather than the
+ * system's white dialog - is only a way of filling it in.
  */
 function buildColor(field: Field, settings: Settings): HTMLElement[] {
-  const text = el('input', 'lt-input');
-  text.type = 'text';
-  text.value = String(settings[field.key]);
-  text.placeholder = t('color.auto');
+  const text = kitInput({ value: String(settings[field.key]), placeholder: t('color.auto'), className: 'lt-color-text' });
   text.dataset['key'] = field.key;
   text.maxLength = 7;
   text.spellcheck = false;
 
-  const swatch = el('input', 'lt-swatch');
-  swatch.type = 'color';
-  swatch.setAttribute('aria-label', t('color.pick'));
-  const sync = (): void => {
-    const set = /^#[0-9a-f]{6}$/i.test(text.value.trim());
-    if (set) swatch.value = text.value.trim();
-    // A colour input always shows some colour; faded, it is not the answer.
-    swatch.classList.toggle('lt-unset', !set);
-  };
-  sync();
-  text.addEventListener('input', sync);
-  swatch.addEventListener('input', () => {
-    text.value = swatch.value;
-    changed(text);
+  const valid = (): string | null => (/^#[0-9a-f]{6}$/i.test(text.value.trim()) ? text.value.trim() : null);
+  const picker = colorPicker({
+    value: valid() ?? '#ffffff',
+    ariaLabel: t('color.pick'),
+    swatches: SWATCHES,
+    className: 'lt-color-pick',
+    onInput: (hex) => {
+      text.value = hex;
+      picker.classList.remove('lt-unset');
+      text.dispatchEvent(new Event('input', { bubbles: true }));
+    },
   });
+  // A picker always shows some colour; faded, it is not the answer.
+  picker.classList.toggle('lt-unset', valid() === null);
+  text.addEventListener('input', () => picker.classList.toggle('lt-unset', valid() === null));
 
   const holder = el('span', 'lt-color');
-  holder.append(swatch, text);
+  holder.append(picker, text);
   return [holder];
 }
 
@@ -306,10 +363,8 @@ function buildChord(field: Field, settings: Settings): HTMLElement[] {
   value.value = String(settings[field.key]);
   value.dataset['key'] = field.key;
 
-  const record = button('lt-btn lt-chord', '');
-  const clear = button('lt-btn lt-ghost lt-square', '');
-  clear.innerHTML = icon('close', 16);
-  clear.setAttribute('aria-label', t('chord.clear'));
+  const record = action('', { className: 'lt-chord' });
+  const clear = action('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('chord.clear') });
 
   let listening = false;
   const show = (): void => {
@@ -391,28 +446,24 @@ function buildButtons(field: Field, settings: Settings): HTMLElement[] {
     row.dataset['button'] = entry.id;
 
     const grip = el('span', 'lt-grip');
-    grip.innerHTML = icon('grip', 16);
+    grip.replaceChildren(iconNode('grip', 16));
     grip.title = t('buttons.drag');
 
-    const pin = el('input', 'lt-input');
-    pin.type = 'checkbox';
-    pin.checked = entry.pinned;
-    pin.setAttribute('aria-label', t('buttons.pin', { name }));
-    pin.addEventListener('change', () => commit(togglePinned(entries, entry.id)));
+    const pin = kitCheckbox({
+      checked: entry.pinned,
+      ariaLabel: t('buttons.pin', { name }),
+      onChange: () => commit(togglePinned(entries, entry.id)),
+    });
 
     const label = el('span', 'lt-order-name');
-    label.innerHTML = icon(BUTTON_ICONS[entry.id], 16);
+    label.replaceChildren(iconNode(BUTTON_ICONS[entry.id], 16));
     label.append(name);
 
-    const up = button('lt-btn lt-ghost lt-square', '');
-    up.innerHTML = icon('up', 16);
+    const up = action('', { variant: 'ghost', size: 'icon', icon: 'up', name: t('buttons.up', { name }) });
     up.dataset['move'] = 'up';
-    up.setAttribute('aria-label', t('buttons.up', { name }));
     up.addEventListener('click', () => commit(moveButton(entries, entry.id, -1), { id: entry.id, act: 'up' }));
-    const down = button('lt-btn lt-ghost lt-square', '');
-    down.innerHTML = icon('down', 16);
+    const down = action('', { variant: 'ghost', size: 'icon', icon: 'down', name: t('buttons.down', { name }) });
     down.dataset['move'] = 'down';
-    down.setAttribute('aria-label', t('buttons.down', { name }));
     down.addEventListener('click', () => commit(moveButton(entries, entry.id, 1), { id: entry.id, act: 'down' }));
 
     let dragging = false;
@@ -467,21 +518,27 @@ function buildField(field: Field, settings: Settings): HTMLElement {
   // so clicking a name or a hint reset the field and a checkbox never toggled.
   // The name is a <label for> of the control alone; a row holding several
   // buttons has no one control to name, so there it is only text.
-  const compound = field.type === 'buttons' || field.type === 'chord';
+  // Tiles are a radio group, which a <label for> cannot name: the group is
+  // named by the text instead (aria-labelledby).
+  const tiles = field.type === 'select' && !field.choices && (hasSchematic(field.key) || (field.options?.length ?? 0) <= MOST_TILES);
+  const compound = field.type === 'buttons' || field.type === 'chord' || tiles;
   const row = el('div', 'lt-row');
   row.dataset['field'] = field.key;
   if (field.wide) row.classList.add('lt-row-wide');
   const id = `lt-field-${field.key}`;
 
   const label = el('span', 'lt-label');
-  if (compound) label.textContent = fieldLabel(field);
+  if (compound) {
+    label.textContent = fieldLabel(field);
+    label.id = `${id}-name`;
+  }
   else {
     const name = el('label', 'lt-label-text', fieldLabel(field));
     name.htmlFor = id;
     label.appendChild(name);
   }
   const reset = button('lt-reset', '');
-  reset.innerHTML = icon('undo', 14);
+  reset.replaceChildren(iconNode('undo', 14));
   reset.dataset['reset'] = field.key;
   reset.title = t('panel.resetField');
   reset.setAttribute('aria-label', `${t('panel.resetField')}: ${fieldLabel(field)}`);
@@ -494,33 +551,35 @@ function buildField(field: Field, settings: Settings): HTMLElement {
   else if (field.type === 'chord') row.append(...buildChord(field, settings));
   else if (field.type === 'buttons') row.append(...buildButtons(field, settings));
   else if (field.type === 'select') {
-    const select = el('select', 'lt-input');
-    for (const [value, text] of fieldChoices(field)) {
-      const option = el('option', undefined, text);
-      option.value = value;
-      select.appendChild(option);
+    const choice = buildChoice(field, settings);
+    if (tiles) {
+      // Tiles want the width of the row, under the name rather than beside it.
+      row.classList.add('lt-row-wide', 'lt-row-tiles');
+      choice.setAttribute('aria-labelledby', label.id);
     }
-    select.value = String(settings[field.key]);
-    select.dataset['key'] = field.key;
-    row.appendChild(hasSchematic(field.key) ? withSchematic(field, select) : select);
+    row.appendChild(choice);
+  } else if (field.type === 'checkbox') {
+    const toggle = switchControl({
+      checked: Boolean(settings[field.key]),
+      key: field.key,
+      onChange: () => changed(toggle),
+    });
+    row.classList.add('lt-row-check');
+    row.appendChild(toggle);
   } else {
-    const control = el('input', 'lt-input');
-    control.type = field.type;
-    if (field.type === 'checkbox') {
-      control.checked = Boolean(settings[field.key]);
-      row.classList.add('lt-row-check');
-    } else {
-      if (field.step !== undefined) control.step = String(field.step);
-      if (field.min !== undefined) control.min = String(field.min);
-      if (field.max !== undefined) control.max = String(field.max);
+    const control = kitInput({
+      type: field.type === 'number' ? 'number' : 'text',
       // Bytes are stored, megabytes are shown: nobody wants to type 33554432.
-      control.value = shown(field, settings[field.key]);
-    }
+      value: shown(field, settings[field.key]),
+      ...(field.step !== undefined ? { step: field.step } : {}),
+      ...(field.min !== undefined ? { min: field.min } : {}),
+      ...(field.max !== undefined ? { max: field.max } : {}),
+    });
     control.dataset['key'] = field.key;
     row.appendChild(control);
   }
 
-  const control = compound ? null : row.querySelector<HTMLElement>(`[data-key="${field.key}"]`);
+  const control = compound && !tiles ? null : row.querySelector<HTMLElement>(`[data-key="${field.key}"]`);
   if (control) control.id = id;
 
   const hint = fieldHint(field);
@@ -534,26 +593,35 @@ function buildField(field: Field, settings: Settings): HTMLElement {
   return row;
 }
 
-/** What a control reads as right now: its text, or a checkbox's state. */
-function readControl(field: Field, input: HTMLInputElement | HTMLSelectElement): FormValue {
-  return field.type === 'checkbox' ? (input as HTMLInputElement).checked : input.value;
+/**
+ * What a control reads as right now. Most are inputs whose `.value` is the
+ * value; a switch, the tiles and the language list are the kit's buttons and
+ * say it in their own way.
+ */
+function readControl(field: Field, control: HTMLElement): FormValue {
+  const role = control.getAttribute('role');
+  if (role === 'switch') return isSwitchOn(control);
+  if (role === 'radiogroup') return getTilesValue(control);
+  if (control.classList.contains('lt-ui-combobox')) return getComboboxValue(control);
+  const input = control as HTMLInputElement;
+  return field.type === 'checkbox' ? input.checked : input.value;
 }
 
 /** Every control's reading at the moment it was drawn, to tell an edit from a look. */
 type Baseline = WeakMap<Element, FormValue>;
 
-function controlsOf(root: HTMLElement): Array<readonly [Field, HTMLInputElement | HTMLSelectElement]> {
-  const found: Array<readonly [Field, HTMLInputElement | HTMLSelectElement]> = [];
+function controlsOf(root: HTMLElement): Array<readonly [Field, HTMLElement]> {
+  const found: Array<readonly [Field, HTMLElement]> = [];
   for (const field of FIELDS) {
-    const input = root.querySelector<HTMLInputElement | HTMLSelectElement>(`[data-key="${field.key}"]`);
-    if (input) found.push([field, input]);
+    const control = root.querySelector<HTMLElement>(`[data-key="${field.key}"]`);
+    if (control) found.push([field, control]);
   }
   return found;
 }
 
 /** Remember how every control reads now, after the browser has had its say (a slider snaps). */
 function recordBaseline(root: HTMLElement, baseline: Baseline): void {
-  for (const [field, input] of controlsOf(root)) baseline.set(input, readControl(field, input));
+  for (const [field, control] of controlsOf(root)) baseline.set(control, readControl(field, control));
 }
 
 /** The fields that were edited since the form was drawn, and only those. */
@@ -615,13 +683,10 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
   dialog.setAttribute('aria-label', t('panel.aria'));
 
   const head = el('header', 'lt-panel-head');
-  const search = el('input', 'lt-input lt-search');
-  search.type = 'search';
+  const search = kitInput({ type: 'search', className: 'lt-search' });
   search.placeholder = t('panel.search');
   search.setAttribute('aria-label', t('panel.search'));
-  const x = button('lt-x', '', 'cancel');
-  x.innerHTML = icon('close');
-  x.setAttribute('aria-label', t('panel.close'));
+  const x = action('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('panel.close'), act: 'cancel' });
   head.append(el('strong', undefined, t('panel.title')), search, x);
 
   const tabs = el('nav', 'lt-tabs');
@@ -633,12 +698,12 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
   const foot = el('footer', 'lt-panel-foot');
   const guard = el('span', 'lt-guard', t('panel.unsaved'));
   guard.hidden = true;
-  const discard = button('lt-btn lt-ghost', t('panel.discard'), 'discard');
+  const discard = action(t('panel.discard'), { variant: 'ghost', act: 'discard' });
   discard.hidden = true;
-  const keep = button('lt-btn', t('panel.keepEditing'), 'keep');
+  const keep = action(t('panel.keepEditing'), { act: 'keep' });
   keep.hidden = true;
-  const cancel = button('lt-btn lt-ghost', t('panel.cancel'), 'cancel');
-  const save = button('lt-btn lt-primary', t('panel.save'), 'save');
+  const cancel = action(t('panel.cancel'), { variant: 'ghost', act: 'cancel' });
+  const save = action(t('panel.save'), { variant: 'default', act: 'save' });
   foot.append(guard, el('span', 'lt-spacer'), discard, keep, cancel, save);
 
   dialog.append(head, main, foot);
@@ -751,27 +816,24 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
   let syncSiteNow: () => void = () => {};
 
   const buildSiteNow = (): HTMLElement => {
-    const row = el('div', 'lt-row lt-extra lt-site-now');
+    const row = el('div', 'lt-row lt-row-wide lt-extra lt-site-now');
     row.appendChild(el('span', 'lt-label', t('general.site', { host: hostOf() })));
-    const group = el('div', 'lt-segmented');
-    group.setAttribute('role', 'radiogroup');
-    group.setAttribute('aria-label', t('general.site', { host: hostOf() }));
     const hint = el('span', 'lt-hint');
-    const choices = (['off', 'default', 'auto'] as const).map((mode) => {
-      const choice = button('lt-seg', t(`general.site.${mode}`));
-      choice.setAttribute('role', 'radio');
-      choice.addEventListener('click', () => {
-        if (context.site() === mode) return;
+    // Tiles, but not a setting: no data-key, so Save never reads it. A choice
+    // applies at once, as it always has.
+    const group = optionTiles<SiteMode>({
+      ariaLabel: t('general.site', { host: hostOf() }),
+      value: context.site(),
+      minWidth: 72,
+      options: (['off', 'default', 'auto'] as const).map((mode) => ({ value: mode, label: t(`general.site.${mode}`) })),
+      onChange: (mode) => {
         context.setSite(mode);
         syncSiteNow();
         redrawSites();
-      });
-      group.appendChild(choice);
-      return [mode, choice] as const;
+      },
     });
     syncSiteNow = (): void => {
       const now = context.site();
-      for (const [mode, choice] of choices) choice.setAttribute('aria-checked', String(mode === now));
       hint.textContent =
         now === 'off'
           ? t('general.site.hint.off')
@@ -785,119 +847,110 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
     return row;
   };
 
-  const buildModes = (values: Settings): HTMLElement => {
-    const field = fieldOf('uiMode');
-    const row = el('div', 'lt-row lt-row-wide lt-modes-row');
-    row.dataset['field'] = field.key;
-    row.appendChild(el('span', 'lt-label', fieldLabel(field)));
-    // The value lives here, as for any select; the cards only set it.
-    const select = el('select', 'lt-input');
-    select.hidden = true;
-    for (const value of ['simple', 'pro']) {
-      const option = el('option', undefined, value);
-      option.value = value;
-      select.appendChild(option);
-    }
-    select.value = values.uiMode;
-    select.dataset['key'] = field.key;
-    const cards = el('div', 'lt-modes');
-    cards.setAttribute('role', 'radiogroup');
-    cards.setAttribute('aria-label', fieldLabel(field));
-    for (const [mode, glyph] of [
-      ['simple', 'translate'],
-      ['pro', 'layers'],
-    ] as const) {
-      const card = button('lt-mode', '');
-      card.setAttribute('role', 'radio');
-      card.setAttribute('aria-checked', String(values.uiMode === mode));
-      const title = el('span', 'lt-mode-title');
-      title.innerHTML = icon(glyph, 16);
-      title.appendChild(el('span', undefined, t(`general.${mode}.title`)));
-      card.append(title, el('span', 'lt-mode-desc', t(`general.${mode}.desc`)));
-      card.addEventListener('click', () => {
-        if (select.value === mode) return;
-        select.value = mode;
-        // The change listener redraws the window for the other interface.
-        select.dispatchEvent(new Event('change', { bubbles: true }));
-      });
-      cards.appendChild(card);
-    }
-    row.append(select, cards);
-    return row;
+  /** A tile's picture that is one of our icons, in the tile's own colour. */
+  const glyphTile = (name: IconName): HTMLElement => {
+    const holder = el('span', 'lt-tile-glyph');
+    holder.appendChild(iconNode(name, 20));
+    return holder;
   };
 
   /**
-   * The theme as three segments and the tint as swatches, each editing a
-   * hidden select that holds the value, as the interface cards do. A choice is
-   * shown on this very window at once; Save keeps it and closing puts back what
-   * was saved, as the opacity slider does.
+   * The two interfaces as tiles, each saying what it is. Choosing one redraws
+   * the window at once (the change listener), from what is in the form.
+   */
+  const buildModes = (values: Settings): HTMLElement => {
+    const field = fieldOf('uiMode');
+    const row = el('div', 'lt-row lt-row-wide lt-row-tiles lt-modes-row');
+    row.dataset['field'] = field.key;
+    row.appendChild(el('span', 'lt-label', fieldLabel(field)));
+    const group = optionTiles({
+      ariaLabel: fieldLabel(field),
+      value: values.uiMode,
+      key: field.key,
+      minWidth: 160,
+      sampleHeight: 28,
+      className: 'lt-modes',
+      options: (
+        [
+          ['simple', 'translate'],
+          ['pro', 'layers'],
+        ] as const
+      ).map(([mode, name]) => ({
+        value: mode,
+        label: t(`general.${mode}.title`),
+        hint: t(`general.${mode}.desc`),
+        preview: () => glyphTile(name),
+      })),
+      onChange: () => changed(group),
+    });
+    row.appendChild(group);
+    return row;
+  };
+
+  /** What each accent looks like, for its tile: the kit's own. 'zinc' is the theme's, with no colour of its own. */
+  const TINTS: Record<string, string | null> = { zinc: null, ...ACCENTS };
+  /** Each theme as two colours: its page and, for a palette, its accent. */
+  const THEMES: Record<string, readonly [string, string]> = {
+    auto: ['#ffffff', '#09090b'],
+    light: ['#ffffff', '#f4f4f5'],
+    dark: ['#27272a', '#09090b'],
+    ...Object.fromEntries(PALETTES.map((palette) => [palette.id, [palette.surface, palette.accent] as const])),
+  };
+
+  /**
+   * The theme and the tint as tiles. A choice is shown on this very window at
+   * once; Save keeps it and closing puts back what was saved, as the opacity
+   * slider does.
    */
   const buildLook = (values: Settings): HTMLElement => {
     const card = el('div', 'lt-card lt-look');
     const live = { theme: values.uiTheme as string, accent: values.uiAccent as string };
     const show = (): void => applyLook(live.theme, live.accent);
-    const hiddenSelect = (field: Field, value: string): HTMLSelectElement => {
-      const select = el('select', 'lt-input');
-      select.hidden = true;
-      for (const option of field.options ?? []) {
-        const node = el('option', undefined, option);
-        node.value = option;
-        select.appendChild(node);
-      }
-      select.value = value;
-      select.dataset['key'] = field.key;
-      return select;
-    };
-    const group = (
-      field: Field,
-      value: string,
-      className: string,
-      make: (option: string) => HTMLButtonElement,
-      onPick: (option: string) => void
-    ): HTMLElement => {
-      const row = el('div', 'lt-row lt-row-wide');
-      row.dataset['field'] = field.key;
-      row.appendChild(el('span', 'lt-label', fieldLabel(field)));
-      const select = hiddenSelect(field, value);
-      const choices = el('div', className);
-      choices.setAttribute('role', 'radiogroup');
-      choices.setAttribute('aria-label', fieldLabel(field));
-      const buttons = (field.options ?? []).map((option) => {
-        const choice = make(option);
-        choice.setAttribute('role', 'radio');
-        choice.setAttribute('aria-checked', String(option === value));
-        choice.addEventListener('click', () => {
-          select.value = option;
-          for (const [i, other] of buttons.entries()) {
-            other.setAttribute('aria-checked', String(field.options?.[i] === option));
-          }
-          onPick(option);
-          select.dispatchEvent(new Event('change', { bubbles: true }));
-        });
-        return choice;
+    const row = (field: Field, value: string, preview: (option: string) => HTMLElement, pick: (option: string) => void): HTMLElement => {
+      const holder = el('div', 'lt-row lt-row-wide lt-row-tiles');
+      holder.dataset['field'] = field.key;
+      holder.appendChild(el('span', 'lt-label', fieldLabel(field)));
+      const group = optionTiles({
+        ariaLabel: fieldLabel(field),
+        value,
+        key: field.key,
+        minWidth: 72,
+        sampleHeight: 24,
+        options: (field.options ?? []).map((option) => ({
+          value: option,
+          label: t(`set.${field.key}.opt.${option}` as Key),
+          preview: () => preview(option),
+        })),
+        onChange: (option) => {
+          pick(option);
+          changed(group);
+        },
       });
-      choices.append(...buttons);
-      row.append(select, choices);
-      return row;
+      holder.appendChild(group);
+      return holder;
     };
-    const theme = fieldOf('uiTheme');
-    const accent = fieldOf('uiAccent');
     card.append(
-      group(theme, values.uiTheme, 'lt-segmented', (option) => button('lt-seg', t(`set.uiTheme.opt.${option}` as Key)), (option) => {
-        live.theme = option;
-        show();
-      }),
-      group(
-        accent,
-        values.uiAccent,
-        'lt-swatches',
+      row(
+        fieldOf('uiTheme'),
+        values.uiTheme,
         (option) => {
-          const swatch = button('lt-swatch', '');
-          swatch.dataset['tint'] = option;
-          const name = t(`set.uiAccent.opt.${option}` as Key);
-          swatch.title = name;
-          swatch.setAttribute('aria-label', name);
-          return swatch;
+          const [a, b] = THEMES[option] ?? ['#ffffff', '#09090b'];
+          return splitSwatch(a, b);
+        },
+        (option) => {
+          live.theme = option;
+          show();
+        }
+      ),
+      row(
+        fieldOf('uiAccent'),
+        values.uiAccent,
+        (option) => {
+          const dot = colorDot(TINTS[option] ?? null);
+          // The theme's own primary, which a fixed colour would get wrong on
+          // one theme or another.
+          if (!TINTS[option]) dot.classList.add('lt-tint-neutral');
+          return dot;
         },
         (option) => {
           live.accent = option;
@@ -930,10 +983,8 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
     section.appendChild(el('div', 'lt-group', t('general.quick')));
     const grid = el('div', 'lt-quick');
     for (const [command, glyph] of found) {
-      const action = button('lt-btn lt-quick-btn', '');
-      action.dataset['command'] = command.id;
-      action.innerHTML = icon(glyph, 16);
-      action.appendChild(el('span', undefined, command.label));
+      const quick = action(command.label, { icon: glyph, className: 'lt-quick-btn' });
+      quick.dataset['command'] = command.id;
       if (command.id === 'clearCache') {
         const size = el('span', 'lt-quick-meta');
         const measure = (): void => {
@@ -943,20 +994,20 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
           });
         };
         measure();
-        action.appendChild(size);
-        action.addEventListener('click', () => {
+        quick.appendChild(size);
+        quick.addEventListener('click', () => {
           command.run();
           window.setTimeout(measure, 300);
         });
       } else {
-        action.addEventListener('click', () => {
+        quick.addEventListener('click', () => {
           // Undoing a page is invisible from behind the window, and the report
           // takes the screen. Close first.
           closeNow();
           command.run();
         });
       }
-      grid.appendChild(action);
+      grid.appendChild(quick);
     }
     section.append(grid, el('div', 'lt-note', t('panel.actionsNote')));
     return section;
@@ -991,13 +1042,11 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
     const here = hostOf();
     const row = el('label', 'lt-row lt-row-wide');
     row.appendChild(el('span', 'lt-label', t('sites.current', { host: here })));
-    const select = el('select', 'lt-input lt-site-mode');
-    for (const mode of ['default', 'off', 'auto'] as const) {
-      const option = el('option', undefined, t(`sites.${mode}`));
-      option.value = mode;
-      select.appendChild(option);
-    }
-    select.value = context.site();
+    const select = kitSelect({
+      value: context.site(),
+      className: 'lt-site-mode',
+      options: (['default', 'off', 'auto'] as const).map((mode) => ({ value: mode, label: t(`sites.${mode}`) })),
+    });
     select.addEventListener('change', () => {
       context.setSite(select.value as SiteMode);
       redrawSites();
@@ -1011,9 +1060,7 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
     const list = el('ul', 'lt-site-list');
     for (const [host, mode] of others.sort(([a], [b]) => a.localeCompare(b))) {
       const item = el('li', 'lt-site');
-      const remove = button('lt-btn lt-ghost lt-square', '');
-      remove.innerHTML = icon('close', 16);
-      remove.setAttribute('aria-label', t('sites.remove', { host }));
+      const remove = action('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('sites.remove', { host }) });
       remove.addEventListener('click', () => {
         setSiteMode('default', host);
         redrawSites();
@@ -1058,14 +1105,14 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
     const tools = el('div', 'lt-actions');
     for (const command of panelCommands()) {
       if (command.id !== 'diagnostics' && command.id !== 'clearCache') continue;
-      const action = button('lt-btn', command.label);
-      action.dataset['command'] = command.id;
-      action.addEventListener('click', () => {
+      const tool = action(command.label);
+      tool.dataset['command'] = command.id;
+      tool.addEventListener('click', () => {
         // The report takes the screen; clearing the cache does not need it.
         if (command.id === 'diagnostics') closeNow();
         command.run();
       });
-      tools.appendChild(action);
+      tools.appendChild(tool);
     }
     section.appendChild(tools);
 
@@ -1099,13 +1146,13 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
         fill(report?.applied.length ? { ...now, ...report.patch } : now);
       });
     });
-    const importer = button('lt-btn', t('about.import'), 'import');
+    const importer = action(t('about.import'), { act: 'import' });
     importer.addEventListener('click', () => file.click());
     backup.append(
-      button('lt-btn', t('about.export'), 'export'),
+      action(t('about.export'), { act: 'export' }),
       importer,
       file,
-      button('lt-btn lt-ghost', t('panel.resetAll'), 'reset')
+      action(t('panel.resetAll'), { variant: 'ghost', act: 'reset' })
     );
     section.appendChild(backup);
     if (importNote) section.appendChild(el('div', 'lt-note lt-import-note', importNote));
@@ -1151,7 +1198,7 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
       const paneHead = el('div', 'lt-pane-head');
       paneHead.appendChild(el('h3', undefined, t(`tab.${tab}`)));
       if (fields.length) {
-        const tabReset = button('lt-btn lt-ghost lt-small', t('panel.resetTab'), 'reset-tab');
+        const tabReset = action(t('panel.resetTab'), { variant: 'ghost', size: 'sm', act: 'reset-tab' });
         tabReset.hidden = true;
         paneHead.appendChild(tabReset);
       }
@@ -1301,5 +1348,5 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
 
   uiRoot().appendChild(backdrop);
   // Focus is where a phone's keyboard goes, and nobody asked for it yet.
-  if (!isCompact()) body.querySelector<HTMLElement>('.lt-input')?.focus();
+  if (!isCompact()) body.querySelector<HTMLElement>('input:not([type=hidden]), button')?.focus();
 }

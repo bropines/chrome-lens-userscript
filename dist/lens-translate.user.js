@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.17.0
+// @version      2.18.0
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -711,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.17.0";
+  const VERSION = "2.18.0";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -904,6 +904,13 @@
     "chord.clear": "Clear",
     "color.auto": "From the picture",
     "color.pick": "Choose a colour",
+    "kit.search": "Search",
+    "kit.noResults": "Nothing found",
+    "kit.notifications": "Notifications",
+    "kit.colorShade": "Shade",
+    "kit.colorHue": "Hue",
+    "kit.colorPick": "Pick from the screen",
+    "kit.preview": "Preview",
     "preview.title": "Preview",
     "preview.note": "A sample picture, drawn with the values in this form. It follows them as they change; nothing is kept until you save.",
     "lang.auto": "Auto (browser language)",
@@ -946,14 +953,26 @@
     "set.uiTheme.opt.auto": "System",
     "set.uiTheme.opt.light": "Light",
     "set.uiTheme.opt.dark": "Dark",
+    "set.uiTheme.opt.midnight": "Midnight",
+    "set.uiTheme.opt.dim": "Dim blue",
+    "set.uiTheme.opt.nord": "Nord",
+    "set.uiTheme.opt.dusk": "Dusk",
+    "set.uiTheme.opt.forest": "Forest",
+    "set.uiTheme.opt.rose": "Rose",
+    "set.uiTheme.opt.coffee": "Coffee",
+    "set.uiTheme.opt.sepia": "Sepia",
+    "set.uiTheme.opt.paper": "Paper",
     "set.uiAccent.label": "Accent colour",
     "set.uiAccent.hint": "switches, main buttons and the translate button",
-    "set.uiAccent.opt.zinc": "Neutral",
+    "set.uiAccent.opt.zinc": "Theme",
     "set.uiAccent.opt.blue": "Blue",
-    "set.uiAccent.opt.violet": "Violet",
+    "set.uiAccent.opt.cyan": "Cyan",
     "set.uiAccent.opt.green": "Green",
+    "set.uiAccent.opt.yellow": "Yellow",
     "set.uiAccent.opt.orange": "Orange",
-    "set.uiAccent.opt.rose": "Rose",
+    "set.uiAccent.opt.red": "Red",
+    "set.uiAccent.opt.pink": "Pink",
+    "set.uiAccent.opt.violet": "Violet",
     // --- settings: Translation
     "set.targetLang.label": "Translate to",
     "set.sourceLang.label": "Translate from",
@@ -1311,7 +1330,7 @@
     listeners.add(listener);
     return () => listeners.delete(listener);
   }
-  function adopt(next, dictionary) {
+  function adopt$1(next, dictionary) {
     code = next;
     strings = dictionary;
     for (const listener of [...listeners]) {
@@ -1347,12 +1366,12 @@
     const mine = generation;
     if (wanted === code) return;
     if (wanted === "en") {
-      adopt("en", {});
+      adopt$1("en", {});
       return;
     }
     const held = cached(wanted);
     if (held) {
-      adopt(wanted, held);
+      adopt$1(wanted, held);
       return;
     }
     if (recentMiss(readStored(MISS_KEY), VERSION, wanted, Date.now())) {
@@ -1373,7 +1392,7 @@
         writeStored(LOCALE_KEY, entry);
       }
       if (mine !== generation) return;
-      if (fetched) adopt(wanted, fetched);
+      if (fetched) adopt$1(wanted, fetched);
       else requested = code;
     });
   }
@@ -1723,13 +1742,19 @@
       step: OPACITY_STEP,
       unit: "pct"
     },
-    { key: "uiTheme", tab: "general", essential: true, type: "select", options: ["auto", "light", "dark"] },
+    {
+      key: "uiTheme",
+      tab: "general",
+      essential: true,
+      type: "select",
+      options: ["auto", "light", "dark", "midnight", "dim", "nord", "dusk", "forest", "rose", "coffee", "sepia", "paper"]
+    },
     {
       key: "uiAccent",
       tab: "general",
       essential: true,
       type: "select",
-      options: ["zinc", "blue", "violet", "green", "orange", "rose"]
+      options: ["zinc", "blue", "cyan", "green", "yellow", "orange", "red", "pink", "violet"]
     },
     // Translation
     { key: "targetLang", tab: "translation", essential: true, type: "select", choices: () => languageOptions() },
@@ -1909,6 +1934,7 @@
       }
       case "select": {
         if (field.key === "reflowHorizontal" && typeof raw === "boolean") return raw ? "on" : "auto";
+        if (field.key === "uiAccent" && raw === "rose") return "pink";
         const text2 = String(raw);
         if (typeof raw !== "string" && typeof raw !== "number") return void 0;
         if (!fieldChoices(field).some(([value]) => value === text2)) return void 0;
@@ -2255,27 +2281,27 @@
   function decode(buf) {
     const view = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
     const out = {};
-    let p = 0;
+    let p2 = 0;
     const readVarint = () => {
       let shift = 0n;
       let result = 0n;
       for (let read = 0; read < MAX_VARINT_BYTES; read += 1) {
-        const byte = buf[p++];
+        const byte = buf[p2++];
         if (byte === void 0) throw new Error("Truncated protobuf varint");
         result |= BigInt(byte & 127) << shift;
         if (!(byte & 128)) return result;
         shift += 7n;
       }
-      throw new Error(`Malformed protobuf varint at byte ${p}: longer than ${MAX_VARINT_BYTES} bytes`);
+      throw new Error(`Malformed protobuf varint at byte ${p2}: longer than ${MAX_VARINT_BYTES} bytes`);
     };
     const need = (count, what) => {
-      if (count < 0 || p + count > buf.length) {
+      if (count < 0 || p2 + count > buf.length) {
         throw new Error(
-          `Truncated protobuf ${what}: needs ${count} bytes at byte ${p}, ${buf.length - p} left`
+          `Truncated protobuf ${what}: needs ${count} bytes at byte ${p2}, ${buf.length - p2} left`
         );
       }
     };
-    while (p < buf.length) {
+    while (p2 < buf.length) {
       const key = Number(readVarint());
       const field = key >> 3;
       const wire = key & 7;
@@ -2286,23 +2312,23 @@
           break;
         case Wire.Fixed64:
           need(8, "fixed64");
-          value = view.getFloat64(p, true);
-          p += 8;
+          value = view.getFloat64(p2, true);
+          p2 += 8;
           break;
         case Wire.Length: {
           const length2 = Number(readVarint());
           need(length2, "length-delimited field");
-          value = buf.subarray(p, p + length2);
-          p += length2;
+          value = buf.subarray(p2, p2 + length2);
+          p2 += length2;
           break;
         }
         case Wire.Fixed32:
           need(4, "fixed32");
-          value = view.getFloat32(p, true);
-          p += 4;
+          value = view.getFloat32(p2, true);
+          p2 += 4;
           break;
         default:
-          throw new Error(`Unsupported protobuf wire type ${wire} at byte ${p}`);
+          throw new Error(`Unsupported protobuf wire type ${wire} at byte ${p2}`);
       }
       (out[field] ??= []).push(value);
     }
@@ -2325,7 +2351,7 @@
   function subs(msg, field) {
     return all(msg, field).filter((value) => value instanceof Uint8Array).map(decode);
   }
-  function text(msg, field) {
+  function text$1(msg, field) {
     const value = bytes(msg, field);
     return value ? new TextDecoder().decode(value) : "";
   }
@@ -2408,13 +2434,13 @@
   }
   function parseWord(word) {
     const parsed = {
-      text: text(word, F.TextLayout_Word.plainText),
-      separator: text(word, F.TextLayout_Word.textSeparator),
+      text: text$1(word, F.TextLayout_Word.plainText),
+      separator: text$1(word, F.TextLayout_Word.textSeparator),
       geometry: parseGeometry(sub(word, F.TextLayout_Word.geometry))
     };
     if (num(word, F.TextLayout_Word.type) === WORD_TYPE_FORMULA) {
       parsed.type = "FORMULA";
-      parsed.latex = text(sub(word, F.TextLayout_Word.formulaMetadata), F.TextLayout_Word_FormulaMetadata.latex);
+      parsed.latex = text$1(sub(word, F.TextLayout_Word.formulaMetadata), F.TextLayout_Word_FormulaMetadata.latex);
     }
     return parsed;
   }
@@ -2473,10 +2499,10 @@
         };
       });
       blocks.push({
-        translation: text(translation, F.TranslationData.translation),
+        translation: text$1(translation, F.TranslationData.translation),
         geometry: parseGeometry(sub(paragraph, F.TextLayout_Paragraph.geometry)),
-        sourceLang: text(translation, F.TranslationData.sourceLanguage),
-        targetLang: text(translation, F.TranslationData.targetLanguage),
+        sourceLang: text$1(translation, F.TranslationData.sourceLanguage),
+        targetLang: text$1(translation, F.TranslationData.targetLanguage),
         writingDirection: num(translation, F.TranslationData.writingDirection),
         alignment: num(translation, F.TranslationData.alignment),
         lines
@@ -2492,7 +2518,7 @@
     const objects = sub(response, F.LensOverlayServerResponse.objectsResponse);
     if (!objects) return { contentLanguage: "", ocr: [], blocks: [] };
     return {
-      contentLanguage: text(sub(objects, F.LensOverlayObjectsResponse.text), F.Text.contentLanguage),
+      contentLanguage: text$1(sub(objects, F.LensOverlayObjectsResponse.text), F.Text.contentLanguage),
       ocr: parseOcr(objects),
       blocks: parseTranslation(objects)
     };
@@ -2641,7 +2667,7 @@
   const CONTROL_URL = "https://fonts.googleapis.com/css?family=Roboto";
   const PROBE_TIMEOUT_MS = 12e3;
   const TRANSPORTS = ["gm", "fetch"];
-  function targets() {
+  function targets$1() {
     const settings = getSettings();
     return [
       [
@@ -2704,7 +2730,7 @@
   async function diagnose(context) {
     const lines = [...hostFacts(), ...pageFacts(context), ""];
     const results = /* @__PURE__ */ new Map();
-    for (const [label, target] of targets()) {
+    for (const [label, target] of targets$1()) {
       for (const transport of TRANSPORTS) {
         const key = `${transport} -> ${label}`;
         const result = await probe(transport, target, PROBE_TIMEOUT_MS);
@@ -2718,17 +2744,17 @@
   const FACE_SIZE = 64;
   function faceOf(rgba, side, width, height, size = FACE_SIZE) {
     if (side % size !== 0 || rgba.length < side * side * 4 || !(width > 0) || !(height > 0)) return null;
-    const block = side / size;
+    const block2 = side / size;
     const sums = new Float64Array(size * size);
     for (let y = 0; y < side; y += 1) {
-      const row2 = Math.floor(y / block) * size;
+      const row2 = Math.floor(y / block2) * size;
       for (let x = 0; x < side; x += 1) {
         const i = (y * side + x) * 4;
-        sums[row2 + Math.floor(x / block)] += 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
+        sums[row2 + Math.floor(x / block2)] += 0.299 * rgba[i] + 0.587 * rgba[i + 1] + 0.114 * rgba[i + 2];
       }
     }
     const gray = new Uint8Array(size * size);
-    const area = block * block;
+    const area = block2 * block2;
     for (let i = 0; i < gray.length; i += 1) gray[i] = Math.round(sums[i] / area);
     return { gray, coarse: coarseHash(gray, size), aspect: width / height };
   }
@@ -3165,10 +3191,10 @@
           words: line2.words.map((word) => ({ ...word, geometry: move(word.geometry, tile, plan) }))
         }))
       })),
-      blocks: result.blocks.map((block) => ({
-        ...block,
-        geometry: move(block.geometry, tile, plan),
-        lines: block.lines.map((line2) => ({ ...line2, geometry: move(line2.geometry, tile, plan) }))
+      blocks: result.blocks.map((block2) => ({
+        ...block2,
+        geometry: move(block2.geometry, tile, plan),
+        lines: block2.lines.map((line2) => ({ ...line2, geometry: move(line2.geometry, tile, plan) }))
       }))
     };
   }
@@ -3304,16 +3330,16 @@
     const lines = keep.flatMap((i) => paragraph.lines[i] ?? []);
     return { ...paragraph, lines, geometry: boxAround(paragraph, lines, plan) };
   }
-  function trimBlock(block, keep, plan) {
-    const lines = keep.flatMap((i) => block.lines[i] ?? []);
+  function trimBlock(block2, keep, plan) {
+    const lines = keep.flatMap((i) => block2.lines[i] ?? []);
     const ranges = lines.flatMap((line2) => line2.words);
     if (!ranges.length) return null;
     const from = Math.min(...ranges.map(([start2]) => start2));
     const to = Math.max(...ranges.map(([, end]) => end));
     return {
-      ...block,
-      translation: block.translation.slice(from, to),
-      geometry: boxAround(block, lines, plan),
+      ...block2,
+      translation: block2.translation.slice(from, to),
+      geometry: boxAround(block2, lines, plan),
       lines: lines.map((line2) => ({
         ...line2,
         words: line2.words.map(([start2, end]) => [start2 - from, end - from])
@@ -3335,7 +3361,7 @@
       blocks: dedupe(
         moved.map((result) => result.blocks),
         plan,
-        (block, keep) => trimBlock(block, keep, plan)
+        (block2, keep) => trimBlock(block2, keep, plan)
       )
     };
   }
@@ -3407,13 +3433,13 @@
     if (cols < 2 || rows < 1) return false;
     const lettered = new Uint8Array(cols * rows);
     for (let cy = 0; cy < rows; cy += 1) {
-      for (let cx = 0; cx < cols; cx += 1) {
+      for (let cx2 = 0; cx2 < cols; cx2 += 1) {
         let ex = 0;
         let ey = 0;
         let lo = 255;
         let hi = 0;
         for (let y = cy * CELL; y < (cy + 1) * CELL; y += 1) {
-          for (let x = cx * CELL; x < (cx + 1) * CELL; x += 1) {
+          for (let x = cx2 * CELL; x < (cx2 + 1) * CELL; x += 1) {
             const v = gray[y * width + x];
             if (v < lo) lo = v;
             if (v > hi) hi = v;
@@ -3421,14 +3447,14 @@
             if (y + 1 < height && Math.abs(v - gray[(y + 1) * width + x]) > EDGE) ey += 1;
           }
         }
-        if (hi - lo >= MIN_RANGE && ex >= MIN_EDGES_X && ey >= MIN_EDGES_Y) lettered[cy * cols + cx] = 1;
+        if (hi - lo >= MIN_RANGE && ex >= MIN_EDGES_X && ey >= MIN_EDGES_Y) lettered[cy * cols + cx2] = 1;
       }
     }
     let joined = 0;
     for (let cy = 0; cy < rows; cy += 1) {
-      for (let cx = 0; cx < cols; cx += 1) {
-        if (!lettered[cy * cols + cx]) continue;
-        const beside = cx > 0 && lettered[cy * cols + cx - 1] || cx + 1 < cols && lettered[cy * cols + cx + 1] || cy > 0 && lettered[(cy - 1) * cols + cx] || cy + 1 < rows && lettered[(cy + 1) * cols + cx];
+      for (let cx2 = 0; cx2 < cols; cx2 += 1) {
+        if (!lettered[cy * cols + cx2]) continue;
+        const beside = cx2 > 0 && lettered[cy * cols + cx2 - 1] || cx2 + 1 < cols && lettered[cy * cols + cx2 + 1] || cy > 0 && lettered[(cy - 1) * cols + cx2] || cy + 1 < rows && lettered[(cy + 1) * cols + cx2];
         if (beside) joined += 1;
       }
     }
@@ -3585,8 +3611,8 @@
                   BitMatrix2.prototype.set = function(x, y, v) {
                     this.data[y * this.width + x] = v ? 1 : 0;
                   };
-                  BitMatrix2.prototype.setRegion = function(left, top, width, height, v) {
-                    for (var y = top; y < top + height; y++) {
+                  BitMatrix2.prototype.setRegion = function(left, top2, width, height, v) {
+                    for (var y = top2; y < top2 + height; y++) {
                       for (var x = left; x < left + width; x++) {
                         this.set(x, y, !!v);
                       }
@@ -4017,29 +4043,29 @@
                 { bits: 11245, formatInfo: { errorCorrectionLevel: 2, dataMask: 7 } }
               ];
               var DATA_MASKS = [
-                function(p) {
-                  return (p.y + p.x) % 2 === 0;
+                function(p2) {
+                  return (p2.y + p2.x) % 2 === 0;
                 },
-                function(p) {
-                  return p.y % 2 === 0;
+                function(p2) {
+                  return p2.y % 2 === 0;
                 },
-                function(p) {
-                  return p.x % 3 === 0;
+                function(p2) {
+                  return p2.x % 3 === 0;
                 },
-                function(p) {
-                  return (p.y + p.x) % 3 === 0;
+                function(p2) {
+                  return (p2.y + p2.x) % 3 === 0;
                 },
-                function(p) {
-                  return (Math.floor(p.y / 2) + Math.floor(p.x / 3)) % 2 === 0;
+                function(p2) {
+                  return (Math.floor(p2.y / 2) + Math.floor(p2.x / 3)) % 2 === 0;
                 },
-                function(p) {
-                  return p.x * p.y % 2 + p.x * p.y % 3 === 0;
+                function(p2) {
+                  return p2.x * p2.y % 2 + p2.x * p2.y % 3 === 0;
                 },
-                function(p) {
-                  return (p.y * p.x % 2 + p.y * p.x % 3) % 2 === 0;
+                function(p2) {
+                  return (p2.y * p2.x % 2 + p2.y * p2.x % 3) % 2 === 0;
                 },
-                function(p) {
-                  return ((p.y + p.x) % 2 + p.y * p.x % 3) % 2 === 0;
+                function(p2) {
+                  return ((p2.y + p2.x) % 2 + p2.y * p2.x % 3) % 2 === 0;
                 }
               ];
               function buildFunctionPatternMask(version) {
@@ -4189,10 +4215,10 @@
                 var ecInfo = version.errorCorrectionLevels[ecLevel];
                 var dataBlocks = [];
                 var totalCodewords = 0;
-                ecInfo.ecBlocks.forEach(function(block) {
-                  for (var i2 = 0; i2 < block.numBlocks; i2++) {
-                    dataBlocks.push({ numDataCodewords: block.dataCodewordsPerBlock, codewords: [] });
-                    totalCodewords += block.dataCodewordsPerBlock + ecInfo.ecCodewordsPerBlock;
+                ecInfo.ecBlocks.forEach(function(block2) {
+                  for (var i2 = 0; i2 < block2.numBlocks; i2++) {
+                    dataBlocks.push({ numDataCodewords: block2.dataCodewordsPerBlock, codewords: [] });
+                    totalCodewords += block2.dataCodewordsPerBlock + ecInfo.ecCodewordsPerBlock;
                   }
                 });
                 if (codewords.length < totalCodewords) {
@@ -6266,21 +6292,21 @@
                   return Infinity;
                 }
               }
-              function recenterLocation(matrix, p) {
-                var leftX = Math.round(p.x);
-                while (matrix.get(leftX, Math.round(p.y))) {
+              function recenterLocation(matrix, p2) {
+                var leftX = Math.round(p2.x);
+                while (matrix.get(leftX, Math.round(p2.y))) {
                   leftX--;
                 }
-                var rightX = Math.round(p.x);
-                while (matrix.get(rightX, Math.round(p.y))) {
+                var rightX = Math.round(p2.x);
+                while (matrix.get(rightX, Math.round(p2.y))) {
                   rightX++;
                 }
                 var x = (leftX + rightX) / 2;
-                var topY = Math.round(p.y);
+                var topY = Math.round(p2.y);
                 while (matrix.get(Math.round(x), topY)) {
                   topY--;
                 }
-                var bottomY = Math.round(p.y);
+                var bottomY = Math.round(p2.y);
                 while (matrix.get(Math.round(x), bottomY)) {
                   bottomY++;
                 }
@@ -6379,10 +6405,10 @@
                   if (i > MAX_FINDERPATTERNS_TO_SEARCH) {
                     return null;
                   }
-                  var otherPoints = finderPatterns.filter(function(p, ii) {
+                  var otherPoints = finderPatterns.filter(function(p2, ii) {
                     return i !== ii;
-                  }).map(function(p) {
-                    return { x: p.x, y: p.y, score: p.score + Math.pow(p.size - point.size, 2) / point.size, size: p.size };
+                  }).map(function(p2) {
+                    return { x: p2.x, y: p2.y, score: p2.score + Math.pow(p2.size - point.size, 2) / point.size, size: p2.size };
                   }).sort(function(a, b) {
                     return a.score - b.score;
                   });
@@ -6792,10 +6818,10 @@
     if (!target.pointable) return true;
     let clear = 0;
     for (const [fx, fy] of [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
-      const stack = stackAt(part.left + part.width * fx, part.top + part.height * fy, ours);
-      const at = stack.indexOf(element);
+      const stack2 = stackAt(part.left + part.width * fx, part.top + part.height * fy, ours);
+      const at = stack2.indexOf(element);
       if (at < 0) continue;
-      if (stack.slice(0, at).some((above) => !holds(element, above) && covers$1(above))) continue;
+      if (stack2.slice(0, at).some((above) => !holds(element, above) && covers$1(above))) continue;
       clear += 1;
       if (clear === 2) return true;
     }
@@ -6820,8 +6846,8 @@
     };
     for (const fx of [0.1, 0.5, 0.9]) {
       for (const fy of [0.15, 0.85]) {
-        const top = stackAt(row2.left + row2.width * fx, row2.top + row2.height * fy, ours)[0];
-        for (let node = top ?? null; node && !holds(node, target.element); node = parentOf(node)) {
+        const top2 = stackAt(row2.left + row2.width * fx, row2.top + row2.height * fy, ours)[0];
+        for (let node = top2 ?? null; node && !holds(node, target.element); node = parentOf(node)) {
           if (inTheWay(node)) return true;
         }
       }
@@ -6881,8 +6907,8 @@
     ).finish();
     const response = await post(CLUSTER_INFO_ENDPOINT, body2, settings);
     const ids = {
-      serverSessionId: text(response, F.LensOverlayServerClusterInfoResponse.serverSessionId),
-      searchSessionId: text(response, F.LensOverlayServerClusterInfoResponse.searchSessionId),
+      serverSessionId: text$1(response, F.LensOverlayServerClusterInfoResponse.serverSessionId),
+      searchSessionId: text$1(response, F.LensOverlayServerClusterInfoResponse.searchSessionId),
       routingInfo: bytes(response, F.LensOverlayServerClusterInfoResponse.routingInfo),
       openedAt: Date.now()
     };
@@ -6894,7 +6920,7 @@
   function parseObjects(raw) {
     const objects = sub(decode(raw), F.LensOverlayServerResponse.objectsResponse);
     return subs(objects, F.LensOverlayObjectsResponse.overlayObjects).map((object) => ({
-      id: text(object, F.OverlayObject.id),
+      id: text$1(object, F.OverlayObject.id),
       geometry: parseGeometry(sub(object, F.OverlayObject.geometry))
     })).filter((object) => object.id);
   }
@@ -7108,7 +7134,7 @@
     return w.finish();
   }
   function translationText(result) {
-    return result.blocks.map((block) => block.translation.trim()).filter(Boolean).join("\n\n");
+    return result.blocks.map((block2) => block2.translation.trim()).filter(Boolean).join("\n\n");
   }
   function ocrText(result) {
     return result.ocr.map(
@@ -7119,14 +7145,14 @@
   const SCALE_MAX = 3;
   const OFFSET_MAX = 1;
   const HEX = /^#[0-9a-f]{6}$/i;
-  const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+  const clamp$2 = (value, low, high) => Math.min(high, Math.max(low, value));
   function cleanEdit(edit) {
     if (!edit) return null;
     if (edit.original) return { original: true };
     const out = {};
     if (typeof edit.text === "string") out.text = edit.text.slice(0, 2e3);
     if (typeof edit.scale === "number" && Number.isFinite(edit.scale)) {
-      const scale = clamp(edit.scale, SCALE_MIN, SCALE_MAX);
+      const scale = clamp$2(edit.scale, SCALE_MIN, SCALE_MAX);
       if (Math.abs(scale - 1) > 5e-3) out.scale = Math.round(scale * 100) / 100;
     }
     if (typeof edit.color === "string" && HEX.test(edit.color)) out.color = edit.color.toLowerCase();
@@ -7134,7 +7160,7 @@
     for (const axis of ["dx", "dy"]) {
       const value = edit[axis];
       if (typeof value === "number" && Number.isFinite(value) && Math.abs(value) > 5e-4) {
-        out[axis] = Math.round(clamp(value, -OFFSET_MAX, OFFSET_MAX) * 1e4) / 1e4;
+        out[axis] = Math.round(clamp$2(value, -OFFSET_MAX, OFFSET_MAX) * 1e4) / 1e4;
       }
     }
     if (edit.hidden) out.hidden = true;
@@ -7225,9 +7251,9 @@
   const entryKey = (hash, settings) => `${hash}\0${languagesOf(settings)}`;
   function weigh$1(result) {
     let bytes2 = 0;
-    for (const block of result.blocks) {
-      bytes2 += block.translation.length * 2;
-      for (const line2 of block.lines) bytes2 += line2.background?.bytes.byteLength ?? 0;
+    for (const block2 of result.blocks) {
+      bytes2 += block2.translation.length * 2;
+      for (const line2 of block2.lines) bytes2 += line2.background?.bytes.byteLength ?? 0;
     }
     return bytes2;
   }
@@ -7537,18 +7563,18 @@
     const alpha = (value >>> 24 & 255) / 255;
     return `rgba(${value >> 16 & 255}, ${value >> 8 & 255}, ${value & 255}, ${alpha})`;
   }
-  function shouldStayVertical(block, mode) {
-    if (block.writingDirection !== WritingDirection.TopToBottom) return false;
+  function shouldStayVertical(block2, mode) {
+    if (block2.writingDirection !== WritingDirection.TopToBottom) return false;
     if (mode === "keep") return true;
     if (mode === "horizontal") return false;
-    return CJK_LANGS.has(baseLang(block.targetLang));
+    return CJK_LANGS.has(baseLang(block2.targetLang));
   }
-  function wrapsPerCharacter(block) {
-    return CJK_LANGS.has(baseLang(block.targetLang));
+  function wrapsPerCharacter(block2) {
+    return CJK_LANGS.has(baseLang(block2.targetLang));
   }
-  function isRtl(block) {
-    if (block.writingDirection === WritingDirection.RightToLeft) return true;
-    return RTL_LANGS.has(baseLang(block.targetLang));
+  function isRtl(block2) {
+    if (block2.writingDirection === WritingDirection.RightToLeft) return true;
+    return RTL_LANGS.has(baseLang(block2.targetLang));
   }
   function justification(alignment, rtl, override = "auto") {
     if (override !== "auto") {
@@ -7617,7 +7643,7 @@
     const growY = (own.bottom - own.top) * (growth - 1) / 2;
     let left = Math.max(0, own.left - growX);
     let right = Math.min(width, own.right + growX);
-    let top = Math.max(0, own.top - growY);
+    let top2 = Math.max(0, own.top - growY);
     let bottom = Math.min(height, own.bottom + growY);
     for (const other of others) {
       if (other.bottom > own.top && other.top < own.bottom) {
@@ -7625,22 +7651,22 @@
         if (other.left >= own.right) right = Math.min(right, other.left - GAP);
       }
       if (other.right > own.left && other.left < own.right) {
-        if (other.bottom <= own.top) top = Math.max(top, other.bottom + GAP);
+        if (other.bottom <= own.top) top2 = Math.max(top2, other.bottom + GAP);
         if (other.top >= own.bottom) bottom = Math.min(bottom, other.top - GAP);
       }
     }
     return {
       left: Math.min(left, own.left),
       right: Math.max(right, own.right),
-      top: Math.min(top, own.top),
+      top: Math.min(top2, own.top),
       bottom: Math.max(bottom, own.bottom)
     };
   }
   function weigh(blocks) {
     let bytes2 = 0;
-    for (const block of blocks) {
-      bytes2 += block.translation.length * 2;
-      for (const line2 of block.lines) bytes2 += line2.background?.bytes.byteLength ?? 0;
+    for (const block2 of blocks) {
+      bytes2 += block2.translation.length * 2;
+      for (const line2 of block2.lines) bytes2 += line2.background?.bytes.byteLength ?? 0;
     }
     return bytes2;
   }
@@ -7995,16 +8021,16 @@
     overlays.set(img, entry);
     live.add(ref);
     let rendered = 0;
-    for (const block of blocks) {
-      const rtl = isRtl(block);
-      const vertical = shouldStayVertical(block, settings.verticalText);
-      const justify = justification(block.alignment, rtl);
-      block.lines.forEach((line2, index) => {
+    for (const block2 of blocks) {
+      const rtl = isRtl(block2);
+      const vertical = shouldStayVertical(block2, settings.verticalText);
+      const justify = justification(block2.alignment, rtl);
+      block2.lines.forEach((line2, index) => {
         const geometry = line2.geometry;
         if (!geometry || geometry.w <= 0 || geometry.h <= 0) return;
         const patch = Boolean(settings.drawBackground && line2.background);
         if (patch) renderBackground(layer, line2, geometry, aspect, objectUrls);
-        const str = buildLineText(block.translation, line2, block.lines[index + 1]);
+        const str = buildLineText(block2.translation, line2, block2.lines[index + 1]);
         if (!str.trim()) return;
         const boxW = geometry.w * rect2.width;
         const boxH = geometry.h * rect2.height;
@@ -8122,9 +8148,9 @@
         }
       }
     }
-    let top = 0;
+    let top2 = 0;
     for (let bin = 1; bin < bins.length; bin += 1) {
-      if (bins[bin] > bins[top]) top = bin;
+      if (bins[bin] > bins[top2]) top2 = bin;
     }
     let red = 0;
     let green = 0;
@@ -8134,7 +8160,7 @@
       for (let y = box.y0; y < box.y1; y += 1) {
         for (let x = box.x0; x < box.x1; x += 1) {
           const i = (y * width + x) * 4;
-          if (binOf(i) !== top) continue;
+          if (binOf(i) !== top2) continue;
           red += data[i];
           green += data[i + 1];
           blue += data[i + 2];
@@ -8147,27 +8173,27 @@
     green /= members;
     blue /= members;
     const state = new Uint8Array(width * height);
-    for (let p = 0, i = 0; p < state.length; p += 1, i += 4) {
+    for (let p2 = 0, i = 0; p2 < state.length; p2 += 1, i += 4) {
       const off = Math.max(
         Math.abs(data[i] - red),
         Math.abs(data[i + 1] - green),
         Math.abs(data[i + 2] - blue)
       );
-      if (off <= BG_TOLERANCE) state[p] = 1;
+      if (off <= BG_TOLERANCE) state[p2] = 1;
     }
     for (const rect2 of blocked) {
       const box = gridBox(rect2, width, height);
       for (let y = box.y0; y < box.y1; y += 1) state.fill(3, y * width + box.x0, y * width + box.x1);
     }
-    const stack = new Int32Array(width * height);
+    const stack2 = new Int32Array(width * height);
     let depth = 0;
     let seeds = 0;
     for (const box of boxes) {
       for (let y = box.y0; y < box.y1; y += 1) {
-        for (let p = y * width + box.x0; p < y * width + box.x1; p += 1) {
-          if (state[p] !== 1) continue;
-          state[p] = 2;
-          stack[depth] = p;
+        for (let p2 = y * width + box.x0; p2 < y * width + box.x1; p2 += 1) {
+          if (state[p2] !== 1) continue;
+          state[p2] = 2;
+          stack2[depth] = p2;
           depth += 1;
           seeds += 1;
         }
@@ -8176,26 +8202,26 @@
     if (seeds < total2 * MIN_BG_SHARE) return null;
     while (depth > 0) {
       depth -= 1;
-      const p = stack[depth];
-      const x = p % width;
-      if (x > 0 && state[p - 1] === 1) {
-        state[p - 1] = 2;
-        stack[depth] = p - 1;
+      const p2 = stack2[depth];
+      const x = p2 % width;
+      if (x > 0 && state[p2 - 1] === 1) {
+        state[p2 - 1] = 2;
+        stack2[depth] = p2 - 1;
         depth += 1;
       }
-      if (x < width - 1 && state[p + 1] === 1) {
-        state[p + 1] = 2;
-        stack[depth] = p + 1;
+      if (x < width - 1 && state[p2 + 1] === 1) {
+        state[p2 + 1] = 2;
+        stack2[depth] = p2 + 1;
         depth += 1;
       }
-      if (p >= width && state[p - width] === 1) {
-        state[p - width] = 2;
-        stack[depth] = p - width;
+      if (p2 >= width && state[p2 - width] === 1) {
+        state[p2 - width] = 2;
+        stack2[depth] = p2 - width;
         depth += 1;
       }
-      if (p + width < state.length && state[p + width] === 1) {
-        state[p + width] = 2;
-        stack[depth] = p + width;
+      if (p2 + width < state.length && state[p2 + width] === 1) {
+        state[p2 + width] = 2;
+        stack2[depth] = p2 + width;
         depth += 1;
       }
     }
@@ -8301,7 +8327,7 @@
       }
     };
   }
-  function ellipseShape(cx, cy, rx, ry) {
+  function ellipseShape(cx2, cy, rx, ry) {
     return {
       top: cy - ry,
       bottom: cy + ry,
@@ -8309,7 +8335,7 @@
         const reach = Math.max(Math.abs(y0 - cy), Math.abs(y1 - cy)) / ry;
         if (!(reach < 1) || !(rx > 0)) return null;
         const half = rx * Math.sqrt(1 - reach * reach);
-        return [cx - half, cx + half];
+        return [cx2 - half, cx2 + half];
       }
     };
   }
@@ -8330,11 +8356,11 @@
         const left = span[0] + margin;
         const right = span[1] - margin;
         const from = next;
-        let used = 0;
+        let used2 = 0;
         while (next < widths.length) {
-          const wider = used + (next > from ? gap : 0) + widths[next];
+          const wider = used2 + (next > from ? gap : 0) + widths[next];
           if (wider > right - left) break;
-          used = wider;
+          used2 = wider;
           next += 1;
         }
         if (next === from) break;
@@ -8374,7 +8400,7 @@
     return null;
   }
   function boxCorners(geometry, width, height) {
-    const cx = geometry.cx * width;
+    const cx2 = geometry.cx * width;
     const cy = geometry.cy * height;
     const halfW = geometry.w * width / 2;
     const halfH = geometry.h * height / 2;
@@ -8387,7 +8413,7 @@
       [halfW, halfH],
       [-halfW, halfH]
     ].map(([dx, dy]) => ({
-      x: cx + dx * cos - dy * sin,
+      x: cx2 + dx * cos - dy * sin,
       y: cy + dx * sin + dy * cos
     }));
   }
@@ -8395,9 +8421,9 @@
   function convexHull(points) {
     if (points.length < 3) return [...points];
     const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
-    const build = (input) => {
+    const build = (input2) => {
       const chain = [];
-      for (const point of input) {
+      for (const point of input2) {
         while (chain.length >= 2) {
           const last = chain[chain.length - 1];
           const prev = chain[chain.length - 2];
@@ -8489,8 +8515,8 @@
       }
     }
   }
-  function drawReflowedParagraph(draw2, block, settings, room) {
-    const geometry = block.geometry;
+  function drawReflowedParagraph(draw2, block2, settings, room) {
+    const geometry = block2.geometry;
     if (!geometry || geometry.w <= 0 || geometry.h <= 0) return;
     const { ctx, width, height, fontFamily, fontWeight } = draw2;
     const box = fitInside(
@@ -8506,16 +8532,16 @@
     );
     const boxW = box.w;
     const boxH = box.h;
-    const style = block.lines[0];
+    const style = block2.lines[0];
     if (!style) return;
-    const text2 = block.translation.trim();
+    const text2 = block2.translation.trim();
     if (!text2) return;
     ctx.save();
     ctx.translate(box.cx, box.cy);
     ctx.rotate(geometry.angle * DEG);
-    ctx.direction = isRtl(block) ? "rtl" : "ltr";
+    ctx.direction = isRtl(block2) ? "rtl" : "ltr";
     const spacing = settings.lineSpacing > 0 ? settings.lineSpacing : 1.25;
-    const perCharacter = wrapsPerCharacter(block);
+    const perCharacter = wrapsPerCharacter(block2);
     const measure = (candidate2) => ctx.measureText(candidate2).width;
     const widestOf = (candidates) => candidates.reduce((max, line2) => Math.max(max, measure(line2)), 0);
     const setFont = (px2) => {
@@ -8557,7 +8583,7 @@
       nudgeInside(
         draw2,
         { w: blockW, h: blockH },
-        { cx: box.cx, cy: box.cy, angle: geometry.angle, rtl: isRtl(block) }
+        { cx: box.cx, cy: box.cy, angle: geometry.angle, rtl: isRtl(block2) }
       );
     }
     ctx.textAlign = "left";
@@ -8568,7 +8594,7 @@
       Math.round(fontSize * OUTLINE_RATIO * 2 * settings.outlineScale)
     );
     const outlineColor = settings.outlineColor || argbToCss(style.bgColor);
-    const justify = justification(block.alignment, isRtl(block), settings.textAlign);
+    const justify = justification(block2.alignment, isRtl(block2), settings.textAlign);
     let y = -blockH / 2;
     for (const line2 of lines) {
       const advance = ctx.measureText(line2).width;
@@ -8638,9 +8664,9 @@
     );
     return mask ? { mask, x, y, scaleX, scaleY } : null;
   }
-  function drawShapedParagraph(draw2, block, settings, shape, frame2) {
-    const style = block.lines[0];
-    const text2 = block.translation.trim();
+  function drawShapedParagraph(draw2, block2, settings, shape, frame2) {
+    const style = block2.lines[0];
+    const text2 = block2.translation.trim();
     if (!style || !text2) return false;
     const { ctx, fontFamily, fontWeight } = draw2;
     const spacing = settings.lineSpacing > 0 ? settings.lineSpacing : 1.25;
@@ -8648,7 +8674,7 @@
     const setFont = (px2) => {
       ctx.font = fontOf(px2, fontFamily, fontWeight);
     };
-    const heights = block.lines.flatMap(
+    const heights = block2.lines.flatMap(
       (line2) => line2.geometry ? [Math.min(line2.geometry.w * draw2.width, line2.geometry.h * draw2.height)] : []
     ).sort((a, b) => a - b);
     const sourceSize2 = heights[heights.length >> 1] ?? 0;
@@ -8656,8 +8682,8 @@
     ctx.save();
     ctx.translate(frame2.x, frame2.y);
     ctx.rotate(frame2.angle * DEG);
-    ctx.direction = isRtl(block) ? "rtl" : "ltr";
-    const fit = fitShaped(setFont, measure, text2, shape, spacing, wrapsPerCharacter(block), ceiling);
+    ctx.direction = isRtl(block2) ? "rtl" : "ltr";
+    const fit = fitShaped(setFont, measure, text2, shape, spacing, wrapsPerCharacter(block2), ceiling);
     if (!fit || fit.size < draw2.minFontPx && (!settings.fitToBox || settings.keepMinSize)) {
       ctx.restore();
       return false;
@@ -8677,17 +8703,17 @@
     ctx.restore();
     return true;
   }
-  function eraseTextArea(draw2, block, settings) {
+  function eraseTextArea(draw2, block2, settings) {
     const { ctx, width, height } = draw2;
     const points = [];
     let thinnest = Infinity;
-    for (const line2 of block.lines) {
+    for (const line2 of block2.lines) {
       if (!line2.geometry) continue;
       points.push(...boxCorners(line2.geometry, width, height));
       thinnest = Math.min(thinnest, line2.geometry.w * width, line2.geometry.h * height);
     }
     if (points.length < 3) return;
-    const style = block.lines.find((line2) => line2.geometry) ?? block.lines[0];
+    const style = block2.lines.find((line2) => line2.geometry) ?? block2.lines[0];
     if (!style) return;
     const pad = Number.isFinite(thinnest) ? thinnest * settings.hullPadding : 0;
     fillHull(ctx, convexHull(points), settings.fillColor || argbToCss(style.bgColor), pad);
@@ -8732,18 +8758,18 @@
     }
     return bitmap;
   }
-  async function drawLine(draw2, block, line2, nextLine, settings, backgroundOnly = false, skipBackground = false) {
+  async function drawLine(draw2, block2, line2, nextLine, settings, backgroundOnly = false, skipBackground = false) {
     const geometry = line2.geometry;
     if (!geometry || geometry.w <= 0 || geometry.h <= 0) return;
     const { ctx, width, height, fontFamily, fontWeight } = draw2;
     const flat = settings.fillColor || argbToCss(line2.bgColor);
     const boxW = geometry.w * width;
     const boxH = geometry.h * height;
-    const cx = geometry.cx * width;
+    const cx2 = geometry.cx * width;
     const cy = geometry.cy * height;
     const patch = settings.drawBackground && !skipBackground ? line2.background : null;
     ctx.save();
-    ctx.translate(cx, cy);
+    ctx.translate(cx2, cy);
     ctx.rotate(geometry.angle * DEG);
     if (patch) {
       const padW = patch.hPad * boxH * settings.patchPadding;
@@ -8759,9 +8785,9 @@
       ctx.fillStyle = flat;
       ctx.fillRect(-boxW / 2, -boxH / 2, boxW, boxH);
     }
-    const text2 = backgroundOnly ? "" : buildLineText(block.translation, line2, nextLine);
+    const text2 = backgroundOnly ? "" : buildLineText(block2.translation, line2, nextLine);
     if (text2.trim()) {
-      const vertical = shouldStayVertical(block, settings.verticalText);
+      const vertical = shouldStayVertical(block2, settings.verticalText);
       const fitted = fitFontSize(
         text2,
         vertical ? boxH : boxW,
@@ -8772,7 +8798,7 @@
       );
       const size = Math.max(fitted, draw2.minFontPx);
       ctx.font = fontOf(size, fontFamily, fontWeight);
-      ctx.direction = isRtl(block) ? "rtl" : "ltr";
+      ctx.direction = isRtl(block2) ? "rtl" : "ltr";
       const fill = settings.textColor || argbToCss(line2.textColor);
       const erased = settings.drawBackground;
       const outline = erased && settings.outlineScale > 0 ? Math.max(1, Math.round(size * OUTLINE_RATIO * settings.outlineScale)) : 0;
@@ -8781,7 +8807,7 @@
       const advance = ctx.measureText(text2).width;
       const drawW = enlarged ? Math.min(Math.max(boxW, advance + size * 0.4), width) : boxW;
       const drawH = enlarged ? Math.min(Math.max(boxH, size * 1.35), height) : boxH;
-      nudgeInside(draw2, { w: drawW, h: drawH }, { cx, cy, angle: geometry.angle, rtl: isRtl(block) });
+      nudgeInside(draw2, { w: drawW, h: drawH }, { cx: cx2, cy, angle: geometry.angle, rtl: isRtl(block2) });
       if (enlarged && settings.drawBackground && !skipBackground) {
         ctx.fillStyle = flat;
         ctx.fillRect(-drawW / 2, -drawH / 2, drawW, drawH);
@@ -8790,7 +8816,7 @@
       if (vertical) {
         drawVertical(draw2, text2, drawW, drawH, size, fill, outline, outlineColor);
       } else {
-        const justify = justification(block.alignment, isRtl(block), settings.textAlign);
+        const justify = justification(block2.alignment, isRtl(block2), settings.textAlign);
         const advance2 = ctx.measureText(text2).width;
         const x = justify === "flex-start" ? 0 : justify === "flex-end" ? drawW - advance2 : (drawW - advance2) / 2;
         ctx.textAlign = "left";
@@ -8835,7 +8861,7 @@
       maxFontPx: MAX_FONT_SIZE * scale
     };
     const boxes = blocks.map(
-      (block) => block.geometry ? rectOf(block.geometry, width, height) : null
+      (block2) => block2.geometry ? rectOf(block2.geometry, width, height) : null
     );
     const growth = settings.mangaMode ? Math.max(1, settings.mangaBoxGrowth) : 1;
     const mode = reflowMode(settings.reflowHorizontal);
@@ -8843,31 +8869,31 @@
     for (const [index, answered2] of blocks.entries()) {
       const edit = edits?.[index];
       if (edit?.original) continue;
-      const block = edit?.text !== void 0 ? { ...answered2, translation: edit.text } : answered2;
+      const block2 = edit?.text !== void 0 ? { ...answered2, translation: edit.text } : answered2;
       const settings2 = edit?.color || edit?.outline ? { ...base, textColor: edit.color || base.textColor, outlineColor: edit.outline || base.outlineColor } : base;
-      const reset = resets(edit) && Boolean(block.geometry);
-      const vertical = block.writingDirection === 2;
-      const stayVertical = !settings2.mangaMode && shouldStayVertical(block, settings2.verticalText);
+      const reset = resets(edit) && Boolean(block2.geometry);
+      const vertical = block2.writingDirection === 2;
+      const stayVertical = !settings2.mangaMode && shouldStayVertical(block2, settings2.verticalText);
       const hull = settings2.drawBackground && (settings2.eraseMode === "hull" || settings2.mangaMode);
-      if (hull) eraseTextArea(draw2, block, settings2);
+      if (hull) eraseTextArea(draw2, block2, settings2);
       if (edit?.hidden) {
         if (!hull) {
-          for (const line2 of block.lines) await drawLine(draw2, block, line2, void 0, settings2, true);
+          for (const line2 of block2.lines) await drawLine(draw2, block2, line2, void 0, settings2, true);
         }
         continue;
       }
-      let reflow = reset || Boolean(block.geometry) && !stayVertical && (vertical || mode === "on");
+      let reflow = reset || Boolean(block2.geometry) && !stayVertical && (vertical || mode === "on");
       let bubble = settings2.mangaMode;
       const own = boxes[index];
-      const lineRects = block.lines.flatMap(
+      const lineRects = block2.lines.flatMap(
         (line2) => line2.geometry ? [rectOf(line2.geometry, width, height)] : []
       );
       if (!reflow && !vertical && mode === "auto" && own && lineRects.length >= 2 && draw2.minFontPx > 0) {
         const fitted = [];
         const rects = [];
-        for (const [i, line2] of block.lines.entries()) {
+        for (const [i, line2] of block2.lines.entries()) {
           if (!line2.geometry) continue;
-          const text2 = buildLineText(block.translation, line2, block.lines[i + 1]);
+          const text2 = buildLineText(block2.translation, line2, block2.lines[i + 1]);
           rects.push(rectOf(line2.geometry, width, height));
           fitted.push(
             text2.trim() ? fitFontSize(
@@ -8886,32 +8912,32 @@
           reflow = true;
         }
       }
-      for (let i = 0; i < block.lines.length; i += 1) {
-        const line2 = block.lines[i];
+      for (let i = 0; i < block2.lines.length; i += 1) {
+        const line2 = block2.lines[i];
         if (!line2) continue;
         if (reflow) {
-          if (!hull) await drawLine(draw2, block, line2, block.lines[i + 1], settings2, true);
-        } else await drawLine(draw2, block, line2, block.lines[i + 1], settings2, false, hull);
+          if (!hull) await drawLine(draw2, block2, line2, block2.lines[i + 1], settings2, true);
+        } else await drawLine(draw2, block2, line2, block2.lines[i + 1], settings2, false, hull);
       }
       const shifted = reset && own && (edit?.scale !== void 0 || edit?.dx || edit?.dy);
       if (shifted && own) {
-        const cx = (own.left + own.right) / 2;
+        const cx2 = (own.left + own.right) / 2;
         const cy = (own.top + own.bottom) / 2;
         const scaleBy = edit?.scale ?? 1;
         ctx.save();
-        ctx.translate(cx + (edit?.dx ?? 0) * width, cy + (edit?.dy ?? 0) * height);
+        ctx.translate(cx2 + (edit?.dx ?? 0) * width, cy + (edit?.dy ?? 0) * height);
         ctx.scale(scaleBy, scaleBy);
-        ctx.translate(-cx, -cy);
+        ctx.translate(-cx2, -cy);
       }
-      if (reflow && own && block.geometry) {
+      if (reflow && own && block2.geometry) {
         const others = boxes.filter((rect2, at) => rect2 !== null && at !== index);
         let shaped = false;
         if (settings2.bubbleShape) {
-          const angle = block.geometry.angle;
+          const angle = block2.geometry.angle;
           const found = Math.abs(angle) <= UPRIGHT ? findBubble(source, scale, width, height, own, lineRects, others) : null;
           if (found) {
             const shape = maskShape(found.mask, found.x, found.y, found.scaleX, found.scaleY);
-            shaped = drawShapedParagraph(draw2, block, settings2, shape, { x: 0, y: 0, angle: 0 });
+            shaped = drawShapedParagraph(draw2, block2, settings2, shape, { x: 0, y: 0, angle: 0 });
           } else if (bubble) {
             const room = roomFor(own, others, Math.max(growth, Math.SQRT2), width, height);
             const box = fitInside(
@@ -8927,7 +8953,7 @@
             );
             shaped = drawShapedParagraph(
               draw2,
-              block,
+              block2,
               settings2,
               ellipseShape(0, 0, box.w / 2, box.h / 2),
               { x: box.cx, y: box.cy, angle }
@@ -8935,7 +8961,7 @@
           }
         }
         if (!shaped) {
-          drawReflowedParagraph(draw2, block, settings2, roomFor(own, others, growth, width, height));
+          drawReflowedParagraph(draw2, block2, settings2, roomFor(own, others, growth, width, height));
         }
       }
       if (shifted) ctx.restore();
@@ -8979,11 +9005,11 @@
       const border = borderOf(style);
       const padding = paddingOf(style);
       const left = border.left + padding.left;
-      const top = border.top + padding.top;
+      const top2 = border.top + padding.top;
       target.style.left = `${img.offsetLeft + left}px`;
-      target.style.top = `${img.offsetTop + top}px`;
+      target.style.top = `${img.offsetTop + top2}px`;
       target.style.width = `${img.offsetWidth - left - border.right - padding.right}px`;
-      target.style.height = `${img.offsetHeight - top - border.bottom - padding.bottom}px`;
+      target.style.height = `${img.offsetHeight - top2 - border.bottom - padding.bottom}px`;
       return true;
     }
     const { spec, natural } = cover.background;
@@ -9258,6 +9284,1815 @@
     rules = next;
     writeStored(SITES_KEY, next);
   }
+  const DEFAULT_STRINGS = {
+    close: "Close",
+    dismiss: "Dismiss",
+    notifications: "Notifications",
+    search: "Search",
+    noResults: "Nothing found",
+    colorShade: "Shade",
+    colorHue: "Hue",
+    colorPick: "Pick from the screen",
+    preview: "Preview",
+    viewer: "Image viewer",
+    previous: "Previous image",
+    next: "Next image",
+    imageFailed: "The image did not load"
+  };
+  let P = "uik";
+  const config = {
+    prefix: P,
+    strings: {},
+    icons: null,
+    root: null,
+    container: null,
+    followFullscreen: true,
+    hostZIndex: 2147483e3
+  };
+  const PREFIX_RE = /^[a-z][a-z0-9]*$/;
+  function configureKit(options) {
+    if (options.prefix !== void 0) {
+      if (!PREFIX_RE.test(options.prefix)) throw new Error(`userscript-ui-kit: bad prefix "${options.prefix}"`);
+      P = options.prefix;
+    }
+    Object.assign(config, options, {
+      prefix: P,
+      strings: { ...config.strings, ...options.strings ?? {} }
+    });
+  }
+  function getKitConfig() {
+    return config;
+  }
+  function text(label) {
+    if (label == null) return "";
+    return typeof label === "function" ? label() : label;
+  }
+  function kitString(key) {
+    return text(config.strings[key] ?? DEFAULT_STRINGS[key]);
+  }
+  const PREFIX_PLACEHOLDER = "__P__";
+  const kebab = (prop) => prop.startsWith("--") ? prop : prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+  function block(selector, props, indent) {
+    let out = `${indent}${selector} {
+`;
+    for (const [prop, value] of Object.entries(props)) out += `${indent}  ${kebab(prop)}: ${value};
+`;
+    return `${out}${indent}}
+`;
+  }
+  function css(rules2) {
+    let out = "";
+    for (const [selector, properties] of Object.entries(rules2)) {
+      if (selector.startsWith("@media") || selector.startsWith("@supports") || selector.startsWith("@keyframes")) {
+        out += `${selector} {
+`;
+        for (const [sub2, subProps] of Object.entries(properties)) out += block(sub2, subProps, "  ");
+        out += `}
+`;
+      } else {
+        out += block(selector, properties, "");
+      }
+    }
+    return out;
+  }
+  function renderCss(template, prefix) {
+    return template.split(PREFIX_PLACEHOLDER).join(prefix);
+  }
+  const isMarkupProp = (key) => /HTML$/.test(key);
+  function appendChildren(element, children) {
+    for (const child of children) {
+      if (child === null || child === void 0 || child === false || child === "") continue;
+      element.appendChild(typeof child === "string" ? document.createTextNode(child) : child);
+    }
+  }
+  function el$2(tag, props = {}, children = []) {
+    const element = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (value === void 0) continue;
+      if (isMarkupProp(key)) throw new Error(`userscript-ui-kit: el() does not take ${key}`);
+      if (key === "style" && typeof value === "object" && value !== null) {
+        Object.assign(element.style, value);
+      } else if (key === "dataset" && typeof value === "object" && value !== null) {
+        for (const [dataKey, dataValue] of Object.entries(value)) element.dataset[dataKey] = String(dataValue);
+      } else if (key.startsWith("on") && typeof value === "function") {
+        element.addEventListener(key.slice(2).toLowerCase(), value);
+      } else {
+        element[key] = value;
+      }
+    }
+    appendChildren(element, children);
+    return element;
+  }
+  const SVG_NS = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs = {}, children = []) {
+    const node = document.createElementNS(SVG_NS, tag);
+    for (const [name, value] of Object.entries(attrs)) {
+      if (value === void 0) continue;
+      if (name === "style") throw new Error("userscript-ui-kit: svgEl() does not take a style attribute");
+      node.setAttribute(name, String(value));
+    }
+    appendChildren(node, children);
+    return node;
+  }
+  const p = (d) => ["path", { d }];
+  const KIT_ICONS = {
+    x: [p("M18 6 6 18"), p("m6 6 12 12")],
+    check: [p("M20 6 9 17l-5-5")],
+    "chevron-down": [p("m6 9 6 6 6-6")],
+    "chevron-up": [p("m18 15-6-6-6 6")],
+    "chevron-left": [p("m15 18-6-6 6-6")],
+    "chevron-right": [p("m9 18 6-6-6-6")],
+    "chevrons-up-down": [p("m7 15 5 5 5-5"), p("m7 9 5-5 5 5")],
+    search: [["circle", { cx: 11, cy: 11, r: 8 }], p("m21 21-4.3-4.3")],
+    "loader-circle": [p("M21 12a9 9 0 1 1-6.219-8.56")],
+    "circle-x": [["circle", { cx: 12, cy: 12, r: 10 }], p("m15 9-6 6"), p("m9 9 6 6")],
+    "triangle-alert": [p("m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"), p("M12 9v4"), p("M12 17h.01")],
+    info: [["circle", { cx: 12, cy: 12, r: 10 }], p("M12 16v-4"), p("M12 8h.01")],
+    pipette: [p("m2 22 1-1h3l9-9"), p("M3 21v-3l9-9"), p("m15 6 3.4-3.4a2.1 2.1 0 1 1 3 3L18 9l.4.4a2.1 2.1 0 1 1-3 3l-3.8-3.8a2.1 2.1 0 1 1 3-3l.4.4Z")],
+    image: [["rect", { width: 18, height: 18, x: 3, y: 3, rx: 2, ry: 2 }], ["circle", { cx: 9, cy: 9, r: 2 }], p("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")]
+  };
+  function builtinIcon(name, className) {
+    const shapes = KIT_ICONS[name];
+    if (!shapes) return null;
+    const node = svgEl("svg", {
+      class: className,
+      xmlns: "http://www.w3.org/2000/svg",
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      "stroke-width": 2,
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round",
+      "aria-hidden": "true"
+    });
+    for (const [tag, attrs] of shapes) node.appendChild(svgEl(tag, attrs));
+    return node;
+  }
+  function addClasses(node, className) {
+    for (const c of className.split(/\s+/)) if (c) node.classList.add(c);
+  }
+  function kitIcon(name, extra) {
+    const className = [`${P}-ui-icon`, extra].filter(Boolean).join(" ");
+    const own = getKitConfig().icons?.(name, className);
+    if (own) {
+      addClasses(own, className);
+      return own;
+    }
+    return builtinIcon(name, className) ?? svgEl("svg", { class: className, viewBox: "0 0 24 24", "aria-hidden": "true" });
+  }
+  function defineStyles(id, order, cssText) {
+    return { id, order, css: cssText };
+  }
+  const used = /* @__PURE__ */ new Map();
+  const extras = /* @__PURE__ */ new Map();
+  const targets = /* @__PURE__ */ new Set();
+  function refresh() {
+    targets.forEach((target) => target.update());
+  }
+  function useStyles(...defs) {
+    let changed2 = false;
+    for (const def of defs) {
+      if (used.has(def.id)) continue;
+      used.set(def.id, def);
+      changed2 = true;
+    }
+    if (changed2) refresh();
+  }
+  function usedCss() {
+    const kit = [...used.values()].sort((a, b) => a.order - b.order).map((def) => def.css);
+    const own = [...extras.values()].sort((a, b) => a.order - b.order).map((def) => def.css);
+    return renderCss([...kit, ...own].join("\n"), P);
+  }
+  function addStyleTarget(target) {
+    targets.add(target);
+    target.update();
+    return () => targets.delete(target);
+  }
+  function cx(...classes) {
+    return classes.filter(Boolean).join(" ");
+  }
+  let counter = 0;
+  function uid(prefix = "ui") {
+    return `${prefix}-${++counter}`;
+  }
+  function resolveContent(content) {
+    const value = typeof content === "function" ? content() : content;
+    return Array.isArray(value) ? value : [value];
+  }
+  const svgUrl = (inner, stroke2, width = 2) => `url("data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${stroke2}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`
+)}")`;
+  const CHEVRON = '<path d="m6 9 6 6 6-6"/>';
+  const CHECK = '<path d="M20 6 9 17l-5-5"/>';
+  const DASH = '<path d="M5 12h14"/>';
+  const FONT = "Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif";
+  const dark = {
+    "--__P__-background": "#09090b",
+    "--__P__-foreground": "#fafafa",
+    "--__P__-card": "#09090b",
+    "--__P__-card-foreground": "#fafafa",
+    "--__P__-popover": "#09090b",
+    "--__P__-popover-foreground": "#fafafa",
+    "--__P__-primary": "#fafafa",
+    "--__P__-primary-foreground": "#18181b",
+    "--__P__-secondary": "#27272a",
+    "--__P__-secondary-foreground": "#fafafa",
+    "--__P__-muted": "#27272a",
+    "--__P__-muted-foreground": "#a1a1aa",
+    "--__P__-accent": "#27272a",
+    "--__P__-accent-foreground": "#fafafa",
+    "--__P__-destructive": "#7f1d1d",
+    "--__P__-destructive-foreground": "#fafafa",
+    "--__P__-danger": "#f87171",
+    "--__P__-success": "#22c55e",
+    "--__P__-warning": "#f59e0b",
+    "--__P__-border": "#27272a",
+    "--__P__-input": "#27272a",
+    "--__P__-ring": "#d4d4d8",
+    "--__P__-overlay": "rgba(0, 0, 0, 0.8)",
+    "--__P__-shadow": "0 10px 15px -3px rgba(0,0,0,0.4), 0 4px 6px -4px rgba(0,0,0,0.4)",
+    "--__P__-chevron": svgUrl(CHEVRON, "#a1a1aa"),
+    "--__P__-check": svgUrl(CHECK, "#18181b", 3),
+    "--__P__-dash": svgUrl(DASH, "#18181b", 3),
+    colorScheme: "dark"
+  };
+  const light = {
+    "--__P__-background": "#ffffff",
+    "--__P__-foreground": "#09090b",
+    "--__P__-card": "#ffffff",
+    "--__P__-card-foreground": "#09090b",
+    "--__P__-popover": "#ffffff",
+    "--__P__-popover-foreground": "#09090b",
+    "--__P__-primary": "#18181b",
+    "--__P__-primary-foreground": "#fafafa",
+    "--__P__-secondary": "#f4f4f5",
+    "--__P__-secondary-foreground": "#18181b",
+    "--__P__-muted": "#f4f4f5",
+    "--__P__-muted-foreground": "#71717a",
+    "--__P__-accent": "#f4f4f5",
+    "--__P__-accent-foreground": "#18181b",
+    "--__P__-destructive": "#ef4444",
+    "--__P__-destructive-foreground": "#fafafa",
+    "--__P__-danger": "#dc2626",
+    "--__P__-success": "#16a34a",
+    "--__P__-warning": "#d97706",
+    "--__P__-border": "#e4e4e7",
+    "--__P__-input": "#e4e4e7",
+    "--__P__-ring": "#18181b",
+    "--__P__-overlay": "rgba(0, 0, 0, 0.5)",
+    "--__P__-shadow": "0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1)",
+    "--__P__-chevron": svgUrl(CHEVRON, "#71717a"),
+    "--__P__-check": svgUrl(CHECK, "#fafafa", 3),
+    "--__P__-dash": svgUrl(DASH, "#fafafa", 3),
+    colorScheme: "light"
+  };
+  const withPrefix = (vars, prefix) => {
+    const out = {};
+    for (const [k, v] of Object.entries(vars)) if (k.startsWith("--")) out[renderCss(k, prefix)] = v;
+    return out;
+  };
+  function kitIconTokens(onPrimary, muted, prefix = P) {
+    return withPrefix(
+      {
+        "--__P__-chevron": svgUrl(CHEVRON, muted),
+        "--__P__-check": svgUrl(CHECK, onPrimary, 3),
+        "--__P__-dash": svgUrl(DASH, onPrimary, 3)
+      },
+      prefix
+    );
+  }
+  const tokenStyles = defineStyles("token", 10, css({
+    ":host, .__P__-scope, .__P__-tokens": {
+      ...dark,
+      // px, never rem: inside a shadow root rem is the page's root size
+      "--__P__-radius": "8px",
+      "--__P__-font": FONT
+    },
+    ':host([data-theme="light"]), :is(.__P__-scope, .__P__-tokens):is([data-theme="light"], .__P__-theme-light)': light,
+    ':is(.__P__-scope, .__P__-tokens):is([data-theme="dark"], .__P__-theme-dark)': dark
+  }));
+  const themeExtraStyles = defineStyles("theme-extra", 15, css({
+    ':host([data-theme="dark"])': dark,
+    "@media (prefers-color-scheme: light)": {
+      ':host([data-theme="system"]), :is(.__P__-scope, .__P__-tokens)[data-theme="system"]': light
+    }
+  }));
+  const scoped = (sel) => `:host ${sel}, .__P__-scope ${sel}`;
+  const ALL = `${scoped("*")}, ${scoped("*::before")}, ${scoped("*::after")}`;
+  const baseStyles = defineStyles("base", 20, css({
+    ":host": { all: "initial" },
+    ":host, .__P__-scope": {
+      fontFamily: "var(--__P__-font)",
+      fontSize: "14px",
+      fontWeight: 400,
+      lineHeight: 1.5,
+      letterSpacing: "normal",
+      textAlign: "left",
+      textTransform: "none",
+      color: "var(--__P__-foreground)",
+      WebkitFontSmoothing: "antialiased",
+      MozOsxFontSmoothing: "grayscale"
+    },
+    [ALL]: {
+      boxSizing: "border-box",
+      borderWidth: 0,
+      borderStyle: "solid",
+      borderColor: "var(--__P__-border)"
+    },
+    // Thin, token-coloured scrollbars everywhere in the kit instead of the system ones
+    [scoped("*")]: { scrollbarWidth: "thin", scrollbarColor: "var(--__P__-border) transparent" },
+    [scoped("*::-webkit-scrollbar")]: { width: "10px", height: "10px" },
+    [scoped("*::-webkit-scrollbar-track")]: { background: "transparent" },
+    [scoped("*::-webkit-scrollbar-button")]: { display: "none" },
+    [scoped("*::-webkit-scrollbar-thumb")]: {
+      background: "var(--__P__-border)",
+      borderRadius: "9999px",
+      border: "3px solid transparent",
+      backgroundClip: "padding-box"
+    },
+    [scoped("*::-webkit-scrollbar-thumb:hover")]: { backgroundColor: "var(--__P__-muted-foreground)" },
+    [scoped(":where(button, input, select, textarea)")]: {
+      font: "inherit",
+      color: "inherit",
+      letterSpacing: "inherit",
+      textTransform: "none",
+      textShadow: "none",
+      boxShadow: "none",
+      margin: 0,
+      padding: 0,
+      background: "transparent",
+      minWidth: 0,
+      minHeight: 0,
+      maxWidth: "none",
+      float: "none"
+    },
+    [scoped(":where(button)")]: { cursor: "pointer", lineHeight: "inherit" },
+    [scoped(":where(h1, h2, h3, h4, h5, h6, p, ul, ol, figure)")]: { margin: 0, padding: 0, font: "inherit" },
+    [scoped(":where(a)")]: { color: "inherit", textDecoration: "inherit" },
+    [scoped(":focus-visible")]: { outline: "2px solid var(--__P__-ring)", outlineOffset: "2px" },
+    [scoped(":focus:not(:focus-visible)")]: { outline: "none" },
+    [scoped("svg.__P__-ui-icon")]: {
+      display: "inline-block",
+      width: "16px",
+      height: "16px",
+      flexShrink: 0,
+      fill: "none",
+      stroke: "currentColor",
+      pointerEvents: "none"
+    },
+    [scoped(".__P__-ui-spin")]: { animation: "__P__-ui-spin 1s linear infinite" },
+    [scoped(".__P__-ui-sr-only")]: {
+      position: "absolute",
+      width: "1px",
+      height: "1px",
+      padding: 0,
+      margin: "-1px",
+      overflow: "hidden",
+      clip: "rect(0, 0, 0, 0)",
+      whiteSpace: "nowrap"
+    },
+    [scoped(".__P__-ui-muted")]: { color: "var(--__P__-muted-foreground)" },
+    [scoped(".__P__-ui-stack")]: { display: "flex", flexDirection: "column", gap: "16px" },
+    [scoped(".__P__-ui-row")]: { display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" },
+    "@keyframes __P__-ui-spin": { to: { transform: "rotate(360deg)" } },
+    "@keyframes __P__-ui-fade-in": { from: { opacity: 0 }, to: { opacity: 1 } },
+    "@keyframes __P__-ui-pop-in": {
+      from: { opacity: 0, transform: "scale(0.96)" },
+      to: { opacity: 1, transform: "scale(1)" }
+    },
+    "@keyframes __P__-ui-slide-up": {
+      from: { opacity: 0, transform: "translateY(16px)" },
+      to: { opacity: 1, transform: "translateY(0)" }
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      [ALL]: { animationDuration: "0.01ms !important", transitionDuration: "0.01ms !important" }
+    }
+  }));
+  const viewportStyles = defineStyles(
+    "viewport",
+    0,
+    `:host, :root { --__P__-vh: 1vh; }
+@supports (height: 1dvh) {
+  :host, :root { --__P__-vh: 1dvh; }
+}
+`
+  );
+  const CORE_STYLES = [viewportStyles, tokenStyles, themeExtraStyles, baseStyles];
+  const mix = (color, pct2) => `color-mix(in srgb, var(${color}) ${pct2}%, transparent)`;
+  const buttonStyles = defineStyles("button", 100, css({
+    ".__P__-ui-btn": {
+      display: "inline-flex",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: "8px",
+      height: "36px",
+      padding: "0 16px",
+      borderRadius: "calc(var(--__P__-radius) - 2px)",
+      border: "1px solid transparent",
+      fontSize: "14px",
+      fontWeight: 500,
+      lineHeight: 1,
+      whiteSpace: "nowrap",
+      textDecoration: "none",
+      userSelect: "none",
+      cursor: "pointer",
+      transition: "background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s"
+    },
+    '.__P__-ui-btn:disabled, .__P__-ui-btn[aria-disabled="true"]': { opacity: 0.5, pointerEvents: "none" },
+    ".__P__-ui-btn[data-loading]": { opacity: 0.7 },
+    ".__P__-ui-btn--default": {
+      background: "var(--__P__-primary)",
+      color: "var(--__P__-primary-foreground)",
+      boxShadow: "0 1px 2px rgba(0,0,0,0.1)"
+    },
+    ".__P__-ui-btn--default:hover": { background: mix("--__P__-primary", 90) },
+    ".__P__-ui-btn--secondary": { background: "var(--__P__-secondary)", color: "var(--__P__-secondary-foreground)" },
+    ".__P__-ui-btn--secondary:hover": { background: mix("--__P__-secondary", 80) },
+    ".__P__-ui-btn--outline": {
+      background: "var(--__P__-background)",
+      color: "var(--__P__-foreground)",
+      borderColor: "var(--__P__-input)",
+      boxShadow: "0 1px 2px rgba(0,0,0,0.05)"
+    },
+    ".__P__-ui-btn--outline:hover, .__P__-ui-btn--ghost:hover": {
+      background: "var(--__P__-accent)",
+      color: "var(--__P__-accent-foreground)"
+    },
+    ".__P__-ui-btn--ghost": { background: "transparent", color: "var(--__P__-foreground)" },
+    ".__P__-ui-btn--destructive": {
+      background: "var(--__P__-destructive)",
+      color: "var(--__P__-destructive-foreground)"
+    },
+    ".__P__-ui-btn--destructive:hover": { background: mix("--__P__-destructive", 90) },
+    ".__P__-ui-btn--link": {
+      background: "transparent",
+      color: "var(--__P__-primary)",
+      textUnderlineOffset: "4px",
+      padding: "0 4px"
+    },
+    ".__P__-ui-btn--link:hover": { textDecoration: "underline" },
+    ".__P__-ui-btn--size-sm": { height: "32px", padding: "0 12px", fontSize: "13px", gap: "6px" },
+    ".__P__-ui-btn--size-lg": { height: "40px", padding: "0 32px" },
+    ".__P__-ui-btn--size-icon": { width: "36px", padding: 0 },
+    ".__P__-ui-btn__spinner + .__P__-ui-icon": { display: "none" }
+  }));
+  const controlBase = {
+    display: "flex",
+    width: "100%",
+    height: "36px",
+    padding: "4px 12px",
+    border: "1px solid var(--__P__-input)",
+    borderRadius: "calc(var(--__P__-radius) - 2px)",
+    background: "transparent",
+    color: "var(--__P__-foreground)",
+    fontSize: "14px",
+    lineHeight: "20px",
+    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+    outline: "none",
+    transition: "border-color 0.15s, box-shadow 0.15s"
+  };
+  const controlStates = (sel) => ({
+    [`${sel}::placeholder`]: { color: "var(--__P__-muted-foreground)", opacity: 1 },
+    [`${sel}:focus-visible`]: {
+      outline: "none",
+      borderColor: "var(--__P__-ring)",
+      boxShadow: "0 0 0 1px var(--__P__-ring)"
+    },
+    [`${sel}:disabled`]: { cursor: "not-allowed", opacity: 0.5 },
+    [`${sel}[aria-invalid="true"]`]: { borderColor: "var(--__P__-danger)" },
+    [`${sel}[aria-invalid="true"]:focus-visible`]: { boxShadow: "0 0 0 1px var(--__P__-danger)" }
+  });
+  const inputStyles = defineStyles("input", 110, css({
+    ".__P__-ui-input": controlBase,
+    ...controlStates(".__P__-ui-input"),
+    '.__P__-ui-input[type="file"]': { padding: "6px 12px", fontSize: "13px" },
+    ".__P__-ui-input::file-selector-button": {
+      border: 0,
+      background: "transparent",
+      color: "var(--__P__-foreground)",
+      fontWeight: 500,
+      marginRight: "8px"
+    }
+  }));
+  const textareaStyles = defineStyles("textarea", 120, css({
+    ".__P__-ui-textarea": {
+      ...controlBase,
+      height: "auto",
+      minHeight: "60px",
+      padding: "8px 12px",
+      resize: "vertical",
+      fontFamily: "inherit"
+    },
+    ...controlStates(".__P__-ui-textarea")
+  }));
+  const selectStyles = defineStyles("select", 130, css({
+    ".__P__-ui-select": {
+      ...controlBase,
+      appearance: "none",
+      WebkitAppearance: "none",
+      paddingRight: "32px",
+      backgroundImage: "var(--__P__-chevron)",
+      backgroundRepeat: "no-repeat",
+      backgroundPosition: "right 10px center",
+      backgroundSize: "16px",
+      cursor: "pointer",
+      textOverflow: "ellipsis",
+      // One line: a long choice ("-- Load a saved template --") wrapped onto three and spilled out of the box
+      whiteSpace: "nowrap",
+      overflow: "hidden",
+      minWidth: 0
+    },
+    ...controlStates(".__P__-ui-select"),
+    ".__P__-ui-select option": { background: "var(--__P__-popover)", color: "var(--__P__-popover-foreground)" },
+    // Customizable select (Chrome 135+): the open list is styled like a popover menu; other engines keep theirs
+    "@supports (appearance: base-select)": {
+      ".__P__-ui-select, .__P__-ui-select::picker(select)": { appearance: "base-select" },
+      ".__P__-ui-select": { display: "flex", alignItems: "center" },
+      // The shown value is the select's own content here: kept to one line, cut with an ellipsis
+      ".__P__-ui-select selectedcontent, .__P__-ui-select > button": { display: "block", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" },
+      ".__P__-ui-select::picker-icon": { display: "none" },
+      ".__P__-ui-select::picker(select)": {
+        marginBlock: "4px",
+        padding: "4px",
+        border: "1px solid var(--__P__-border)",
+        borderRadius: "var(--__P__-radius)",
+        background: "var(--__P__-popover)",
+        color: "var(--__P__-popover-foreground)",
+        boxShadow: "var(--__P__-shadow)",
+        maxHeight: "min(320px, calc(60 * var(--__P__-vh, 1vh)))",
+        overflowY: "auto",
+        scrollbarWidth: "thin"
+      },
+      ".__P__-ui-select option": {
+        display: "flex",
+        alignItems: "center",
+        gap: "8px",
+        minHeight: "32px",
+        padding: "6px 8px",
+        borderRadius: "calc(var(--__P__-radius) - 2px)",
+        background: "transparent",
+        fontSize: "14px",
+        cursor: "pointer"
+      },
+      ".__P__-ui-select option:is(:hover, :focus-visible)": { background: "var(--__P__-accent)", color: "var(--__P__-accent-foreground)", outline: "none" },
+      ".__P__-ui-select option:checked": { fontWeight: 500 },
+      ".__P__-ui-select option::checkmark": { order: 1, marginLeft: "auto", color: "var(--__P__-primary)" },
+      ".__P__-ui-select option:disabled": { opacity: 0.5, cursor: "default" }
+    }
+  }));
+  const checkboxStyles = defineStyles("checkbox", 140, css({
+    ".__P__-ui-checkbox": {
+      appearance: "none",
+      WebkitAppearance: "none",
+      flexShrink: 0,
+      width: "16px",
+      height: "16px",
+      margin: 0,
+      border: "1px solid var(--__P__-primary)",
+      borderRadius: "4px",
+      background: "transparent",
+      backgroundRepeat: "no-repeat",
+      backgroundPosition: "center",
+      backgroundSize: "12px",
+      boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+      cursor: "pointer",
+      transition: "background-color 0.15s"
+    },
+    ".__P__-ui-checkbox:checked, .__P__-ui-checkbox:indeterminate": {
+      background: "var(--__P__-primary)",
+      backgroundRepeat: "no-repeat",
+      backgroundPosition: "center",
+      backgroundSize: "12px"
+    },
+    ".__P__-ui-checkbox:checked": { backgroundImage: "var(--__P__-check)" },
+    ".__P__-ui-checkbox:indeterminate": { backgroundImage: "var(--__P__-dash)" },
+    ".__P__-ui-checkbox:disabled": { cursor: "not-allowed", opacity: 0.5 }
+  }));
+  const switchStyles = defineStyles("switch", 150, css({
+    ".__P__-ui-switch": {
+      display: "inline-flex",
+      alignItems: "center",
+      flexShrink: 0,
+      width: "36px",
+      height: "20px",
+      border: "2px solid transparent",
+      borderRadius: "9999px",
+      background: "var(--__P__-input)",
+      boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+      cursor: "pointer",
+      transition: "background-color 0.15s"
+    },
+    '.__P__-ui-switch[aria-checked="true"]': { background: "var(--__P__-primary)" },
+    ".__P__-ui-switch:disabled": { cursor: "not-allowed", opacity: 0.5 },
+    ".__P__-ui-switch__thumb": {
+      display: "block",
+      width: "16px",
+      height: "16px",
+      borderRadius: "9999px",
+      background: "var(--__P__-background)",
+      boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+      pointerEvents: "none",
+      transition: "transform 0.15s"
+    },
+    '.__P__-ui-switch[aria-checked="true"] .__P__-ui-switch__thumb': { transform: "translateX(16px)" }
+  }));
+  const track = {
+    height: "6px",
+    borderRadius: "9999px",
+    background: "linear-gradient(to right, var(--__P__-primary) var(--__P__-ui-fill, 0%), var(--__P__-secondary) var(--__P__-ui-fill, 0%))"
+  };
+  const thumb = {
+    width: "16px",
+    height: "16px",
+    border: "1px solid var(--__P__-primary)",
+    borderRadius: "9999px",
+    background: "var(--__P__-background)",
+    boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+    cursor: "pointer"
+  };
+  const sliderStyles = defineStyles("slider", 160, css({
+    ".__P__-ui-slider": { display: "flex", alignItems: "center", gap: "12px", width: "100%" },
+    ".__P__-ui-slider__input": {
+      appearance: "none",
+      WebkitAppearance: "none",
+      flex: 1,
+      width: "100%",
+      height: "16px",
+      margin: 0,
+      background: "transparent",
+      cursor: "pointer"
+    },
+    ".__P__-ui-slider__input:disabled": { opacity: 0.5, cursor: "not-allowed" },
+    ".__P__-ui-slider__input::-webkit-slider-runnable-track": track,
+    ".__P__-ui-slider__input::-webkit-slider-thumb": { ...thumb, WebkitAppearance: "none", marginTop: "-5px" },
+    ".__P__-ui-slider__input::-moz-range-track": track,
+    ".__P__-ui-slider__input::-moz-range-thumb": thumb,
+    ".__P__-ui-slider__value": {
+      minWidth: "36px",
+      textAlign: "right",
+      fontSize: "13px",
+      fontVariantNumeric: "tabular-nums",
+      color: "var(--__P__-muted-foreground)"
+    }
+  }));
+  const LAYERS = {
+    popover: 120
+  };
+  const popoverStyles = defineStyles("popover", 240, css({
+    ".__P__-ui-popover": {
+      position: "fixed",
+      zIndex: LAYERS.popover,
+      width: "288px",
+      maxWidth: "calc(100vw - 16px)",
+      maxHeight: "calc(calc(100 * var(--__P__-vh, 1vh)) - 16px)",
+      overflowY: "auto",
+      padding: "16px",
+      border: "1px solid var(--__P__-border)",
+      borderRadius: "calc(var(--__P__-radius) - 2px)",
+      background: "var(--__P__-popover)",
+      color: "var(--__P__-popover-foreground)",
+      boxShadow: "var(--__P__-shadow)",
+      outline: "none",
+      animation: "__P__-ui-pop-in 0.12s ease-out"
+    }
+  }));
+  function isDocument(root) {
+    return root.nodeType === 9;
+  }
+  function ownerDocument(root) {
+    return isDocument(root) ? root : root.ownerDocument;
+  }
+  function makeSheet(root) {
+    if (!Array.isArray(root.adoptedStyleSheets)) return null;
+    const Ctor = ownerDocument(root).defaultView?.CSSStyleSheet;
+    for (const C of [Ctor, typeof CSSStyleSheet === "undefined" ? void 0 : CSSStyleSheet]) {
+      if (!C) continue;
+      try {
+        const sheet = new C();
+        if (typeof sheet.replaceSync === "function") return sheet;
+      } catch {
+      }
+    }
+    return null;
+  }
+  function adopt(root, sheet, cssText) {
+    try {
+      sheet.replaceSync(cssText);
+      const r = root;
+      if (!r.adoptedStyleSheets.includes(sheet)) r.adoptedStyleSheets = [...r.adoptedStyleSheets, sheet];
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  function styleParent(root) {
+    return isDocument(root) ? root.head ?? root.documentElement : root;
+  }
+  function sheetWriter(root, id, mode = "adopted", onStyleElement) {
+    let sheet = null;
+    let style = null;
+    let via = "none";
+    let styleBlocked = false;
+    const writeStyle = (cssText) => {
+      const doc = ownerDocument(root);
+      if (!style) {
+        style = doc.createElement("style");
+        style.id = id;
+      }
+      if (style.textContent !== cssText) style.textContent = cssText;
+      if (!style.isConnected) styleParent(root).prepend(style);
+      return true;
+    };
+    const writeAdopted = (cssText) => {
+      if (!sheet) sheet = makeSheet(root);
+      return !!sheet && adopt(root, sheet, cssText);
+    };
+    return {
+      get via() {
+        return via;
+      },
+      write(cssText) {
+        if (mode === "style-first" && !styleBlocked) {
+          writeStyle(cssText);
+          const s = style?.sheet;
+          if (cssText.trim() && (!s || s.cssRules.length === 0) && writeAdopted(cssText)) {
+            styleBlocked = true;
+            style?.remove();
+            via = "adopted";
+            return;
+          }
+          via = "style";
+          return;
+        }
+        if (writeAdopted(cssText)) {
+          via = "adopted";
+          return;
+        }
+        writeStyle(cssText);
+        via = "style";
+      }
+    };
+  }
+  const clamp$1 = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
+  function parseHex(hex) {
+    const m = /^#?([0-9a-f]{3,8})$/i.exec(hex.trim());
+    if (!m || !m[1]) return null;
+    let h = m[1];
+    if (h.length === 3 || h.length === 4) h = [...h].map((c) => c + c).join("");
+    if (h.length !== 6 && h.length !== 8) return null;
+    const n = (i) => parseInt(h.slice(i, i + 2), 16);
+    return { r: n(0), g: n(2), b: n(4), a: h.length === 8 ? n(6) / 255 : 1 };
+  }
+  function parseColor(token) {
+    const lower = token.trim().toLowerCase();
+    if (lower === "white") return { r: 255, g: 255, b: 255, a: 1 };
+    if (lower === "black") return { r: 0, g: 0, b: 0, a: 1 };
+    if (lower.startsWith("#")) return parseHex(lower);
+    const m = /^rgba?\(\s*([\d.]+)(%?)\s*[,\s]\s*([\d.]+)(%?)\s*[,\s]\s*([\d.]+)(%?)\s*(?:[,/]\s*([\d.]+%?))?\s*\)$/.exec(lower);
+    if (!m) return null;
+    const ch = (v, pct2) => Math.round(pct2 ? parseFloat(v ?? "0") * 255 / 100 : parseFloat(v ?? "0"));
+    const alpha = m[7];
+    let a = alpha ? alpha.endsWith("%") ? parseFloat(alpha) / 100 : parseFloat(alpha) : 1;
+    if (!Number.isFinite(a)) a = 1;
+    return { r: ch(m[1], m[2]), g: ch(m[3], m[4]), b: ch(m[5], m[6]), a };
+  }
+  function luminance({ r, g, b }) {
+    const lin = (c) => {
+      const v = c / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  }
+  const hex2 = (n) => Math.round(clamp$1(n, 0, 255)).toString(16).padStart(2, "0");
+  function normalizeHex(text2) {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text2.trim());
+    if (!m || !m[1]) return null;
+    const h = m[1].length === 3 ? [...m[1]].map((c) => c + c).join("") : m[1];
+    return `#${h.toLowerCase()}`;
+  }
+  function mixHex(a, b, t2) {
+    const x = parseColor(a) ?? { r: 0, g: 0, b: 0 };
+    const y = parseColor(b) ?? { r: 0, g: 0, b: 0 };
+    return `#${hex2(x.r + (y.r - x.r) * t2)}${hex2(x.g + (y.g - x.g) * t2)}${hex2(x.b + (y.b - x.b) * t2)}`;
+  }
+  function readableOn(color) {
+    const c = parseColor(color);
+    if (!c) return "#ffffff";
+    return luminance(c) > 0.4 ? "#111111" : "#ffffff";
+  }
+  function hexToHsv(hex) {
+    const n = normalizeHex(hex) ?? "#000000";
+    const r = parseInt(n.slice(1, 3), 16) / 255;
+    const g = parseInt(n.slice(3, 5), 16) / 255;
+    const b = parseInt(n.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b);
+    const d = max - Math.min(r, g, b);
+    let h = 0;
+    if (d) h = max === r ? (g - b) / d % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    return { h: (h * 60 + 360) % 360, s: max ? d / max : 0, v: max };
+  }
+  function hsvToHex({ h, s, v }) {
+    const f = (n) => {
+      const k = (n + h / 60) % 6;
+      return Math.round((v - v * s * clamp$1(Math.min(k, 4 - k))) * 255);
+    };
+    return `#${[f(5), f(3), f(1)].map((x) => x.toString(16).padStart(2, "0")).join("")}`;
+  }
+  const PRESETS = [
+    { id: "dark", label: "Dark", bg: "#111113", surface: "#1b1b1f", text: "#e6e6ea", accent: "#3ea6ff" },
+    { id: "midnight", label: "Midnight (OLED black)", bg: "#000000", surface: "#0d0d0f", text: "#e4e4e7", accent: "#4cc2ff" },
+    { id: "dim", label: "Dim blue", bg: "#15202b", surface: "#1c2a38", text: "#e1e8ed", accent: "#1d9bf0" },
+    { id: "nord", label: "Nord", bg: "#2e3440", surface: "#3b4252", text: "#eceff4", accent: "#88c0d0" },
+    { id: "dusk", label: "Dusk (violet)", bg: "#17141f", surface: "#221d2d", text: "#ece6f5", accent: "#c084fc" },
+    { id: "forest", label: "Forest", bg: "#0f1712", surface: "#17221b", text: "#e3efe6", accent: "#4ade80" },
+    { id: "rose", label: "Rose", bg: "#1a1215", surface: "#251a1e", text: "#f3e6ea", accent: "#fb7185" },
+    { id: "coffee", label: "Coffee", bg: "#1c1714", surface: "#27201b", text: "#efe5da", accent: "#f0a35e" },
+    { id: "sepia", label: "Sepia (light)", bg: "#efe6d6", surface: "#faf5eb", text: "#3d3326", accent: "#b5651d" },
+    { id: "paper", label: "Soft light", bg: "#e9ecf0", surface: "#f6f7f9", text: "#1f2328", accent: "#0a7fd0" }
+  ];
+  const ACCENTS = {
+    blue: "#3b82f6",
+    cyan: "#06b6d4",
+    green: "#22c55e",
+    yellow: "#eab308",
+    orange: "#f97316",
+    red: "#ef4444",
+    pink: "#ec4899",
+    violet: "#8b5cf6"
+  };
+  function isDarkPalette(base) {
+    const bg = parseHex(base.bg);
+    return bg ? luminance(bg) < 0.3 : true;
+  }
+  function accentTokens(accent, muted, prefix = P) {
+    const on = readableOn(accent);
+    return {
+      [`--${prefix}-primary`]: accent,
+      [`--${prefix}-primary-foreground`]: on,
+      [`--${prefix}-ring`]: accent,
+      ...kitIconTokens(on, muted, prefix)
+    };
+  }
+  function paletteTokens(p2, prefix = P) {
+    const dark2 = isDarkPalette(p2);
+    const soft = mixHex(p2.surface, p2.text, dark2 ? 0.1 : 0.07);
+    const border = mixHex(p2.surface, p2.text, dark2 ? 0.16 : 0.13);
+    const muted = mixHex(p2.text, p2.bg, 0.38);
+    const v = (name) => `--${prefix}-${name}`;
+    return {
+      [v("background")]: p2.bg,
+      [v("foreground")]: p2.text,
+      [v("card")]: p2.surface,
+      [v("card-foreground")]: p2.text,
+      [v("popover")]: p2.surface,
+      [v("popover-foreground")]: p2.text,
+      [v("secondary")]: soft,
+      [v("secondary-foreground")]: p2.text,
+      [v("muted")]: soft,
+      [v("muted-foreground")]: muted,
+      [v("accent")]: soft,
+      [v("accent-foreground")]: p2.text,
+      [v("border")]: border,
+      [v("input")]: border,
+      ...accentTokens(p2.accent, muted, prefix)
+    };
+  }
+  const channels = /* @__PURE__ */ new WeakMap();
+  function applyTokens(node, tokens, channel = "default") {
+    const map = channels.get(node) ?? /* @__PURE__ */ new Map();
+    channels.set(node, map);
+    for (const old of map.values()) for (const name of Object.keys(old)) node.style.removeProperty(name);
+    if (tokens) map.set(channel, tokens);
+    else map.delete(channel);
+    const order = [...map.keys()].sort((a, b) => a === "palette" ? -1 : b === "palette" ? 1 : 0);
+    for (const key of order) for (const [name, value] of Object.entries(map.get(key) ?? {})) node.style.setProperty(name, value);
+  }
+  function applyPalette(node, palette, prefix = P) {
+    applyTokens(node, palette ? paletteTokens(palette, prefix) : null, "palette");
+    node.style.colorScheme = palette ? isDarkPalette(palette) ? "dark" : "light" : "";
+  }
+  function applyAccent(node, accent, muted = "#a1a1aa", prefix = P) {
+    applyTokens(node, accent ? accentTokens(accent, muted, prefix) : null, "accent");
+  }
+  function kitRootId() {
+    return `${P}-root`;
+  }
+  let host$1 = null;
+  const styledRoots = /* @__PURE__ */ new WeakSet();
+  let watching = false;
+  function hostCss() {
+    const z = getKitConfig().hostZIndex;
+    return [
+      "all: initial",
+      "display: block",
+      "position: fixed",
+      "top: 0",
+      "left: 0",
+      "width: 0",
+      "height: 0",
+      "overflow: visible",
+      `z-index: ${z}`,
+      // all: initial resets the font to the browser's serif default; inline !important beats :host rules
+      `font: 400 14px/1.5 var(--${P}-font, system-ui, sans-serif)`,
+      `color: var(--${P}-foreground, #fafafa)`
+    ].map((rule) => `${rule} !important`).join("; ");
+  }
+  function createHost() {
+    const node = document.createElement("div");
+    node.id = kitRootId();
+    node.style.cssText = hostCss();
+    return node;
+  }
+  const REPLACED = /* @__PURE__ */ new Set(["VIDEO", "IMG", "CANVAS", "IFRAME", "EMBED", "OBJECT", "AUDIO"]);
+  function fullscreenElement$1() {
+    const doc = document;
+    const fs = doc.fullscreenElement ?? doc.webkitFullscreenElement ?? null;
+    return fs && !REPLACED.has(fs.tagName) ? fs : null;
+  }
+  function hostParent() {
+    const config2 = getKitConfig();
+    if (config2.followFullscreen) {
+      const fs = fullscreenElement$1();
+      if (fs) return fs;
+    }
+    return config2.container?.() ?? document.documentElement;
+  }
+  function placeHost$1() {
+    if (!host$1) return;
+    const parent = hostParent();
+    if (host$1.parentNode !== parent) parent.appendChild(host$1);
+  }
+  function updateKeyboardInset() {
+    const vv = window.visualViewport;
+    const target = activeHost();
+    if (!target || !vv) return;
+    const inset2 = Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop));
+    target.style.setProperty(`--${P}-kb`, `${inset2}px`);
+  }
+  function activeHost() {
+    const own = getKitConfig().root;
+    return own ? own().host : host$1;
+  }
+  function watchPage() {
+    if (watching) return;
+    watching = true;
+    document.addEventListener("fullscreenchange", placeHost$1);
+    document.addEventListener("webkitfullscreenchange", placeHost$1);
+    window.visualViewport?.addEventListener("resize", updateKeyboardInset);
+    window.visualViewport?.addEventListener("scroll", updateKeyboardInset);
+  }
+  function mountKitStyles(root) {
+    useStyles(...CORE_STYLES);
+    if (styledRoots.has(root)) return root;
+    styledRoots.add(root);
+    const writer2 = sheetWriter(root, `${P}-kit-shadow-styles`);
+    addStyleTarget({ update: () => writer2.write(usedCss()) });
+    return root;
+  }
+  function getKitRoot() {
+    const own = getKitConfig().root;
+    if (own) {
+      const root2 = mountKitStyles(own());
+      watchPage();
+      updateKeyboardInset();
+      return root2;
+    }
+    const current = document.getElementById(kitRootId());
+    if (current && current !== host$1 && current.shadowRoot) host$1 = current;
+    else if (current && current !== host$1) current.remove();
+    if (!host$1) host$1 = createHost();
+    placeHost$1();
+    watchPage();
+    const root = host$1.shadowRoot ?? host$1.attachShadow({ mode: "open" });
+    mountKitStyles(root);
+    applyHostState();
+    updateKeyboardInset();
+    return root;
+  }
+  function applyHostState() {
+    const node = activeHost();
+    if (!node) return;
+    delete node.dataset["theme"];
+    delete node.dataset["accent"];
+  }
+  function portal(element) {
+    getKitRoot().appendChild(element);
+    return element;
+  }
+  const FOCUSABLE = [
+    "a[href]",
+    "button:not([disabled])",
+    'input:not([disabled]):not([type="hidden"])',
+    "select:not([disabled])",
+    "textarea:not([disabled])",
+    '[tabindex]:not([tabindex="-1"])'
+  ].join(",");
+  function getFocusable(container) {
+    return Array.from(container.querySelectorAll(FOCUSABLE)).filter(
+      (node) => node.getClientRects().length > 0 && !node.closest("[inert]")
+    );
+  }
+  const stack = [];
+  let listening = false;
+  function top() {
+    return stack[stack.length - 1];
+  }
+  function onKeyDown(event) {
+    const layer = top();
+    if (!layer || event.key !== "Escape" || layer.escape === false) return;
+    event.stopPropagation();
+    event.preventDefault();
+    layer.onDismiss("escape");
+  }
+  function onOutside(event) {
+    const layer = top();
+    if (!layer || layer.outside === false) return;
+    if ((layer.outsideEvent ?? "pointerdown") !== event.type) return;
+    const path = event.composedPath();
+    const inside = [layer.element, ...layer.ignore ?? []].some((node) => node && path.includes(node));
+    const exempt = path.some((node) => node instanceof Element && node.hasAttribute(`data-${P}-dismiss-ignore`));
+    if (!inside && !exempt) layer.onDismiss("outside");
+  }
+  function dismissable(element, options) {
+    const layer = { element, ...options };
+    stack.push(layer);
+    if (!listening) {
+      document.addEventListener("keydown", onKeyDown, true);
+      document.addEventListener("pointerdown", onOutside, true);
+      document.addEventListener("click", onOutside, true);
+      listening = true;
+    }
+    return () => {
+      const index = stack.indexOf(layer);
+      if (index >= 0) stack.splice(index, 1);
+      if (!stack.length && listening) {
+        document.removeEventListener("keydown", onKeyDown, true);
+        document.removeEventListener("pointerdown", onOutside, true);
+        document.removeEventListener("click", onOutside, true);
+        listening = false;
+      }
+    };
+  }
+  const OPPOSITE = { top: "bottom", bottom: "top", left: "right", right: "left" };
+  function computePosition(anchor, floating, { side = "bottom", align = "center", offset = 6, padding = 8 } = {}) {
+    const a = anchor instanceof Element ? anchor.getBoundingClientRect() : anchor;
+    const w = floating.offsetWidth;
+    const h = floating.offsetHeight;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const room = {
+      top: a.top - padding,
+      bottom: vh - a.bottom - padding,
+      left: a.left - padding,
+      right: vw - a.right - padding
+    };
+    const need = side === "top" || side === "bottom" ? h + offset : w + offset;
+    const finalSide = room[side] < need && room[OPPOSITE[side]] > room[side] ? OPPOSITE[side] : side;
+    const alignAxis = (start2, size, length2) => align === "start" ? start2 : align === "end" ? start2 + size - length2 : start2 + (size - length2) / 2;
+    let x;
+    let y;
+    if (finalSide === "top" || finalSide === "bottom") {
+      y = finalSide === "top" ? a.top - offset - h : a.bottom + offset;
+      x = alignAxis(a.left, a.width, w);
+    } else {
+      x = finalSide === "left" ? a.left - offset - w : a.right + offset;
+      y = alignAxis(a.top, a.height, h);
+    }
+    const clamp2 = (value, size, max) => Math.max(padding, Math.min(value, max - size - padding));
+    return { x: clamp2(x, w, vw), y: clamp2(y, h, vh), side: finalSide };
+  }
+  function autoPosition(anchor, floating, options = {}) {
+    let frame2 = 0;
+    const update = () => {
+      frame2 = 0;
+      const { x, y, side } = computePosition(anchor, floating, options);
+      Object.assign(floating.style, { position: "fixed", left: `${x}px`, top: `${y}px` });
+      floating.dataset["side"] = side;
+    };
+    const schedule = () => {
+      if (!frame2) frame2 = requestAnimationFrame(update);
+    };
+    update();
+    window.addEventListener("scroll", schedule, true);
+    window.addEventListener("resize", schedule);
+    return () => {
+      if (frame2) cancelAnimationFrame(frame2);
+      window.removeEventListener("scroll", schedule, true);
+      window.removeEventListener("resize", schedule);
+    };
+  }
+  const hooks = /* @__PURE__ */ new WeakMap();
+  function setValueHook(node, hook) {
+    hooks.set(node, hook);
+  }
+  function button$2(options = {}) {
+    useStyles(buttonStyles);
+    const { variant = "default", size = "default" } = options;
+    const className = cx(`${P}-ui-btn`, `${P}-ui-btn--${variant}`, `${P}-ui-btn--size-${size}`, options.className);
+    let btn;
+    if ("href" in options && options.href !== void 0) {
+      const link = el$2("a", { href: options.href, className });
+      if (options.target) link.target = options.target;
+      if (options.target === "_blank") link.rel = "noopener noreferrer";
+      if (options.download) link.setAttribute("download", options.download === true ? "" : options.download);
+      if (options.disabled) link.setAttribute("aria-disabled", "true");
+      btn = link;
+    } else {
+      const o = options;
+      btn = el$2("button", { type: o.type ?? "button", className, disabled: !!o.disabled });
+    }
+    if (options.id) btn.id = options.id;
+    if (options.title) btn.title = options.title;
+    if (options.ariaLabel) btn.setAttribute("aria-label", options.ariaLabel);
+    if (options.onClick) btn.addEventListener("click", options.onClick);
+    if (options.icon) btn.append(typeof options.icon === "string" ? kitIcon(options.icon) : options.icon);
+    if (options.label) btn.append(el$2("span", { textContent: options.label }));
+    if (options.iconRight) btn.append(kitIcon(options.iconRight));
+    if (btn instanceof HTMLButtonElement && options.loading) setButtonLoading(btn, true);
+    return btn;
+  }
+  function setButtonLoading(btn, loading) {
+    const spinner = btn.querySelector(`:scope > .${P}-ui-btn__spinner`);
+    if (!spinner) {
+      btn.dataset["wasDisabled"] = String(btn.disabled);
+      btn.prepend(kitIcon("loader-circle", `${P}-ui-spin ${P}-ui-btn__spinner`));
+      btn.disabled = true;
+    }
+    btn.toggleAttribute("data-loading", loading);
+    btn.setAttribute("aria-busy", String(loading));
+  }
+  function applyControlOptions(node, o) {
+    if (o.id) node.id = o.id;
+    if (o.name) node.name = o.name;
+    if (o.value !== void 0) node.value = o.value;
+    if (o.disabled) node.disabled = true;
+    if (o.required) node.required = true;
+    if (o.readOnly && !(node instanceof HTMLSelectElement)) node.readOnly = true;
+    if (o.placeholder && !(node instanceof HTMLSelectElement)) node.placeholder = o.placeholder;
+    if (o.invalid) node.setAttribute("aria-invalid", "true");
+    if (o.ariaLabel) node.setAttribute("aria-label", o.ariaLabel);
+    if (o.key) node.dataset["key"] = o.key;
+    if (o.onInput) node.addEventListener("input", (e) => o.onInput(node.value, e));
+    if (o.onChange) node.addEventListener("change", (e) => o.onChange(node.value, e));
+  }
+  function input(options = {}) {
+    useStyles(inputStyles);
+    const node = el$2("input", { type: options.type ?? "text", className: cx(`${P}-ui-input`, options.className) });
+    if (options.min !== void 0) node.min = String(options.min);
+    if (options.max !== void 0) node.max = String(options.max);
+    if (options.step !== void 0) node.step = String(options.step);
+    if (options.autocomplete) node.autocomplete = options.autocomplete;
+    applyControlOptions(node, options);
+    return node;
+  }
+  function textarea(options = {}) {
+    useStyles(inputStyles, textareaStyles);
+    const node = el$2("textarea", { className: cx(`${P}-ui-textarea`, options.className), rows: options.rows ?? 3 });
+    if (options.resize) node.style.resize = options.resize;
+    applyControlOptions(node, options);
+    return node;
+  }
+  function select(options) {
+    useStyles(inputStyles, selectStyles);
+    const node = el$2(
+      "select",
+      { className: cx(`${P}-ui-select`, options.className) },
+      options.options.map((opt) => {
+        const o = typeof opt === "string" ? { value: opt } : opt;
+        return el$2("option", { value: o.value, textContent: o.label ?? o.value, disabled: !!o.disabled });
+      })
+    );
+    applyControlOptions(node, options);
+    return node;
+  }
+  const comboboxStyles = defineStyles(
+    "combobox",
+    135,
+    String.raw`
+.__P__-ui-combobox { display: inline-flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-width: 0; height: 36px;
+  padding: 0 10px 0 12px; border: 1px solid var(--__P__-input); border-radius: var(--__P__-radius); background: transparent; color: var(--__P__-foreground);
+  font-size: 14px; text-align: left; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.__P__-ui-combobox:hover { border-color: color-mix(in srgb, var(--__P__-foreground) 25%, var(--__P__-input)); }
+.__P__-ui-combobox:disabled { opacity: .5; cursor: not-allowed; }
+.__P__-ui-combobox[aria-expanded="true"] { border-color: var(--__P__-ring); }
+.__P__-ui-combobox__value { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.__P__-ui-combobox__value--placeholder { color: var(--__P__-muted-foreground); }
+.__P__-ui-combobox__chevron { opacity: .6; }
+.__P__-ui-popover.__P__-ui-combobox__popover { display: flex; flex-direction: column; gap: 4px; width: auto; max-width: min(360px, calc(100vw - 16px)); padding: 4px; }
+.__P__-ui-input.__P__-ui-combobox__search { height: 32px; }
+.__P__-ui-combobox__list { list-style: none; margin: 0; padding: 0; max-height: min(280px, calc(45 * var(--__P__-vh, 1vh))); overflow-y: auto; overscroll-behavior: contain; }
+.__P__-ui-combobox__option { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: calc(var(--__P__-radius) - 2px); font-size: 13px; cursor: pointer; user-select: none; }
+.__P__-ui-combobox__option[data-active] { background: var(--__P__-accent); color: var(--__P__-accent-foreground); }
+.__P__-ui-combobox__option[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.__P__-ui-combobox__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.__P__-ui-combobox__hint { flex: none; font-size: 12px; color: var(--__P__-muted-foreground); }
+.__P__-ui-combobox__check { width: 14px; height: 14px; flex: none; }
+.__P__-ui-combobox__empty { padding: 16px 8px; text-align: center; font-size: 13px; color: var(--__P__-muted-foreground); }
+.__P__-ui-combobox__empty[hidden] { display: none; }
+`
+  );
+  function popover(options) {
+    useStyles(popoverStyles);
+    const { trigger } = options;
+    const element = el$2("div", { id: uid(`${P}-ui-popover`), className: cx(`${P}-ui-popover`, options.className) });
+    element.setAttribute("role", "dialog");
+    element.tabIndex = -1;
+    if (options.ariaLabel) element.setAttribute("aria-label", options.ariaLabel);
+    trigger.setAttribute("aria-haspopup", "dialog");
+    trigger.setAttribute("aria-expanded", "false");
+    trigger.setAttribute("aria-controls", element.id);
+    let rendered = false;
+    let cleanup = [];
+    const close2 = (restoreFocus = true) => {
+      if (!cleanup.length) return;
+      cleanup.forEach((fn) => fn());
+      cleanup = [];
+      element.remove();
+      trigger.setAttribute("aria-expanded", "false");
+      if (restoreFocus) trigger.focus({ preventScroll: true });
+      options.onOpenChange?.(false);
+    };
+    const open2 = () => {
+      if (cleanup.length) return;
+      if (!rendered) {
+        element.append(...resolveContent(options.content).filter((c) => !!c));
+        rendered = true;
+      }
+      portal(element);
+      trigger.setAttribute("aria-expanded", "true");
+      cleanup.push(
+        autoPosition(trigger, element, { side: "bottom", align: "center", ...options }),
+        dismissable(element, {
+          ignore: [trigger],
+          onDismiss: (reason) => close2(reason === "escape")
+        })
+      );
+      requestAnimationFrame(() => (getFocusable(element)[0] ?? element).focus({ preventScroll: true }));
+      options.onOpenChange?.(true);
+    };
+    const toggle = () => cleanup.length ? close2() : open2();
+    trigger.addEventListener("click", toggle);
+    return { open: open2, close: () => close2(), toggle, isOpen: () => cleanup.length > 0, element };
+  }
+  function foldText(value) {
+    return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  }
+  function filterOptions(options, query) {
+    const words = foldText(query).split(/\s+/).filter(Boolean);
+    if (!words.length) return [...options];
+    const scored = [];
+    options.forEach((option, index) => {
+      const label = foldText(text(option.label));
+      const hay = `${label} ${foldText(option.value)} ${foldText(text(option.hint))} ${foldText(option.keywords ?? "")}`;
+      if (!words.every((w) => hay.includes(w))) return;
+      const first = words[0] ?? "";
+      scored.push({ option, rank: label.startsWith(first) ? 0 : label.includes(first) ? 1 : 2, index });
+    });
+    return scored.sort((a, b) => a.rank - b.rank || a.index - b.index).map((s) => s.option);
+  }
+  const setters$1 = /* @__PURE__ */ new WeakMap();
+  function getComboboxValue(trigger) {
+    return trigger.dataset["value"] ?? "";
+  }
+  function combobox(options) {
+    useStyles(inputStyles, popoverStyles, comboboxStyles);
+    const listId = uid(`${P}-ui-combobox`);
+    const valueText = el$2("span", { className: `${P}-ui-combobox__value` });
+    const trigger = el$2("button", { type: "button", className: cx(`${P}-ui-combobox`, options.className), disabled: !!options.disabled }, [
+      valueText,
+      kitIcon("chevrons-up-down", `${P}-ui-combobox__chevron`)
+    ]);
+    trigger.setAttribute("aria-label", text(options.ariaLabel));
+    if (options.id) trigger.id = options.id;
+    if (options.key) trigger.dataset["key"] = options.key;
+    const search = el$2("input", { type: "text", className: `${P}-ui-input ${P}-ui-combobox__search`, autocomplete: "off", spellcheck: false });
+    search.setAttribute("role", "combobox");
+    search.setAttribute("aria-autocomplete", "list");
+    search.setAttribute("aria-expanded", "true");
+    search.setAttribute("aria-controls", listId);
+    search.placeholder = text(options.searchPlaceholder ?? kitString("search"));
+    search.setAttribute("aria-label", search.placeholder);
+    const list = el$2("ul", { id: listId, className: `${P}-ui-combobox__list` });
+    list.setAttribute("role", "listbox");
+    list.setAttribute("aria-label", text(options.ariaLabel));
+    const empty = el$2("div", { className: `${P}-ui-combobox__empty`, textContent: text(options.emptyText ?? kitString("noResults")) });
+    let current = null;
+    let shown2 = [];
+    let active2 = -1;
+    const show = (value) => {
+      const option = value === null ? void 0 : options.options.find((o) => o.value === value);
+      current = option ? option.value : null;
+      trigger.dataset["value"] = current ?? "";
+      valueText.textContent = option ? text(option.label) : text(options.placeholder);
+      valueText.classList.toggle(`${P}-ui-combobox__value--placeholder`, !option);
+    };
+    setters$1.set(trigger, show);
+    setValueHook(trigger, { get: () => current ?? "", set: (v) => show(v || null) });
+    const setActive = (index, scroll = true) => {
+      const items = list.children;
+      if (active2 >= 0) items[active2]?.removeAttribute("data-active");
+      active2 = index;
+      const item = items[index];
+      if (!item) {
+        search.removeAttribute("aria-activedescendant");
+        return;
+      }
+      item.setAttribute("data-active", "");
+      search.setAttribute("aria-activedescendant", item.id);
+      if (scroll && typeof item.scrollIntoView === "function") item.scrollIntoView({ block: "nearest" });
+    };
+    const choose = (option) => {
+      if (option.disabled) return;
+      const changed2 = option.value !== current;
+      show(option.value);
+      pop.close();
+      if (changed2) options.onChange?.(option.value);
+    };
+    const render = () => {
+      shown2 = filterOptions(options.options, search.value);
+      list.replaceChildren(
+        ...shown2.map((option, i) => {
+          const item = el$2("li", { id: `${listId}-${i}`, className: `${P}-ui-combobox__option` }, [
+            el$2("span", { className: `${P}-ui-combobox__label`, textContent: text(option.label) }),
+            option.hint ? el$2("span", { className: `${P}-ui-combobox__hint`, textContent: text(option.hint) }) : null,
+            option.value === current ? kitIcon("check", `${P}-ui-combobox__check`) : null
+          ]);
+          item.setAttribute("role", "option");
+          item.setAttribute("aria-selected", String(option.value === current));
+          if (option.disabled) item.setAttribute("aria-disabled", "true");
+          item.addEventListener("pointerdown", (e) => e.preventDefault());
+          item.addEventListener("click", () => choose(option));
+          item.addEventListener("pointermove", () => active2 !== i && setActive(i, false));
+          return item;
+        })
+      );
+      empty.hidden = shown2.length > 0;
+      const selected = shown2.findIndex((o) => o.value === current);
+      active2 = -1;
+      setActive(search.value ? shown2.findIndex((o) => !o.disabled) : Math.max(0, selected));
+    };
+    search.addEventListener("input", render);
+    search.addEventListener("keydown", (event) => {
+      const enabled = (from, dir) => {
+        for (let i = from; i >= 0 && i < shown2.length; i += dir) if (!shown2[i]?.disabled) return i;
+        return -1;
+      };
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const dir = event.key === "ArrowDown" ? 1 : -1;
+        const next = enabled(active2 + dir, dir);
+        if (next >= 0) setActive(next);
+      } else if (event.key === "PageDown" || event.key === "PageUp") {
+        event.preventDefault();
+        const dir = event.key === "PageDown" ? 1 : -1;
+        const next = enabled(Math.min(shown2.length - 1, Math.max(0, active2 + dir * 8)), dir);
+        if (next >= 0) setActive(next);
+      } else if (event.key === "Enter") {
+        event.preventDefault();
+        const option = shown2[active2];
+        if (option) choose(option);
+      } else if (event.key === "Tab") {
+        pop.close();
+      }
+    });
+    const pop = popover({
+      trigger,
+      ariaLabel: text(options.ariaLabel),
+      className: `${P}-ui-combobox__popover`,
+      side: "bottom",
+      align: "start",
+      content: () => [search, list, empty],
+      onOpenChange: (open2) => {
+        trigger.setAttribute("aria-expanded", String(open2));
+        if (!open2) return;
+        pop.element.style.minWidth = `${Math.max(220, trigger.offsetWidth)}px`;
+        search.value = "";
+        render();
+      }
+    });
+    trigger.setAttribute("aria-haspopup", "listbox");
+    trigger.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        pop.open();
+      } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey && event.key !== " ") {
+        event.preventDefault();
+        pop.open();
+        search.value = event.key;
+        render();
+      }
+    });
+    show(options.value ?? null);
+    return trigger;
+  }
+  function checkbox(options = {}) {
+    useStyles(checkboxStyles);
+    const node = el$2("input", {
+      type: "checkbox",
+      className: cx(`${P}-ui-checkbox`, options.className),
+      checked: !!options.checked,
+      disabled: !!options.disabled
+    });
+    node.indeterminate = !!options.indeterminate;
+    if (options.id) node.id = options.id;
+    if (options.name) node.name = options.name;
+    if (options.ariaLabel) node.setAttribute("aria-label", options.ariaLabel);
+    if (options.onChange) node.addEventListener("change", (e) => options.onChange(node.checked, e));
+    return node;
+  }
+  function switchControl(options = {}) {
+    useStyles(switchStyles);
+    const node = el$2(
+      "button",
+      { type: "button", className: cx(`${P}-ui-switch`, options.className), disabled: !!options.disabled },
+      [el$2("span", { className: `${P}-ui-switch__thumb` })]
+    );
+    node.setAttribute("role", "switch");
+    if (options.id) node.id = options.id;
+    if (options.ariaLabel) node.setAttribute("aria-label", options.ariaLabel);
+    setSwitch(node, !!options.checked);
+    if (options.key) node.dataset["key"] = options.key;
+    setValueHook(node, { get: () => String(isSwitchOn(node)), set: (v) => setSwitch(node, v === "true") });
+    node.addEventListener("click", () => {
+      setSwitch(node, !isSwitchOn(node));
+      options.onChange?.(isSwitchOn(node));
+    });
+    return node;
+  }
+  function isSwitchOn(node) {
+    return node.getAttribute("aria-checked") === "true";
+  }
+  function setSwitch(node, checked) {
+    node.setAttribute("aria-checked", String(checked));
+    node.dataset["state"] = checked ? "checked" : "unchecked";
+  }
+  const syncers = /* @__PURE__ */ new WeakMap();
+  const rangeOf = (node) => node instanceof HTMLInputElement ? node : node.querySelector(`.${P}-ui-slider__input`);
+  function slider(options = {}) {
+    useStyles(sliderStyles);
+    const { min = 0, max = 100, step = 1 } = options;
+    const range = el$2("input", { type: "range", className: `${P}-ui-slider__input`, disabled: !!options.disabled });
+    range.min = String(min);
+    range.max = String(max);
+    range.step = String(step);
+    range.value = String(options.value ?? min);
+    if (options.id) range.id = options.id;
+    if (options.ariaLabel) range.setAttribute("aria-label", options.ariaLabel);
+    const format2 = typeof options.showValue === "function" ? options.showValue : (v) => String(v);
+    const output = options.showValue ? el$2("output", { className: `${P}-ui-slider__value` }) : null;
+    const sync = () => {
+      const value = Number(range.value);
+      range.style.setProperty(`--${P}-ui-fill`, `${(value - min) / (max - min || 1) * 100}%`);
+      if (output) output.textContent = format2(value);
+    };
+    syncers.set(range, sync);
+    range.addEventListener("input", () => {
+      sync();
+      options.onInput?.(Number(range.value));
+    });
+    if (options.onChange) range.addEventListener("change", () => options.onChange(Number(range.value)));
+    sync();
+    return el$2("div", { className: cx(`${P}-ui-slider`, options.className) }, [range, output]);
+  }
+  function setSliderValue(node, value) {
+    const range = rangeOf(node);
+    if (!range) return;
+    range.value = String(value);
+    syncers.get(range)?.();
+  }
+  const tilesStyles = defineStyles(
+    "tiles",
+    400,
+    String.raw`
+.__P__-ui-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--__P__-tile-min, 104px), 1fr)); gap: 6px; width: 100%; }
+.__P__-ui-tile { display: flex; flex-direction: column; align-items: stretch; gap: 5px; padding: 6px; border-radius: calc(var(--__P__-radius) + 2px); cursor: pointer;
+  border: 1px solid var(--__P__-border); background: var(--__P__-card); color: var(--__P__-foreground); font: 500 11px/1.25 var(--__P__-font); text-align: left;
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+.__P__-ui-tile:hover { border-color: color-mix(in srgb, var(--__P__-foreground) 30%, var(--__P__-border)); }
+.__P__-ui-tile:active { transform: scale(.97); }
+.__P__-ui-tile[aria-checked="true"] { border-color: var(--__P__-primary); box-shadow: 0 0 0 1px var(--__P__-primary); }
+.__P__-ui-tile:disabled { opacity: .5; cursor: not-allowed; }
+.__P__-ui-tile:focus-visible { outline: 2px solid var(--__P__-ring); outline-offset: 2px; }
+.__P__-ui-tile__sample { display: grid; place-items: center; height: var(--__P__-tile-sample, 38px); border-radius: var(--__P__-radius); overflow: hidden; background: var(--__P__-muted); }
+.__P__-ui-tile__sample > svg { max-width: 100%; max-height: 100%; }
+.__P__-ui-tile__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.__P__-ui-tile__hint { color: var(--__P__-muted-foreground); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+`
+  );
+  const swatchStyles = defineStyles(
+    "swatches",
+    420,
+    String.raw`
+.__P__-ui-sw { display: block; width: 100%; height: 100%; }
+.__P__-ui-sw-dot { display: block; width: 18px; height: 18px; border-radius: 999px; box-shadow: 0 0 0 2px rgba(255,255,255,.18), 0 1px 3px rgba(0,0,0,.3); }
+.__P__-ui-sw-dot--none { background: transparent; border: 1.5px dashed var(--__P__-muted-foreground); box-shadow: none; }
+.__P__-ui-sw-text { font-size: 18px; line-height: 1; color: var(--__P__-muted-foreground); }
+.__P__-ui-sw-corner { display: block; width: 26px; height: 26px; background: var(--__P__-primary); opacity: .85; }
+.__P__-ui-sw-backdrop { display: grid; place-items: center; color: var(--__P__-t-text); }
+.__P__-ui-sw-backdrop .__P__-ui-icon { width: 18px; height: 18px; opacity: .7; }
+.__P__-ui-sw-font { font-size: 17px; line-height: 1; color: var(--__P__-foreground); }
+`
+  );
+  const colorPickerStyles = defineStyles(
+    "color-picker",
+    440,
+    String.raw`
+.__P__-ui-cp-trigger { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 4px; border: 1px solid var(--__P__-border); border-radius: var(--__P__-radius);
+  background: var(--__P__-card); color: var(--__P__-foreground); font: 500 12px/1 ui-monospace, SFMono-Regular, Consolas, monospace; cursor: pointer; transition: border-color .15s; }
+.__P__-ui-cp-trigger:hover, .__P__-ui-cp-trigger[aria-expanded="true"] { border-color: var(--__P__-ring); }
+.__P__-ui-cp-trigger:focus-visible { outline: 2px solid var(--__P__-ring); outline-offset: 2px; }
+.__P__-ui-cp-chip { width: 24px; height: 24px; border-radius: calc(var(--__P__-radius) - 2px); box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.__P__-ui-popover.__P__-ui-cp { width: 248px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.__P__-ui-cp-sv { position: relative; height: 150px; border-radius: calc(var(--__P__-radius) - 2px); cursor: crosshair; touch-action: none;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--__P__-cp-hue, red)); }
+.__P__-ui-cp-hue { position: relative; height: 12px; border-radius: 999px; cursor: pointer; touch-action: none; margin: 0 6px;
+  background: linear-gradient(to right, #f00, #ff0 17%, #0f0 33%, #0ff 50%, #00f 67%, #f0f 83%, #f00); }
+.__P__-ui-cp-thumb { position: absolute; width: 16px; height: 16px; border-radius: 999px; transform: translate(-50%, -50%); top: 50%;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.35); outline: none; }
+.__P__-ui-cp-thumb:focus-visible { box-shadow: 0 0 0 1px rgba(0,0,0,.35), 0 0 0 4px var(--__P__-ring); }
+.__P__-ui-cp-row { display: flex; align-items: center; gap: 8px; }
+.__P__-ui-cp-preview { flex: none; width: 32px; height: 32px; border-radius: var(--__P__-radius); box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); }
+.__P__-ui-input.__P__-ui-cp-hex { flex: 1 1 auto; min-width: 0; height: 32px; font-family: ui-monospace, SFMono-Regular, Consolas, monospace; text-transform: lowercase; }
+.__P__-ui-cp-swatches { display: grid; grid-template-columns: repeat(9, 1fr); gap: 5px; border-top: 1px solid var(--__P__-border); padding-top: 10px; }
+.__P__-ui-cp-swatch { aspect-ratio: 1; border: 0; border-radius: 999px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(127,127,127,.35); transition: transform .12s; }
+.__P__-ui-cp-swatch:hover { transform: scale(1.15); }
+.__P__-ui-cp-swatch:focus-visible { outline: 2px solid var(--__P__-ring); outline-offset: 2px; }
+`
+  );
+  const schematicStyles = defineStyles(
+    "schematic",
+    450,
+    String.raw`
+.__P__-ui-schem { display: block; width: 100%; height: 100%; overflow: visible; }
+.__P__-ui-schem__dim { fill: none; stroke: var(--__P__-muted-foreground); stroke-width: 1.2; }
+.__P__-ui-schem__ink { fill: none; stroke: var(--__P__-foreground); stroke-width: 1.6; stroke-linecap: round; }
+.__P__-ui-schem__solid { fill: var(--__P__-foreground); stroke: none; }
+.__P__-ui-schem__soft { fill: color-mix(in srgb, var(--__P__-primary) 28%, transparent); stroke: none; }
+.__P__-ui-schem__accent { fill: var(--__P__-primary); stroke: none; }
+text.__P__-ui-schem__dim, text.__P__-ui-schem__ink, text.__P__-ui-schem__solid { stroke: none; fill: var(--__P__-foreground); font: 600 9px/1 var(--__P__-font); }
+text.__P__-ui-schem__dim { fill: var(--__P__-muted-foreground); }
+`
+  );
+  const tileValue = (tile) => tile.getAttribute("data-value") ?? "";
+  function tilesOf(group) {
+    return Array.from(group.querySelectorAll(`:scope > .${P}-ui-tile`));
+  }
+  function setTilesValue(group, value) {
+    for (const tile of tilesOf(group)) {
+      const on = tileValue(tile) === value;
+      tile.setAttribute("aria-checked", String(on));
+      tile.tabIndex = on ? 0 : -1;
+    }
+    group.dataset["value"] = value;
+  }
+  function getTilesValue(group) {
+    return group.dataset["value"] ?? "";
+  }
+  function optionTiles(options) {
+    useStyles(tilesStyles);
+    const group = el$2("div", { className: cx(`${P}-ui-tiles`, options.className) });
+    group.setAttribute("role", "radiogroup");
+    group.setAttribute("aria-label", text(options.ariaLabel));
+    if (options.key) group.dataset["key"] = options.key;
+    if (options.minWidth) group.style.setProperty(`--${P}-tile-min`, `${options.minWidth}px`);
+    if (options.sampleHeight) group.style.setProperty(`--${P}-tile-sample`, `${options.sampleHeight}px`);
+    const choose = (tile, focus) => {
+      const value = tileValue(tile);
+      if (value === getTilesValue(group)) return;
+      setTilesValue(group, value);
+      if (focus) tile.focus();
+      options.onChange?.(value);
+    };
+    for (const o of options.options) {
+      const label = text(o.label);
+      const sample = o.preview?.(o.value);
+      const tile = el$2("button", { type: "button", className: `${P}-ui-tile`, title: label, disabled: !!o.disabled }, [
+        sample ? el$2("span", { className: `${P}-ui-tile__sample` }, [sample]) : null,
+        el$2("span", { className: `${P}-ui-tile__label`, textContent: label }),
+        o.hint ? el$2("span", { className: `${P}-ui-tile__hint`, textContent: text(o.hint) }) : null
+      ]);
+      tile.setAttribute("role", "radio");
+      tile.setAttribute("data-value", o.value);
+      tile.addEventListener("click", () => choose(tile, false));
+      group.append(tile);
+    }
+    group.addEventListener("keydown", (event) => {
+      const tiles2 = tilesOf(group).filter((t2) => !t2.disabled);
+      const current = tiles2.indexOf(event.target);
+      if (current < 0) return;
+      const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+      let next = -1;
+      if (event.key in step) next = (current + (step[event.key] ?? 0) + tiles2.length) % tiles2.length;
+      else if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = tiles2.length - 1;
+      const target = tiles2[next];
+      if (!target) return;
+      event.preventDefault();
+      choose(target, true);
+    });
+    setTilesValue(group, options.value);
+    setValueHook(group, { get: () => getTilesValue(group), set: (v) => setTilesValue(group, v) });
+    const tiles = tilesOf(group);
+    if (!tiles.some((t2) => t2.tabIndex === 0) && tiles[0]) tiles[0].tabIndex = 0;
+    return group;
+  }
+  function splitSwatch(light2, dark2) {
+    useStyles(swatchStyles);
+    const node = el$2("span", { className: `${P}-ui-sw` });
+    node.style.background = `linear-gradient(135deg, ${light2} 0 50%, ${dark2} 50%)`;
+    return node;
+  }
+  function colorDot(color) {
+    useStyles(swatchStyles);
+    const node = el$2("span", { className: `${P}-ui-sw-dot` });
+    if (color) node.style.background = color;
+    else node.classList.add(`${P}-ui-sw-dot--none`);
+    return node;
+  }
+  const clamp = (n, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, n));
+  function dragArea(area, fn) {
+    area.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      try {
+        area.setPointerCapture(event.pointerId);
+      } catch {
+      }
+      const at = (e) => {
+        const r = area.getBoundingClientRect();
+        fn(clamp((e.clientX - r.left) / (r.width || 1)), clamp((e.clientY - r.top) / (r.height || 1)));
+      };
+      at(event);
+      area.querySelector("[role=slider]")?.focus({ preventScroll: true });
+      const up = () => {
+        area.removeEventListener("pointermove", at);
+        area.removeEventListener("pointerup", up);
+        area.removeEventListener("pointercancel", up);
+      };
+      area.addEventListener("pointermove", at);
+      area.addEventListener("pointerup", up);
+      area.addEventListener("pointercancel", up);
+    });
+  }
+  const setters = /* @__PURE__ */ new WeakMap();
+  function setColorPickerValue(trigger, hex) {
+    const n = normalizeHex(hex);
+    if (n) setters.get(trigger)?.(n);
+  }
+  function colorPicker(options) {
+    useStyles(colorPickerStyles);
+    let hex = normalizeHex(options.value) ?? "#000000";
+    let hsv = hexToHsv(hex);
+    let opened = hex;
+    const chip = el$2("span", { className: `${P}-ui-cp-chip` });
+    const code2 = el$2("span", { className: `${P}-ui-cp-code` });
+    const trigger = el$2("button", { type: "button", className: cx(`${P}-ui-cp-trigger`, options.className) }, [chip, code2]);
+    trigger.setAttribute("aria-label", text(options.ariaLabel));
+    if (options.key) trigger.dataset["key"] = options.key;
+    const thumb2 = (label) => {
+      const node = el$2("span", { className: `${P}-ui-cp-thumb`, tabIndex: 0 });
+      node.setAttribute("role", "slider");
+      node.setAttribute("aria-label", label);
+      return node;
+    };
+    const svThumb = thumb2(kitString("colorShade"));
+    const sv = el$2("div", { className: `${P}-ui-cp-sv` }, [svThumb]);
+    const hueThumb = thumb2(kitString("colorHue"));
+    hueThumb.setAttribute("aria-valuemin", "0");
+    hueThumb.setAttribute("aria-valuemax", "360");
+    const hue = el$2("div", { className: `${P}-ui-cp-hue` }, [hueThumb]);
+    const preview = el$2("span", { className: `${P}-ui-cp-preview` });
+    const field = input({ ariaLabel: "HEX", className: `${P}-ui-cp-hex` });
+    field.spellcheck = false;
+    field.maxLength = 7;
+    const Dropper = window.EyeDropper;
+    const dropper = Dropper ? button$2({ icon: "pipette", variant: "ghost", size: "icon", ariaLabel: kitString("colorPick"), title: kitString("colorPick") }) : null;
+    const swatches = el$2("div", { className: `${P}-ui-cp-swatches` });
+    for (const c of [...new Set((options.swatches ?? []).map((s) => normalizeHex(s)).filter((s) => !!s))]) {
+      const b = el$2("button", { type: "button", className: `${P}-ui-cp-swatch`, title: c });
+      b.style.background = c;
+      b.setAttribute("aria-label", c);
+      b.addEventListener("click", () => setHex(c));
+      swatches.append(b);
+    }
+    function paint(fromField = false) {
+      chip.style.background = hex;
+      preview.style.background = hex;
+      code2.textContent = hex;
+      trigger.dataset["value"] = hex;
+      sv.style.setProperty(`--${P}-cp-hue`, `hsl(${hsv.h} 100% 50%)`);
+      svThumb.style.left = `${hsv.s * 100}%`;
+      svThumb.style.top = `${(1 - hsv.v) * 100}%`;
+      svThumb.style.background = hex;
+      svThumb.setAttribute("aria-valuetext", hex);
+      hueThumb.style.left = `${hsv.h / 360 * 100}%`;
+      hueThumb.style.background = `hsl(${hsv.h} 100% 50%)`;
+      hueThumb.setAttribute("aria-valuenow", String(Math.round(hsv.h)));
+      if (!fromField) field.value = hex;
+    }
+    function commitHsv(next) {
+      hsv = next;
+      hex = hsvToHex(hsv);
+      paint();
+      options.onInput?.(hex);
+    }
+    function setHex(next, fromField = false) {
+      hex = next;
+      hsv = hexToHsv(next);
+      paint(fromField);
+      options.onInput?.(hex);
+    }
+    setters.set(trigger, (next) => {
+      hex = next;
+      hsv = hexToHsv(next);
+      opened = next;
+      paint();
+    });
+    setValueHook(trigger, { get: () => hex, set: (v) => setColorPickerValue(trigger, v) });
+    dragArea(sv, (x, y) => commitHsv({ ...hsv, s: x, v: 1 - y }));
+    dragArea(hue, (x) => commitHsv({ ...hsv, h: x * 360 }));
+    svThumb.addEventListener("keydown", (e) => {
+      const step = e.shiftKey ? 0.1 : 0.02;
+      const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+      const delta = d[e.key];
+      if (!delta) return;
+      e.preventDefault();
+      commitHsv({ ...hsv, s: clamp(hsv.s + delta[0]), v: clamp(hsv.v + delta[1]) });
+    });
+    hueThumb.addEventListener("keydown", (e) => {
+      const step = e.shiftKey ? 15 : 3;
+      const d = { ArrowLeft: -step, ArrowDown: -step, ArrowRight: step, ArrowUp: step };
+      const delta = d[e.key];
+      if (delta === void 0) return;
+      e.preventDefault();
+      commitHsv({ ...hsv, h: (hsv.h + delta + 360) % 360 });
+    });
+    field.addEventListener("input", () => {
+      const n = normalizeHex(field.value);
+      if (n) setHex(n, true);
+    });
+    field.addEventListener("blur", () => field.value = hex);
+    field.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        pop.close();
+      }
+    });
+    dropper?.addEventListener("click", () => {
+      if (!Dropper) return;
+      new Dropper().open().then((r) => {
+        const n = normalizeHex(r.sRGBHex);
+        if (n) setHex(n);
+      }).catch(() => {
+      });
+    });
+    const pop = popover({
+      trigger,
+      ariaLabel: text(options.ariaLabel),
+      className: `${P}-ui-cp`,
+      side: "bottom",
+      align: "start",
+      content: () => [sv, hue, el$2("div", { className: `${P}-ui-cp-row` }, [preview, field, dropper]), swatches.childElementCount ? swatches : null],
+      onOpenChange: (open2) => {
+        if (open2) {
+          opened = hex;
+          return;
+        }
+        if (hex !== opened) options.onChange?.(hex);
+      }
+    });
+    paint();
+    return trigger;
+  }
+  function shapeNode(shape, cls) {
+    switch (shape.kind) {
+      case "rect":
+        return svgEl("rect", { x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.r ?? 1.5, class: cls });
+      case "line":
+        return svgEl("line", { x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2, class: cls });
+      case "ellipse":
+        return svgEl("ellipse", { cx: shape.cx, cy: shape.cy, rx: shape.rx, ry: shape.ry, class: cls });
+      case "polygon":
+        return svgEl("polygon", { points: shape.points.map(([x, y]) => `${x},${y}`).join(" "), class: cls });
+      case "text":
+        return svgEl("text", { x: shape.x, y: shape.y, class: cls, "text-anchor": "middle", "dominant-baseline": "central" }, [shape.text]);
+    }
+  }
+  function schematic$1(shapes, options = {}) {
+    useStyles(schematicStyles);
+    const w = options.width ?? 60;
+    const h = options.height ?? 40;
+    const node = svgEl("svg", { class: `${P}-ui-schem`, viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "xMidYMid meet" });
+    if (options.label) {
+      node.setAttribute("role", "img");
+      node.setAttribute("aria-label", options.label);
+    } else {
+      node.setAttribute("aria-hidden", "true");
+    }
+    const toneClass2 = options.toneClass ?? ((tone) => `${P}-ui-schem__${tone}`);
+    for (const shape of shapes) node.appendChild(shapeNode(shape, toneClass2(shape.tone)));
+    return node;
+  }
   const PATHS = {
     translate: "m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6",
     search: "M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM21 21l-4.3-4.3",
@@ -9284,8 +11119,82 @@
     down: "m6 9 6 6 6-6",
     grip: "M9 5.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM15 5.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM9 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM15 11.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM9 17.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1zM15 17.5a.5.5 0 1 0 0 1 .5.5 0 0 0 0-1z"
   };
-  function icon(name, size = 18) {
-    return `<svg class="lt-icon lt-icon-${name}" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${PATHS[name]}"/></svg>`;
+  const SVG = "http://www.w3.org/2000/svg";
+  function isIconName(name) {
+    return Object.prototype.hasOwnProperty.call(PATHS, name);
+  }
+  function iconNode(name, size = 18, className = "") {
+    const svg = document.createElementNS(SVG, "svg");
+    svg.setAttribute("class", `lt-icon lt-icon-${name}${className ? ` ${className}` : ""}`);
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("width", String(size));
+    svg.setAttribute("height", String(size));
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(SVG, "path");
+    path.setAttribute("d", PATHS[name]);
+    svg.appendChild(path);
+    return svg;
+  }
+  function setUpKit(root, shadow2) {
+    configureKit({
+      prefix: "lt",
+      root,
+      icons: (name, className) => isIconName(name) ? iconNode(name, 16, className) : null,
+      strings: {
+        close: () => t("panel.close"),
+        dismiss: () => t("toast.dismiss"),
+        search: () => t("kit.search"),
+        noResults: () => t("kit.noResults"),
+        notifications: () => t("kit.notifications"),
+        colorShade: () => t("kit.colorShade"),
+        colorHue: () => t("kit.colorHue"),
+        colorPick: () => t("kit.colorPick"),
+        preview: () => t("kit.preview")
+      },
+      // `placeHost` in root.ts already moves our host into a fullscreen element.
+      followFullscreen: false
+    });
+    mountKitStyles(shadow2);
+  }
+  const PALETTES = PRESETS.filter((preset) => preset.id !== "dark");
+  function applyKitLook(host2, theme, accent) {
+    const palette = PALETTES.find((preset) => preset.id === theme) ?? null;
+    applyPalette(host2, palette);
+    const side = palette ? isDarkPalette(palette) ? "dark" : "light" : theme === "light" || theme === "dark" ? theme : "system";
+    host2.dataset["theme"] = side;
+    if (side === "system") host2.style.removeProperty("color-scheme");
+    else host2.style.setProperty("color-scheme", side, "important");
+    const hex = typeof accent === "string" ? ACCENTS[accent] : void 0;
+    applyAccent(host2, hex ?? null, side === "light" ? "#71717a" : "#a1a1aa");
+    if (hex) host2.dataset["accent"] = String(accent);
+    else delete host2.dataset["accent"];
+  }
+  function common(options) {
+    return {
+      variant: options.variant ?? "outline",
+      size: options.size ?? "default",
+      ...options.icon ? { icon: iconNode(options.icon, 16) } : {},
+      ...options.name ? { ariaLabel: options.name, title: options.name } : {},
+      ...options.className ? { className: options.className } : {}
+    };
+  }
+  function uiButton(label, options = {}) {
+    return button$2({ label, ...common(options) });
+  }
+  function uiLink(label, href, options = {}) {
+    const link = button$2({ label, href, target: "_blank", ...common({ variant: "default", ...options }) });
+    link.rel = "noopener noreferrer";
+    return link;
+  }
+  function relabel(node, label) {
+    const words = node.querySelector(":scope > span");
+    if (words) words.textContent = label;
+    else node.append(Object.assign(document.createElement("span"), { textContent: label }));
   }
   function positionFraction(component, free) {
     const value = Number.parseFloat(component ?? "");
@@ -9428,7 +11337,7 @@
       y: clamp2(y, view.top, view.height, row2.height, onBottom)
     };
   }
-  const styles = "/* Lives inside a shadow root, so these selectors compete with nothing. The\n   :host is a fixed, click-through, full-viewport layer; everything here is\n   positioned in viewport coordinates.\n\n   The look is shadcn/ui's: zinc neutrals named by role, one radius, hairline\n   borders, a ring on focus. Only the look - there is no framework behind it,\n   because this stylesheet is parsed on every page the script runs on. */\n\n:host {\n  --background: #ffffff;\n  --foreground: #09090b;\n  --muted: #f4f4f5;\n  --muted-foreground: #71717a;\n  --accent: #f4f4f5;\n  --border: #e4e4e7;\n  --input: #d4d4d8;\n  --ring: #a1a1aa;\n  --primary: #18181b;\n  --primary-foreground: #fafafa;\n  --destructive: #dc2626;\n  --success: #059669;\n  --shadow: 0 10px 30px -8px rgba(9, 9, 11, 0.28), 0 2px 6px -2px rgba(9, 9, 11, 0.12);\n  /* 0.5rem, written in pixels: inside a shadow root `rem` is still the page's\n     root font size, and a site that sets that to 10px would shrink every\n     corner and control here with it. */\n  --radius: 8px;\n  /* What the keyboard covers; ui/root.ts keeps it current where it can. */\n  --lt-kb: 0px;\n  /* A hundredth of the viewport, by the best unit this browser has. `svh` is\n     the height with the address bar showing, so a sheet sized by it does not\n     jump when the bar slides away; `dvh` follows the bar. */\n  --lt-svh: 1vh;\n  --lt-dvh: 1vh;\n  /* The backgrounds of our popups, and only those: the menu, the panels, the\n     messages and a tool's bar. ui/root.ts sets --lt-opacity on the host from\n     the \"Popup opacity\" setting. Text and icons are drawn in --foreground and\n     friends, which are never touched, so the words stay solid while what is\n     behind them shows through. Without color-mix the surfaces simply stay\n     opaque: a custom property that fails to compute does not fall back to an\n     earlier declaration, it makes the background transparent, so the mix is\n     only declared where it is known to parse - and only while the setting is\n     below 100, so a fully opaque popup is the plain colour it always was. */\n  --lt-opacity: 100%;\n  --surface: var(--background);\n  --surface-muted: var(--muted);\n\n  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;\n  color: var(--foreground);\n}\n@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  :host([data-translucent]) {\n    --surface: color-mix(in srgb, var(--background) var(--lt-opacity), transparent);\n    --surface-muted: color-mix(in srgb, var(--muted) var(--lt-opacity), transparent);\n  }\n}\n/* A see-through popup over a photograph is a popup over noise, and the blur is\n   what turns the noise back into a tint. Only while it is see-through: a\n   backdrop filter costs a compositing pass under every surface that has one. */\n:host([data-translucent]) .lt-menu,\n:host([data-translucent]) .lt-panel,\n:host([data-translucent]) #lt-toast,\n:host([data-translucent]) .lt-bar {\n  -webkit-backdrop-filter: blur(14px) saturate(1.3);\n  backdrop-filter: blur(14px) saturate(1.3);\n}\n@supports (height: 1dvh) {\n  :host {\n    --lt-svh: 1svh;\n    --lt-dvh: 1dvh;\n  }\n}\n/* Dark by the system unless the setting says light, or dark by the setting:\n   ui/root.ts writes data-theme only for a choice that is not 'auto'. */\n@media (prefers-color-scheme: dark) {\n  :host(:not([data-theme='light'])) {\n    --background: #09090b;\n    --foreground: #fafafa;\n    --muted: #27272a;\n    --muted-foreground: #a1a1aa;\n    --accent: #27272a;\n    --border: #27272a;\n    --input: #3f3f46;\n    --ring: #71717a;\n    --primary: #fafafa;\n    --primary-foreground: #18181b;\n    --destructive: #ef4444;\n    --success: #10b981;\n    --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);\n  }\n}\n:host([data-theme='dark']) {\n  --background: #09090b;\n  --foreground: #fafafa;\n  --muted: #27272a;\n  --muted-foreground: #a1a1aa;\n  --accent: #27272a;\n  --border: #27272a;\n  --input: #3f3f46;\n  --ring: #71717a;\n  --primary: #fafafa;\n  --primary-foreground: #18181b;\n  --destructive: #ef4444;\n  --success: #10b981;\n  --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);\n}\n/* A tint replaces only the primary colour and the focus ring, so it reads the\n   same on either theme. After the theme rules, which have the same\n   specificity. The main button over a picture takes it too: that is where a\n   colour is most often looked for. */\n:host([data-accent='blue']) {\n  --primary: #2563eb;\n  --primary-foreground: #ffffff;\n  --ring: #60a5fa;\n}\n:host([data-accent='violet']) {\n  --primary: #7c3aed;\n  --primary-foreground: #ffffff;\n  --ring: #a78bfa;\n}\n:host([data-accent='green']) {\n  --primary: #15803d;\n  --primary-foreground: #ffffff;\n  --ring: #4ade80;\n}\n:host([data-accent='orange']) {\n  --primary: #c2410c;\n  --primary-foreground: #ffffff;\n  --ring: #fb923c;\n}\n:host([data-accent='rose']) {\n  --primary: #e11d48;\n  --primary-foreground: #ffffff;\n  --ring: #fb7185;\n}\n\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n.lt-icon {\n  display: block;\n  flex: none;\n  width: 18px;\n}\n.lt-icon-loader {\n  animation: lt-spin 0.9s linear infinite;\n}\n@keyframes lt-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n/* ------------------------------------------------------------- controls */\n\n/* Hung from a corner of the picture by its own matching corner, so the row\n   can be any size: main.ts measures it, sets its width and puts its top-left\n   where that corner lands - moved back onto the screen if it would leave it.\n   The controls are listed corner-first; a right-hand corner reverses them, so\n   the first - the main one - is the one in the corner whichever side that is.\n   A row wider than the screen wraps, and for a bottom corner the lines stack\n   upwards so the main control's line is still the one at the corner. */\n#lt-controls {\n  --lt-ctl: 32px;\n  --lt-idle: 1;\n  position: absolute;\n  z-index: 1;\n  display: flex;\n  flex-direction: row-reverse;\n  flex-wrap: wrap;\n  gap: 4px;\n  pointer-events: none;\n}\n#lt-controls[data-corner='br'] {\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-corner='tl'] {\n  flex-direction: row;\n}\n#lt-controls[data-corner='bl'] {\n  flex-direction: row;\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-size='s'] {\n  --lt-ctl: 28px;\n}\n#lt-controls[data-size='l'] {\n  --lt-ctl: 40px;\n}\n.lt-ctl {\n  flex: none;\n  width: var(--lt-ctl);\n  height: var(--lt-ctl);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  /* These sit on somebody's photograph, not on a surface of ours, so they do\n     not follow the theme: dark glass reads on any picture. */\n  background: rgba(9, 9, 11, 0.72);\n  color: #fafafa;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  border-radius: var(--radius);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);\n  -webkit-backdrop-filter: blur(6px);\n  backdrop-filter: blur(6px);\n  opacity: 0;\n  transform: scale(0.92);\n  pointer-events: none;\n  cursor: pointer;\n  transition: opacity 0.15s, transform 0.15s, background 0.15s;\n  -webkit-tap-highlight-color: transparent;\n}\n/* With its name beside the icon a control is as wide as the name. */\n.lt-ctl.lt-labelled {\n  width: auto;\n  padding: 0 10px 0 8px;\n  font-size: 13px;\n  font-weight: 500;\n  white-space: nowrap;\n}\n#lt-controls.lt-on .lt-main,\n/* A beat after the main button, so a passing cursor does not summon the row. */\n#lt-controls.lt-on.lt-extras .lt-ctl {\n  opacity: var(--lt-idle);\n  transform: none;\n  pointer-events: auto;\n}\n/* Dimmed until pointed at, when that was asked for; solid under the cursor. */\n#lt-controls.lt-on:hover .lt-main,\n#lt-controls.lt-on.lt-extras:hover .lt-ctl {\n  opacity: 1;\n}\n.lt-ctl:hover {\n  background: rgba(9, 9, 11, 0.92);\n}\n/* Held down, and on a touch screen a long press: the browser must not take\n   either for a scroll or a text selection. */\n.lt-main {\n  touch-action: none;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Held down to look at the original: the button says so with a ring. */\n.lt-main.lt-peeking {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);\n}\n.lt-main .lt-icon-loader,\n.lt-main.lt-busy .lt-icon:not(.lt-icon-loader) {\n  display: none;\n}\n.lt-main.lt-busy .lt-icon-loader {\n  display: block;\n}\n.lt-ctl.lt-active {\n  background: var(--success);\n  border-color: transparent;\n}\n.lt-main.lt-error {\n  background: var(--destructive);\n  border-color: transparent;\n}\n/* The scan button that came up because the picture has a code: news, like green. */\n.lt-ctl.lt-found {\n  background: #2563eb;\n  border-color: transparent;\n}\n\n/* -------------------------------------------------------- buttons, fields */\n\n.lt-btn {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  height: 36px;\n  padding: 0 14px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  text-decoration: none;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-btn:hover {\n  background: var(--accent);\n}\n.lt-btn.lt-primary {\n  color: var(--primary-foreground);\n  background: var(--primary);\n  border-color: transparent;\n}\n.lt-btn.lt-primary:hover {\n  opacity: 0.9;\n}\n.lt-btn.lt-ghost {\n  border-color: transparent;\n  box-shadow: none;\n  background: transparent;\n}\n.lt-btn.lt-ghost:hover {\n  background: var(--accent);\n}\n.lt-btn.lt-square {\n  width: 36px;\n  padding: 0;\n  flex: none;\n}\n.lt-btn:disabled {\n  opacity: 0.5;\n  pointer-events: none;\n}\n.lt-btn.lt-small {\n  height: 28px;\n  padding: 0 10px;\n  font-size: 12px;\n}\n.lt-btn[hidden],\n.lt-reset[hidden] {\n  display: none;\n}\n.lt-btn:focus-visible,\n.lt-x:focus-visible,\n.lt-tab:focus-visible,\n.lt-reset:focus-visible,\n.lt-dot:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n.lt-input {\n  height: 36px;\n  min-width: 0;\n  width: 100%;\n  padding: 0 12px;\n  font: inherit;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--input);\n  border-radius: calc(var(--radius) - 2px);\n  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);\n}\n.lt-input::placeholder {\n  color: var(--muted-foreground);\n}\n.lt-input:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n}\n/* A checkbox is a switch. The knob is a gradient, not a pseudo-element: an\n   input has no ::before in every engine, and a background it always has. */\n.lt-input[type='checkbox'] {\n  -webkit-appearance: none;\n  appearance: none;\n  flex: none;\n  justify-self: end;\n  width: 36px;\n  height: 20px;\n  margin: 0;\n  padding: 0;\n  border: 0;\n  border-radius: 999px;\n  box-shadow: none;\n  cursor: pointer;\n  background-color: var(--input);\n  background-image: radial-gradient(circle at 10px 50%, #fff 0 7px, transparent 7.5px);\n  transition: background-color 0.15s;\n}\n.lt-input[type='checkbox']:checked {\n  background-color: var(--primary);\n  background-image: radial-gradient(circle at calc(100% - 10px) 50%, var(--primary-foreground) 0 7px, transparent 7.5px);\n}\n.lt-input[type='checkbox']:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n/* ----------------------------------------------------------------- menu */\n\n.lt-menu {\n  position: absolute;\n  z-index: 4;\n  width: 260px;\n  padding: 4px;\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-height: 36px;\n  padding: 6px 10px;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 4px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-menu-item .lt-icon {\n  color: var(--muted-foreground);\n}\n/* The item the keyboard is on is highlighted like the one the cursor is on,\n   not ringed: the first item is focused when the menu opens, and a ring there\n   reads as a selection nobody made. */\n.lt-menu-item:hover:not(:disabled),\n.lt-menu-item:focus-visible {\n  background: var(--accent);\n  outline: none;\n}\n.lt-menu-item:disabled {\n  color: var(--muted-foreground);\n  opacity: 0.6;\n  cursor: default;\n}\n.lt-menu-rule {\n  height: 1px;\n  margin: 4px -4px;\n  background: var(--border);\n}\n/* The item and the field under it are one thing to ask. */\n.lt-field-row {\n  display: flex;\n  gap: 6px;\n  padding: 2px 6px 6px 38px;\n}\n\n/* A sheet has to sit on something that takes the press meant to dismiss it. */\n.lt-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-menu.lt-sheet {\n  left: 0;\n  right: 0;\n  bottom: var(--lt-kb);\n  width: auto;\n  max-width: 560px;\n  margin: 0 auto;\n  max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))\n    max(8px, env(safe-area-inset-left, 0px));\n  border-width: 1px 0 0;\n  border-radius: 14px 14px 0 0;\n}\n/* The handle a sheet is expected to have; it says \"this slides\", nothing more. */\n.lt-menu.lt-sheet::before {\n  content: '';\n  flex: none;\n  align-self: center;\n  width: 40px;\n  height: 4px;\n  margin: 0 0 6px;\n  border-radius: 2px;\n  background: var(--input);\n}\n.lt-sheet .lt-menu-item {\n  min-height: 48px;\n  padding: 8px 12px;\n  gap: 14px;\n  font-size: 16px;\n}\n.lt-sheet .lt-menu-item .lt-icon {\n  width: 20px;\n  height: 20px;\n}\n.lt-sheet .lt-field-row {\n  padding: 2px 8px 8px 46px;\n}\n.lt-sheet .lt-menu-rule {\n  margin: 4px 0;\n}\n\n/* ---------------------------------------------------------------- toast */\n\n#lt-toast {\n  position: absolute;\n  z-index: 6;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(520px, calc(100% - 24px));\n  padding: 10px 14px;\n  font-size: 13px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: none;\n  opacity: 0;\n  visibility: hidden;\n  transition: opacity 0.2s, visibility 0.2s;\n}\n#lt-toast.lt-show {\n  opacity: 1;\n  visibility: visible;\n}\n/* A message with a link in it is something to press. */\n#lt-toast.lt-show.lt-has-link {\n  pointer-events: auto;\n  padding: 8px 8px 8px 14px;\n}\n#lt-toast > span {\n  flex: 1;\n  min-width: 0;\n}\n/* An address shown because it could not be opened: one line, cut short, and\n   selectable for a host where copying is out of reach too. */\n.lt-url {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 11px;\n  user-select: text;\n  -webkit-user-select: text;\n}\n/* While a tool's bar has the bottom of the screen, messages go to the top. */\n/* What a scanned code says: a card to read and press, not a passing message. */\n#lt-toast.lt-show.lt-codes {\n  pointer-events: auto;\n  align-items: flex-start;\n  width: min(460px, calc(100% - 24px));\n  padding: 10px 8px 10px 14px;\n}\n.lt-codes-list {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  max-height: min(60vh, 420px);\n  overflow-y: auto;\n}\n.lt-code {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n.lt-code + .lt-code {\n  padding-top: 12px;\n  border-top: 1px solid var(--border);\n}\n.lt-code-host {\n  font-weight: 600;\n  overflow-wrap: anywhere;\n}\n/* Shown whole, never cut short: what is hidden in an address is what matters. */\n.lt-code-text {\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  user-select: text;\n  -webkit-user-select: text;\n}\n.lt-code-long {\n  max-height: 8.5em;\n  overflow-y: auto;\n}\n.lt-code-warn {\n  color: var(--destructive);\n  font-size: 12px;\n}\n.lt-code-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 4px;\n}\n\n:host([data-tool]) #lt-toast {\n  bottom: auto;\n  top: calc(12px + env(safe-area-inset-top, 0px));\n}\n\n/* --------------------------------------------------------------- panels */\n\n.lt-panel-backdrop {\n  position: absolute;\n  inset: 0;\n  z-index: 5;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-panel {\n  width: min(560px, 92vw);\n  max-height: calc(var(--lt-dvh) * 86);\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  overflow: hidden;\n}\n.lt-panel-head,\n.lt-panel-foot {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 18px;\n  flex: none;\n}\n.lt-panel-head {\n  border-bottom: 1px solid var(--border);\n  justify-content: space-between;\n  font-size: 15px;\n  font-weight: 600;\n  padding-right: 10px;\n}\n.lt-panel-foot {\n  border-top: 1px solid var(--border);\n}\n.lt-spacer {\n  flex: 1;\n}\n.lt-panel-body {\n  padding: 8px 18px 16px;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n.lt-x {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 32px;\n  height: 32px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n}\n.lt-x:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n\n/* ------------------------------------------------------ settings window */\n\n/* A header, the tabs, the fields and a footer. The tabs are a strip along the\n   top by default - which is what a phone and a narrow window get - and become\n   a rail down the left side where there is room for one (see below). */\n.lt-settings-main {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n.lt-settings .lt-panel-head {\n  gap: 12px;\n}\n.lt-settings .lt-panel-head strong {\n  flex: none;\n}\n.lt-search {\n  flex: 1;\n  max-width: 320px;\n  margin-left: auto;\n}\n.lt-search[hidden] {\n  display: none;\n}\n.lt-tabs {\n  flex: none;\n  display: flex;\n  gap: 4px;\n  padding: 8px 14px;\n  overflow-x: auto;\n  overscroll-behavior: contain;\n  border-bottom: 1px solid var(--border);\n  /* The strip scrolls under a finger; a bar across it would only be noise. */\n  scrollbar-width: none;\n}\n.lt-tabs::-webkit-scrollbar {\n  display: none;\n}\n.lt-tab {\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 32px;\n  padding: 0 12px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-tab:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-tab[aria-selected='true'] {\n  color: var(--foreground);\n  background: var(--surface-muted);\n}\n.lt-settings .lt-panel-body {\n  flex: 1;\n  min-height: 0;\n  padding-top: 4px;\n}\n.lt-pane[hidden],\n.lt-row[hidden],\n.lt-extra[hidden],\n.lt-note[hidden],\n.lt-guard[hidden] {\n  display: none;\n}\n.lt-pane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  min-height: 28px;\n  margin: 10px 0 2px;\n}\n.lt-pane-head h3 {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 600;\n}\n/* One tab at a time needs no heading over it: the tab says where you are.\n   Search results come from several, and each group says which. */\n.lt-settings:not(.lt-searching) .lt-pane-head h3 {\n  visibility: hidden;\n}\n/* ...and with nothing to reset there is nothing in it at all. */\n.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-btn:not([hidden]))) {\n  min-height: 0;\n  height: 0;\n  margin: 0;\n  overflow: hidden;\n}\n.lt-grid {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  column-gap: 28px;\n}\n\n/* A field: its name, the control, and a line about what it does. Stacked, so\n   the control gets the full width of its column whatever the name's length. */\n.lt-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  align-content: start;\n  gap: 6px;\n  padding: 9px 0;\n}\n.lt-row.lt-row-check {\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n}\n.lt-label {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 20px;\n  font-weight: 500;\n}\n/* The name is a <label for> its control: pressing it focuses or toggles. */\n.lt-label-text {\n  cursor: pointer;\n}\n.lt-hint {\n  grid-column: 1 / -1;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n/* Back to the default; only there when the value is not the default. */\n.lt-reset {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: 4px;\n  cursor: pointer;\n}\n.lt-reset:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-reset .lt-icon {\n  width: 14px;\n}\n.lt-guard {\n  font-size: 13px;\n  font-weight: 500;\n}\n\n.lt-color,\n.lt-chord-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-swatch {\n  flex: none;\n  width: 36px;\n  height: 36px;\n  padding: 2px;\n  background: var(--background);\n  border: 1px solid var(--input);\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n}\n.lt-swatch.lt-unset {\n  opacity: 0.35;\n}\n.lt-chord {\n  flex: 1;\n  min-width: 0;\n  justify-content: flex-start;\n  font-variant-numeric: tabular-nums;\n}\n.lt-chord.lt-recording {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n  color: var(--muted-foreground);\n}\n\n/* The buttons over a picture, as a list to tick and to drag into order. */\n.lt-order,\n.lt-site-list {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n.lt-order {\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  overflow: hidden;\n}\n.lt-order-item,\n.lt-site {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 40px;\n  padding: 2px 6px 2px 4px;\n  background: var(--background);\n}\n.lt-order-item + .lt-order-item,\n.lt-site + .lt-site {\n  border-top: 1px solid var(--border);\n}\n.lt-order-item.lt-dragging {\n  background: var(--accent);\n}\n/* The handle is the only part that drags, so the rest of the row still\n   scrolls the sheet under a finger. */\n.lt-grip {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 36px;\n  color: var(--muted-foreground);\n  cursor: grab;\n  touch-action: none;\n}\n.lt-order-name {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-order-name .lt-icon {\n  color: var(--muted-foreground);\n}\n.lt-order-moves {\n  display: flex;\n  flex: none;\n}\n.lt-order-moves .lt-btn {\n  width: 32px;\n  height: 32px;\n}\n.lt-site {\n  padding-left: 10px;\n}\n.lt-site-host {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n.lt-site-rule {\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n.lt-version {\n  padding-top: 4px;\n  font-weight: 600;\n}\n.lt-link {\n  display: inline-flex;\n  align-items: center;\n  height: 32px;\n  color: var(--foreground);\n  text-underline-offset: 3px;\n}\n.lt-facts {\n  border-radius: calc(var(--radius) - 2px);\n  padding: 10px 12px;\n}\n\n/* Room for a rail: the tabs go down the left and short fields sit two to a\n   row. Only for a pointer that can aim - a wide tablet keeps the strip. */\n@media (min-width: 900px) and (pointer: fine) {\n  .lt-settings.lt-pro {\n    width: min(960px, 94vw);\n    height: min(720px, calc(var(--lt-dvh) * 88));\n    max-height: none;\n  }\n  .lt-pro .lt-settings-main {\n    flex-direction: row;\n  }\n  .lt-pro .lt-tabs {\n    flex-direction: column;\n    width: 196px;\n    padding: 12px 8px;\n    overflow-x: hidden;\n    overflow-y: auto;\n    border-bottom: 0;\n    border-right: 1px solid var(--border);\n  }\n  .lt-pro .lt-tab {\n    width: 100%;\n    height: 34px;\n  }\n  .lt-pro .lt-panel-body {\n    padding: 4px 24px 20px;\n  }\n  .lt-pro .lt-grid {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .lt-pro .lt-row-wide {\n    grid-column: 1 / -1;\n  }\n}\n\n/* Outline slider with its live sample. */\n.lt-slider {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-slider input[type='range'] {\n  flex: 1;\n  width: auto;\n  height: 24px;\n  padding: 0;\n  border: 0;\n  box-shadow: none;\n  background: transparent;\n  accent-color: var(--primary);\n}\n.lt-readout {\n  min-width: 42px;\n  text-align: right;\n  font-variant-numeric: tabular-nums;\n  color: var(--muted-foreground);\n}\n.lt-preview {\n  grid-column: 1 / -1;\n  width: 100%;\n  height: auto;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n  margin-top: 6px;\n}\n\n/* The sample translation on the Appearance tab (ui/preview.ts). Stuck to the\n   top of the scrolling body so it is in view from whichever field is being\n   changed, and opaque whatever the popup opacity is: fields scroll under it. */\n.lt-live {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  margin: 2px 0 6px;\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  /* The body's own padding is above it, and fields would show in that strip. */\n  box-shadow: 0 -6px 0 var(--background);\n}\n.lt-live[hidden] {\n  display: none;\n}\n.lt-live-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 32px;\n  padding: 0 10px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n  cursor: pointer;\n  list-style: none;\n  user-select: none;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-live-head::-webkit-details-marker {\n  display: none;\n}\n.lt-live-head:hover {\n  color: var(--foreground);\n}\n.lt-live-chevron {\n  display: flex;\n  transition: transform 0.15s ease;\n}\n.lt-live:not([open]) .lt-live-chevron {\n  transform: rotate(-90deg);\n}\n.lt-live-body {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 0 10px 10px;\n}\n/* Sized here and not by its bitmap, which changes with the render sharpness.\n   The height gives way as the window does - a phone with its keyboard up has\n   a body a few fields tall, and the sample may not be most of it. 210px is\n   roughly what the header, the tabs and the footer take. */\n.lt-live-canvas {\n  flex: none;\n  display: block;\n  height: clamp(56px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 176px);\n  width: auto;\n  max-width: 100%;\n  aspect-ratio: 20 / 11;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n}\n.lt-live-note {\n  min-width: 0;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n/* A choice that is about where something goes, with a picture of the chosen\n   value (ui/schematics.ts). Tones are classes so the theme colours them. */\n.lt-pick {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-pick .lt-input {\n  flex: 1;\n}\n.lt-sch {\n  flex: none;\n  width: 54px;\n  height: 36px;\n  color: var(--foreground);\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  fill: none;\n  stroke: none;\n  stroke-width: 1.5;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.lt-sch-dim {\n  stroke: var(--muted-foreground);\n  stroke-width: 1.25;\n}\n.lt-sch-ink {\n  stroke: currentColor;\n}\n.lt-sch-solid {\n  fill: currentColor;\n}\n.lt-sch-soft {\n  fill: var(--input);\n  stroke: var(--input);\n}\n.lt-sch text {\n  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;\n  text-anchor: middle;\n}\n\n/* The General tab: what is true now, in a card; the interface as two cards. */\n.lt-card {\n  margin: 6px 0 8px;\n  padding: 2px 16px;\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n}\n.lt-card > * + * {\n  border-top: 1px solid var(--border);\n}\n.lt-card > .lt-row {\n  padding: 12px 0;\n}\n.lt-status > .lt-row:first-child .lt-label {\n  font-size: 15px;\n  font-weight: 600;\n}\n.lt-searching .lt-card {\n  padding: 0;\n  border: 0;\n}\n.lt-segmented {\n  display: grid;\n  grid-template-columns: repeat(3, minmax(0, 1fr));\n  gap: 3px;\n  padding: 3px;\n  background: var(--surface-muted);\n  border-radius: var(--radius);\n}\n.lt-seg {\n  height: 32px;\n  min-width: 0;\n  padding: 0 8px;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  font: inherit;\n  font-weight: 500;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-seg:hover {\n  color: var(--foreground);\n}\n.lt-seg[aria-checked='true'] {\n  color: var(--foreground);\n  background: var(--background);\n  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.12), 0 0 0 1px var(--border);\n}\n.lt-seg:focus-visible,\n.lt-mode:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n.lt-modes {\n  display: grid;\n  grid-template-columns: repeat(2, minmax(0, 1fr));\n  gap: 10px;\n}\n.lt-mode {\n  display: grid;\n  align-content: start;\n  gap: 6px;\n  min-width: 0;\n  padding: 12px 14px;\n  font: inherit;\n  text-align: start;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-mode:hover {\n  background: var(--accent);\n}\n.lt-mode[aria-checked='true'] {\n  border-color: var(--primary);\n  box-shadow: 0 0 0 1px var(--primary);\n}\n.lt-mode-title {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  font-weight: 600;\n}\n.lt-mode-desc {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  line-height: 1.4;\n}\n.lt-quick {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));\n  gap: 8px;\n  padding-top: 6px;\n}\n.lt-quick-btn {\n  justify-content: flex-start;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-quick-btn > span:not(.lt-quick-meta) {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.lt-quick-meta {\n  margin-inline-start: auto;\n  padding-inline-start: 8px;\n  color: var(--muted-foreground);\n  font-size: 12px;\n  font-weight: 400;\n}\n\n/* Section headings. */\n.lt-group {\n  margin: 18px 0 4px;\n  padding-bottom: 6px;\n  border-bottom: 1px solid var(--border);\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n}\n.lt-group:first-child {\n  margin-top: 6px;\n}\n\n/* Menu commands, for a host that has no menu of its own. */\n.lt-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 6px 0 0;\n}\n.lt-note {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  padding-top: 10px;\n}\n\n/* The diagnostics report: fixed width, so columns line up as written. */\n.lt-report {\n  margin: 0;\n  padding: 14px 18px;\n  overflow: auto;\n  white-space: pre-wrap;\n  word-break: break-word;\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--foreground);\n  background: var(--surface-muted);\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n/* ---------------------------------------------------------------- tools */\n\n/* The layer over a picture while an area, an object or words are being\n   chosen. It scrolls by default: a webtoon page is taller than the screen,\n   and a layer that swallowed every pan would strand the reader halfway down\n   it with only the close button for a way out. Only a gesture that has to be\n   a drag locks the page - see the region layer and the words. */\n.lt-tool {\n  position: absolute;\n  z-index: 2;\n  overflow: hidden;\n  background: rgba(9, 9, 11, 0.2);\n  outline: 2px solid rgba(255, 255, 255, 0.85);\n  outline-offset: -2px;\n  pointer-events: auto;\n  touch-action: pan-x pan-y;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Dragging out a rectangle is the whole of this tool; without `none` the\n   finger scrolls the page instead. */\n.lt-tool-region {\n  cursor: crosshair;\n  touch-action: none;\n}\n/* The chosen area is the one part left undimmed; the shadow is the dimming,\n   clipped by the layer so it stops at the picture's edge. */\n.lt-sel {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 4px;\n  box-shadow: 0 0 0 9999px rgba(9, 9, 11, 0.45);\n  pointer-events: none;\n}\n.lt-sel[hidden] {\n  display: none;\n}\n\n/* A dot is 16px to look at and 44px to hit. */\n.lt-dot {\n  position: absolute;\n  width: 44px;\n  height: 44px;\n  margin: -22px 0 0 -22px;\n  padding: 0;\n  background: transparent;\n  border: 0;\n  border-radius: 50%;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-dot::after {\n  content: '';\n  position: absolute;\n  inset: 14px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.55), 0 1px 5px rgba(0, 0, 0, 0.6);\n  transition: transform 0.12s;\n}\n.lt-dot:hover::after,\n.lt-dot:focus-visible::after,\n.lt-dot:active::after {\n  transform: scale(1.3);\n}\n.lt-objbox {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 6px;\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.12s;\n}\n.lt-dot:hover + .lt-objbox,\n.lt-dot:focus-visible + .lt-objbox,\n.lt-dot:active + .lt-objbox {\n  opacity: 1;\n}\n\n/* A stroke that starts on a word is a drag across words and must not pan; one\n   that starts between them scrolls. touch-action is read from where the touch\n   lands, intersected up the tree, and settled before any pointer event - so it\n   has to be on the word itself; setting it from a handler is too late. */\n.lt-word {\n  position: absolute;\n  border-radius: 3px;\n  background: rgba(255, 255, 255, 0.28);\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.45);\n  cursor: pointer;\n  touch-action: none;\n}\n.lt-word.lt-on {\n  background: rgba(56, 189, 248, 0.5);\n  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(9, 9, 11, 0.6);\n}\n\n.lt-bar {\n  position: absolute;\n  z-index: 3;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  width: max-content;\n  max-width: min(720px, calc(100% - 24px));\n  padding: 8px 8px 8px 14px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-bar-text {\n  flex: 1 1 180px;\n  min-width: 0;\n  max-height: 2.9em;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-bar .lt-input {\n  flex: 1 1 200px;\n  width: auto;\n}\n.lt-bar-buttons {\n  display: flex;\n  gap: 6px;\n  margin-left: auto;\n}\n\n/* ------------------------------------------------ a thumb, not a cursor */\n\n/* The same question ui/menu.ts asks. Narrow, or touched: either way the\n   targets are 44px, the fields are 16px so iOS does not zoom into them, and\n   whatever opens does so from the bottom edge, where the thumb already is. */\n@media (max-width: 640px), (pointer: coarse) {\n  /* Never under 44px here, whatever size was chosen: small is a mouse's size. */\n  #lt-controls,\n  #lt-controls[data-size='s'] {\n    --lt-ctl: 44px;\n    gap: 6px;\n  }\n  #lt-controls[data-size='l'] {\n    --lt-ctl: 52px;\n  }\n  .lt-btn,\n  .lt-input {\n    height: 44px;\n  }\n  .lt-btn.lt-square,\n  .lt-x {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-input {\n    font-size: 16px;\n  }\n  .lt-input[type='checkbox'] {\n    width: 44px;\n    height: 26px;\n    background-image: radial-gradient(circle at 13px 50%, #fff 0 10px, transparent 10.5px);\n  }\n  .lt-input[type='checkbox']:checked {\n    background-image: radial-gradient(circle at calc(100% - 13px) 50%, var(--primary-foreground) 0 10px, transparent 10.5px);\n  }\n  .lt-seg {\n    height: 40px;\n  }\n  .lt-slider input[type='range'] {\n    height: 44px;\n  }\n\n  .lt-panel-backdrop {\n    align-items: flex-end;\n  }\n  .lt-panel {\n    width: 100%;\n    max-width: 640px;\n    margin-bottom: var(--lt-kb);\n    max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n    border-width: 1px 0 0;\n    border-radius: 14px 14px 0 0;\n  }\n  .lt-panel-head,\n  .lt-panel-foot {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-head {\n    padding-right: max(6px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-foot {\n    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));\n  }\n  .lt-panel-body {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  /* The settings sheet is as tall as it may be whatever tab is open, so\n     changing tab does not move the strip out from under the thumb. */\n  .lt-settings {\n    height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  }\n  .lt-tabs {\n    padding-left: max(10px, env(safe-area-inset-left, 0px));\n    padding-right: max(10px, env(safe-area-inset-right, 0px));\n  }\n  .lt-tab {\n    height: 44px;\n    padding: 0 14px;\n  }\n  .lt-search {\n    max-width: none;\n  }\n  .lt-reset {\n    width: 32px;\n    height: 32px;\n  }\n  .lt-swatch {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-sch {\n    width: 66px;\n    height: 44px;\n  }\n  /* The title says what it is; the sentence would cost the picture its room. */\n  .lt-live-head {\n    min-height: 40px;\n  }\n  .lt-live-body {\n    justify-content: center;\n  }\n  .lt-live-note {\n    display: none;\n  }\n  .lt-live-canvas {\n    height: clamp(48px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 132px);\n  }\n  .lt-order-item {\n    min-height: 52px;\n  }\n  .lt-grip,\n  .lt-order-moves .lt-btn {\n    width: 40px;\n    height: 44px;\n  }\n  .lt-panel-foot {\n    flex-wrap: wrap;\n  }\n\n  .lt-bar {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    bottom: calc(8px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n    transform: none;\n    width: auto;\n    max-width: none;\n  }\n  .lt-bar .lt-input {\n    flex-basis: 100%;\n  }\n  #lt-toast {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    transform: none;\n    max-width: none;\n    font-size: 14px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .lt-ctl,\n  .lt-live-chevron,\n  #lt-toast,\n  .lt-dot::after,\n  .lt-objbox {\n    transition: none;\n  }\n}\n\n/* --------------------------------------------------------------- quick editor */\n\n.lt-panel.lt-editor {\n  width: min(1080px, 96vw);\n  max-width: none;\n}\n.lt-editor-body {\n  display: flex;\n  gap: 14px;\n  min-height: 0;\n  padding: 12px 18px;\n  overflow: auto;\n  overscroll-behavior: contain;\n}\n.lt-editor-stage {\n  flex: 1 1 auto;\n  min-width: 0;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n}\n.lt-editor-frame {\n  position: relative;\n  display: inline-block;\n  line-height: 0;\n  max-width: 100%;\n  border-radius: var(--radius);\n  overflow: hidden;\n  background: var(--muted);\n  /* A finger dragging a box must not scroll the sheet. */\n  touch-action: none;\n}\n.lt-editor-img {\n  display: block;\n  max-width: 100%;\n  max-height: calc(var(--lt-dvh) * 66);\n  width: auto;\n  height: auto;\n  min-width: 120px;\n  min-height: 80px;\n  user-select: none;\n  -webkit-user-select: none;\n  transition: opacity 0.15s;\n}\n.lt-editor-frame.lt-busy .lt-editor-img {\n  opacity: 0.75;\n}\n.lt-editor-box {\n  position: absolute;\n  margin: 0;\n  padding: 0;\n  min-width: 14px;\n  min-height: 14px;\n  border: 1.5px dashed rgba(255, 255, 255, 0.85);\n  border-radius: 4px;\n  outline: 1px solid rgba(0, 0, 0, 0.45);\n  background: transparent;\n  cursor: grab;\n  touch-action: none;\n}\n.lt-editor-box:hover {\n  background: rgba(59, 130, 246, 0.12);\n}\n.lt-editor-box.lt-edited {\n  border-style: solid;\n  border-color: rgba(250, 204, 21, 0.95);\n}\n.lt-editor-box.lt-off {\n  border-color: rgba(161, 161, 170, 0.9);\n}\n.lt-editor-box.lt-picked {\n  border: 2px solid #3b82f6;\n  background: rgba(59, 130, 246, 0.16);\n  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);\n}\n.lt-editor-box:active {\n  cursor: grabbing;\n}\n.lt-editor-box:focus-visible {\n  outline: 2px solid var(--ring);\n}\n.lt-editor-side {\n  flex: 0 0 280px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n}\n.lt-editor-hint {\n  margin: 0;\n}\n.lt-editor-fields {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.lt-editor-fields[hidden],\n.lt-editor-hint[hidden] {\n  display: none;\n}\n.lt-editor-field {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.lt-editor-field .lt-label {\n  display: flex;\n  justify-content: space-between;\n}\n.lt-editor-value {\n  color: var(--muted-foreground);\n  font-variant-numeric: tabular-nums;\n}\n.lt-editor-text {\n  min-height: 72px;\n  resize: vertical;\n  font: inherit;\n  line-height: 1.4;\n}\n.lt-editor-range {\n  width: 100%;\n  accent-color: var(--primary);\n}\n.lt-editor-colours {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 10px 16px;\n}\n.lt-editor-colour {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.lt-editor-swatch {\n  width: 36px;\n  height: 28px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n}\n.lt-editor-toggles {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n.lt-editor-toggles .lt-btn[aria-pressed='true'] {\n  color: var(--primary-foreground, #fff);\n  background: var(--primary);\n}\n.lt-editor-foot {\n  flex-wrap: wrap;\n}\n\n@media (max-width: 760px), (pointer: coarse) {\n  .lt-panel.lt-editor {\n    width: 100%;\n  }\n  .lt-editor-body {\n    flex-direction: column;\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-editor-side {\n    flex: none;\n  }\n  .lt-editor-img {\n    max-height: calc(var(--lt-svh) * 46 - var(--lt-kb));\n  }\n  .lt-editor-swatch {\n    width: 44px;\n    height: 36px;\n  }\n  .lt-editor-toggles .lt-btn,\n  .lt-editor-foot .lt-btn {\n    min-height: 40px;\n  }\n  /* Two rows: what to do with the picture, then the way out, on the right\n     where the thumb is - not wherever the wrap happens to leave Apply. */\n  .lt-editor-foot .lt-spacer {\n    flex-basis: 100%;\n    height: 0;\n  }\n  .lt-editor-foot .lt-spacer + .lt-btn {\n    margin-left: auto;\n  }\n}\n\n/* The tint swatches in General. Their colours are the tints themselves, not\n   the theme's, so each says what it will do before it is chosen. */\n.lt-swatches {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 2px 0;\n}\n.lt-swatch {\n  --lt-tint: #18181b;\n  width: 28px;\n  height: 28px;\n  padding: 0;\n  background: var(--lt-tint);\n  border: 2px solid var(--background);\n  border-radius: 50%;\n  box-shadow: 0 0 0 1px var(--border);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-swatch[data-tint='zinc'] {\n  background: linear-gradient(135deg, #18181b 50%, #fafafa 50%);\n}\n.lt-swatch[data-tint='blue'] {\n  --lt-tint: #2563eb;\n}\n.lt-swatch[data-tint='violet'] {\n  --lt-tint: #7c3aed;\n}\n.lt-swatch[data-tint='green'] {\n  --lt-tint: #15803d;\n}\n.lt-swatch[data-tint='orange'] {\n  --lt-tint: #c2410c;\n}\n.lt-swatch[data-tint='rose'] {\n  --lt-tint: #e11d48;\n}\n.lt-swatch[aria-checked='true'] {\n  box-shadow: 0 0 0 2px var(--foreground);\n}\n.lt-swatch:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 3px;\n}\n/* Translated and failed keep their own colours: they are news, the tint is not. */\n:host([data-accent]) .lt-main:not(.lt-active):not(.lt-error) {\n  background: var(--primary);\n  border-color: transparent;\n}\n@media (hover: none), (pointer: coarse) {\n  .lt-swatch {\n    width: 36px;\n    height: 36px;\n  }\n}\n";
+  const styles = "/* Lives inside a shadow root, so these selectors compete with nothing. The\n   :host is a fixed, click-through, full-viewport layer; everything here is\n   positioned in viewport coordinates.\n\n   The look is userscript-ui-kit's (shadcn/ui's, in turn): neutrals named by\n   role, one radius, hairline borders, a ring on focus. */\n\n:host {\n  /* Our names for the kit's colours. The palette is userscript-ui-kit's -\n     its themes, its presets, its accents - and ui/root.ts picks one by\n     writing data-theme and inline tokens on the host (applyLook). These only\n     rename, so the rest of this sheet reads as it always did. */\n  --background: var(--lt-background);\n  --foreground: var(--lt-foreground);\n  --muted: var(--lt-muted);\n  --muted-foreground: var(--lt-muted-foreground);\n  --accent: var(--lt-accent);\n  --border: var(--lt-border);\n  --input: var(--lt-input);\n  --ring: var(--lt-ring);\n  --primary: var(--lt-primary);\n  --primary-foreground: var(--lt-primary-foreground);\n  /* The kit's `destructive` is a dark fill for a button; ours is drawn as\n     text and as the failed main button, which wants the bright one. */\n  --destructive: var(--lt-danger);\n  --success: var(--lt-success);\n  --shadow: var(--lt-shadow);\n  /* 0.5rem, written in pixels: inside a shadow root `rem` is still the page's\n     root font size, and a site that sets that to 10px would shrink every\n     corner and control here with it. */\n  --radius: var(--lt-radius, 8px);\n  /* What the keyboard covers; ui/root.ts keeps it current where it can. */\n  --lt-kb: 0px;\n  /* A hundredth of the viewport, by the best unit this browser has. `svh` is\n     the height with the address bar showing, so a sheet sized by it does not\n     jump when the bar slides away; `dvh` follows the bar. */\n  --lt-svh: 1vh;\n  --lt-dvh: 1vh;\n  /* The backgrounds of our popups, and only those: the menu, the panels, the\n     messages and a tool's bar. ui/root.ts sets --lt-opacity on the host from\n     the \"Popup opacity\" setting. Text and icons are drawn in --foreground and\n     friends, which are never touched, so the words stay solid while what is\n     behind them shows through. Without color-mix the surfaces simply stay\n     opaque: a custom property that fails to compute does not fall back to an\n     earlier declaration, it makes the background transparent, so the mix is\n     only declared where it is known to parse - and only while the setting is\n     below 100, so a fully opaque popup is the plain colour it always was. */\n  --lt-opacity: 100%;\n  --surface: var(--background);\n  --surface-muted: var(--muted);\n\n  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;\n  color: var(--foreground);\n}\n@supports (background: color-mix(in srgb, red 50%, transparent)) {\n  :host([data-translucent]) {\n    --surface: color-mix(in srgb, var(--background) var(--lt-opacity), transparent);\n    --surface-muted: color-mix(in srgb, var(--muted) var(--lt-opacity), transparent);\n  }\n  /* The kit's own popovers (a combobox list, the colour picker) too. Declared\n     below the host, not on it: a palette writes --lt-popover inline on the\n     host, which no rule there can outrank, and a descendant's own value wins\n     over an inherited one. --surface is resolved on the host and inherited. */\n  :host([data-translucent]) * {\n    --lt-popover: var(--surface);\n  }\n}\n/* A see-through popup over a photograph is a popup over noise, and the blur is\n   what turns the noise back into a tint. Only while it is see-through: a\n   backdrop filter costs a compositing pass under every surface that has one. */\n:host([data-translucent]) .lt-menu,\n:host([data-translucent]) .lt-panel,\n:host([data-translucent]) #lt-toast,\n:host([data-translucent]) .lt-bar {\n  -webkit-backdrop-filter: blur(14px) saturate(1.3);\n  backdrop-filter: blur(14px) saturate(1.3);\n}\n@supports (height: 1dvh) {\n  :host {\n    --lt-svh: 1svh;\n    --lt-dvh: 1dvh;\n  }\n}\n*,\n*::before,\n*::after {\n  box-sizing: border-box;\n}\n\n.lt-icon {\n  display: block;\n  flex: none;\n  width: 18px;\n}\n.lt-icon-loader {\n  animation: lt-spin 0.9s linear infinite;\n}\n@keyframes lt-spin {\n  to {\n    transform: rotate(360deg);\n  }\n}\n\n/* ------------------------------------------------------------- controls */\n\n/* Hung from a corner of the picture by its own matching corner, so the row\n   can be any size: main.ts measures it, sets its width and puts its top-left\n   where that corner lands - moved back onto the screen if it would leave it.\n   The controls are listed corner-first; a right-hand corner reverses them, so\n   the first - the main one - is the one in the corner whichever side that is.\n   A row wider than the screen wraps, and for a bottom corner the lines stack\n   upwards so the main control's line is still the one at the corner. */\n#lt-controls {\n  --lt-ctl: 32px;\n  --lt-idle: 1;\n  position: absolute;\n  z-index: 1;\n  display: flex;\n  flex-direction: row-reverse;\n  flex-wrap: wrap;\n  gap: 4px;\n  pointer-events: none;\n}\n#lt-controls[data-corner='br'] {\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-corner='tl'] {\n  flex-direction: row;\n}\n#lt-controls[data-corner='bl'] {\n  flex-direction: row;\n  flex-wrap: wrap-reverse;\n}\n#lt-controls[data-size='s'] {\n  --lt-ctl: 28px;\n}\n#lt-controls[data-size='l'] {\n  --lt-ctl: 40px;\n}\n.lt-ctl {\n  flex: none;\n  width: var(--lt-ctl);\n  height: var(--lt-ctl);\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  gap: 6px;\n  /* These sit on somebody's photograph, not on a surface of ours, so they do\n     not follow the theme: dark glass reads on any picture. */\n  background: rgba(9, 9, 11, 0.72);\n  color: #fafafa;\n  border: 1px solid rgba(255, 255, 255, 0.18);\n  border-radius: var(--radius);\n  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);\n  -webkit-backdrop-filter: blur(6px);\n  backdrop-filter: blur(6px);\n  opacity: 0;\n  transform: scale(0.92);\n  pointer-events: none;\n  cursor: pointer;\n  transition: opacity 0.15s, transform 0.15s, background 0.15s;\n  -webkit-tap-highlight-color: transparent;\n}\n/* With its name beside the icon a control is as wide as the name. */\n.lt-ctl.lt-labelled {\n  width: auto;\n  padding: 0 10px 0 8px;\n  font-size: 13px;\n  font-weight: 500;\n  white-space: nowrap;\n}\n#lt-controls.lt-on .lt-main,\n/* A beat after the main button, so a passing cursor does not summon the row. */\n#lt-controls.lt-on.lt-extras .lt-ctl {\n  opacity: var(--lt-idle);\n  transform: none;\n  pointer-events: auto;\n}\n/* Dimmed until pointed at, when that was asked for; solid under the cursor. */\n#lt-controls.lt-on:hover .lt-main,\n#lt-controls.lt-on.lt-extras:hover .lt-ctl {\n  opacity: 1;\n}\n.lt-ctl:hover {\n  background: rgba(9, 9, 11, 0.92);\n}\n/* Held down, and on a touch screen a long press: the browser must not take\n   either for a scroll or a text selection. */\n.lt-main {\n  touch-action: none;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Held down to look at the original: the button says so with a ring. */\n.lt-main.lt-peeking {\n  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.6);\n}\n.lt-main .lt-icon-loader,\n.lt-main.lt-busy .lt-icon:not(.lt-icon-loader) {\n  display: none;\n}\n.lt-main.lt-busy .lt-icon-loader {\n  display: block;\n}\n.lt-ctl.lt-active {\n  background: var(--success);\n  border-color: transparent;\n}\n.lt-main.lt-error {\n  background: var(--destructive);\n  border-color: transparent;\n}\n/* The scan button that came up because the picture has a code: news, like green. */\n.lt-ctl.lt-found {\n  background: #2563eb;\n  border-color: transparent;\n}\n\n/* -------------------------------------------------------- buttons, fields */\n\n.lt-tab:focus-visible,\n.lt-reset:focus-visible,\n.lt-dot:focus-visible {\n  outline: 2px solid var(--ring);\n  outline-offset: 2px;\n}\n\n/* A checkbox is a switch. The knob is a gradient, not a pseudo-element: an\n   input has no ::before in every engine, and a background it always has. */\n\n/* ----------------------------------------------------------------- menu */\n\n.lt-menu {\n  position: absolute;\n  z-index: 4;\n  width: 260px;\n  padding: 4px;\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-menu-item {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  width: 100%;\n  min-height: 36px;\n  padding: 6px 10px;\n  font: inherit;\n  text-align: left;\n  color: inherit;\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 4px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-menu-item .lt-icon {\n  color: var(--muted-foreground);\n}\n/* The item the keyboard is on is highlighted like the one the cursor is on,\n   not ringed: the first item is focused when the menu opens, and a ring there\n   reads as a selection nobody made. */\n.lt-menu-item:hover:not(:disabled),\n.lt-menu-item:focus-visible {\n  background: var(--accent);\n  outline: none;\n}\n.lt-menu-item:disabled {\n  color: var(--muted-foreground);\n  opacity: 0.6;\n  cursor: default;\n}\n.lt-menu-rule {\n  height: 1px;\n  margin: 4px -4px;\n  background: var(--border);\n}\n/* The item and the field under it are one thing to ask. */\n.lt-field-row {\n  display: flex;\n  gap: 6px;\n  padding: 2px 6px 6px 38px;\n}\n\n/* A sheet has to sit on something that takes the press meant to dismiss it. */\n.lt-scrim {\n  position: absolute;\n  inset: 0;\n  z-index: 4;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-menu.lt-sheet {\n  left: 0;\n  right: 0;\n  bottom: var(--lt-kb);\n  width: auto;\n  max-width: 560px;\n  margin: 0 auto;\n  max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  overflow-y: auto;\n  overscroll-behavior: contain;\n  padding: 8px max(8px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px))\n    max(8px, env(safe-area-inset-left, 0px));\n  border-width: 1px 0 0;\n  border-radius: 14px 14px 0 0;\n}\n/* The handle a sheet is expected to have; it says \"this slides\", nothing more. */\n.lt-menu.lt-sheet::before {\n  content: '';\n  flex: none;\n  align-self: center;\n  width: 40px;\n  height: 4px;\n  margin: 0 0 6px;\n  border-radius: 2px;\n  background: var(--input);\n}\n.lt-sheet .lt-menu-item {\n  min-height: 48px;\n  padding: 8px 12px;\n  gap: 14px;\n  font-size: 16px;\n}\n.lt-sheet .lt-menu-item .lt-icon {\n  width: 20px;\n  height: 20px;\n}\n.lt-sheet .lt-field-row {\n  padding: 2px 8px 8px 46px;\n}\n.lt-sheet .lt-menu-rule {\n  margin: 4px 0;\n}\n\n/* ---------------------------------------------------------------- toast */\n\n#lt-toast {\n  position: absolute;\n  z-index: 6;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  max-width: min(520px, calc(100% - 24px));\n  padding: 10px 14px;\n  font-size: 13px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  box-shadow: var(--shadow);\n  pointer-events: none;\n  opacity: 0;\n  visibility: hidden;\n  transition: opacity 0.2s, visibility 0.2s;\n}\n#lt-toast.lt-show {\n  opacity: 1;\n  visibility: visible;\n}\n/* A message with a link in it is something to press. */\n#lt-toast.lt-show.lt-has-link {\n  pointer-events: auto;\n  padding: 8px 8px 8px 14px;\n}\n#lt-toast > span {\n  flex: 1;\n  min-width: 0;\n}\n/* An address shown because it could not be opened: one line, cut short, and\n   selectable for a host where copying is out of reach too. */\n.lt-url {\n  display: block;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 11px;\n  user-select: text;\n  -webkit-user-select: text;\n}\n/* While a tool's bar has the bottom of the screen, messages go to the top. */\n/* What a scanned code says: a card to read and press, not a passing message. */\n#lt-toast.lt-show.lt-codes {\n  pointer-events: auto;\n  align-items: flex-start;\n  width: min(460px, calc(100% - 24px));\n  padding: 10px 8px 10px 14px;\n}\n.lt-codes-list {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  max-height: min(60vh, 420px);\n  overflow-y: auto;\n}\n.lt-code {\n  display: flex;\n  flex-direction: column;\n  gap: 4px;\n}\n.lt-code + .lt-code {\n  padding-top: 12px;\n  border-top: 1px solid var(--border);\n}\n.lt-code-host {\n  font-weight: 600;\n  overflow-wrap: anywhere;\n}\n/* Shown whole, never cut short: what is hidden in an address is what matters. */\n.lt-code-text {\n  color: var(--muted-foreground);\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  white-space: pre-wrap;\n  overflow-wrap: anywhere;\n  user-select: text;\n  -webkit-user-select: text;\n}\n.lt-code-long {\n  max-height: 8.5em;\n  overflow-y: auto;\n}\n.lt-code-warn {\n  color: var(--destructive);\n  font-size: 12px;\n}\n.lt-code-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n  margin-top: 4px;\n}\n\n:host([data-tool]) #lt-toast {\n  bottom: auto;\n  top: calc(12px + env(safe-area-inset-top, 0px));\n}\n\n/* --------------------------------------------------------------- panels */\n\n.lt-panel-backdrop {\n  position: absolute;\n  inset: 0;\n  z-index: 5;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  background: rgba(9, 9, 11, 0.5);\n  pointer-events: auto;\n}\n.lt-panel {\n  width: min(560px, 92vw);\n  max-height: calc(var(--lt-dvh) * 86);\n  display: flex;\n  flex-direction: column;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  overflow: hidden;\n}\n.lt-panel-head,\n.lt-panel-foot {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  padding: 12px 18px;\n  flex: none;\n}\n.lt-panel-head {\n  border-bottom: 1px solid var(--border);\n  justify-content: space-between;\n  font-size: 15px;\n  font-weight: 600;\n  padding-right: 10px;\n}\n.lt-panel-foot {\n  border-top: 1px solid var(--border);\n}\n.lt-spacer {\n  flex: 1;\n}\n.lt-panel-body {\n  padding: 8px 18px 16px;\n  overflow-y: auto;\n  overscroll-behavior: contain;\n}\n\n/* ------------------------------------------------------ settings window */\n\n/* A header, the tabs, the fields and a footer. The tabs are a strip along the\n   top by default - which is what a phone and a narrow window get - and become\n   a rail down the left side where there is room for one (see below). */\n.lt-settings-main {\n  flex: 1;\n  min-height: 0;\n  display: flex;\n  flex-direction: column;\n}\n.lt-settings .lt-panel-head {\n  gap: 12px;\n}\n.lt-settings .lt-panel-head strong {\n  flex: none;\n}\n.lt-search {\n  flex: 1;\n  max-width: 320px;\n  margin-left: auto;\n}\n.lt-search[hidden] {\n  display: none;\n}\n.lt-tabs {\n  flex: none;\n  display: flex;\n  gap: 4px;\n  padding: 8px 14px;\n  overflow-x: auto;\n  overscroll-behavior: contain;\n  border-bottom: 1px solid var(--border);\n  /* The strip scrolls under a finger; a bar across it would only be noise. */\n  scrollbar-width: none;\n}\n.lt-tabs::-webkit-scrollbar {\n  display: none;\n}\n.lt-tab {\n  flex: none;\n  display: flex;\n  align-items: center;\n  height: 32px;\n  padding: 0 12px;\n  font: inherit;\n  font-weight: 500;\n  white-space: nowrap;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: calc(var(--radius) - 2px);\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-tab:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-tab[aria-selected='true'] {\n  color: var(--foreground);\n  background: var(--surface-muted);\n}\n.lt-settings .lt-panel-body {\n  flex: 1;\n  min-height: 0;\n  padding-top: 4px;\n}\n.lt-pane[hidden],\n.lt-row[hidden],\n.lt-extra[hidden],\n.lt-note[hidden],\n.lt-guard[hidden] {\n  display: none;\n}\n.lt-pane-head {\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n  min-height: 28px;\n  margin: 10px 0 2px;\n}\n.lt-pane-head h3 {\n  margin: 0;\n  font-size: 15px;\n  font-weight: 600;\n}\n/* One tab at a time needs no heading over it: the tab says where you are.\n   Search results come from several, and each group says which. */\n.lt-settings:not(.lt-searching) .lt-pane-head h3 {\n  visibility: hidden;\n}\n/* ...and with nothing to reset there is nothing in it at all. */\n.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-ui-btn:not([hidden]))) {\n  min-height: 0;\n  height: 0;\n  margin: 0;\n  overflow: hidden;\n}\n.lt-grid {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  column-gap: 28px;\n}\n\n/* A field: its name, the control, and a line about what it does. Stacked, so\n   the control gets the full width of its column whatever the name's length. */\n.lt-row {\n  display: grid;\n  grid-template-columns: minmax(0, 1fr);\n  align-content: start;\n  gap: 6px;\n  padding: 9px 0;\n}\n.lt-row.lt-row-check {\n  grid-template-columns: minmax(0, 1fr) auto;\n  align-items: center;\n}\n.lt-label {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 20px;\n  font-weight: 500;\n}\n/* The name is a <label for> its control: pressing it focuses or toggles. */\n.lt-label-text {\n  cursor: pointer;\n}\n.lt-hint {\n  grid-column: 1 / -1;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n/* Back to the default; only there when the value is not the default. */\n.lt-reset {\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 20px;\n  height: 20px;\n  padding: 0;\n  color: var(--muted-foreground);\n  background: transparent;\n  border: 0;\n  border-radius: 4px;\n  cursor: pointer;\n}\n.lt-reset:hover {\n  color: var(--foreground);\n  background: var(--accent);\n}\n.lt-reset .lt-icon {\n  width: 14px;\n}\n.lt-guard {\n  font-size: 13px;\n  font-weight: 500;\n}\n\n.lt-color,\n.lt-chord-row {\n  display: flex;\n  align-items: center;\n  gap: 8px;\n  min-width: 0;\n}\n.lt-chord {\n  flex: 1;\n  min-width: 0;\n  justify-content: flex-start;\n  font-variant-numeric: tabular-nums;\n}\n.lt-chord.lt-recording {\n  outline: 2px solid var(--ring);\n  outline-offset: 1px;\n  color: var(--muted-foreground);\n}\n\n/* The buttons over a picture, as a list to tick and to drag into order. */\n.lt-order,\n.lt-site-list {\n  margin: 0;\n  padding: 0;\n  list-style: none;\n}\n.lt-order {\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) - 2px);\n  overflow: hidden;\n}\n.lt-order-item,\n.lt-site {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-height: 40px;\n  padding: 2px 6px 2px 4px;\n  background: var(--background);\n}\n.lt-order-item + .lt-order-item,\n.lt-site + .lt-site {\n  border-top: 1px solid var(--border);\n}\n.lt-order-item.lt-dragging {\n  background: var(--accent);\n}\n/* The handle is the only part that drags, so the rest of the row still\n   scrolls the sheet under a finger. */\n.lt-grip {\n  flex: none;\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  width: 28px;\n  height: 36px;\n  color: var(--muted-foreground);\n  cursor: grab;\n  touch-action: none;\n}\n.lt-order-name {\n  flex: 1;\n  min-width: 0;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-order-name .lt-icon {\n  color: var(--muted-foreground);\n}\n.lt-order-moves {\n  display: flex;\n  flex: none;\n}\n.lt-site {\n  padding-left: 10px;\n}\n.lt-site-host {\n  flex: 1;\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  font-weight: 500;\n}\n.lt-site-rule {\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n.lt-version {\n  padding-top: 4px;\n  font-weight: 600;\n}\n.lt-link {\n  display: inline-flex;\n  align-items: center;\n  height: 32px;\n  color: var(--foreground);\n  text-underline-offset: 3px;\n}\n.lt-facts {\n  border-radius: calc(var(--radius) - 2px);\n  padding: 10px 12px;\n}\n\n/* Room for a rail: the tabs go down the left and short fields sit two to a\n   row. Only for a pointer that can aim - a wide tablet keeps the strip. */\n@media (min-width: 900px) and (pointer: fine) {\n  .lt-settings.lt-pro {\n    width: min(960px, 94vw);\n    height: min(720px, calc(var(--lt-dvh) * 88));\n    max-height: none;\n  }\n  .lt-pro .lt-settings-main {\n    flex-direction: row;\n  }\n  .lt-pro .lt-tabs {\n    flex-direction: column;\n    width: 196px;\n    padding: 12px 8px;\n    overflow-x: hidden;\n    overflow-y: auto;\n    border-bottom: 0;\n    border-right: 1px solid var(--border);\n  }\n  .lt-pro .lt-tab {\n    width: 100%;\n    height: 34px;\n  }\n  .lt-pro .lt-panel-body {\n    padding: 4px 24px 20px;\n  }\n  .lt-pro .lt-grid {\n    grid-template-columns: repeat(2, minmax(0, 1fr));\n  }\n  .lt-pro .lt-row-wide {\n    grid-column: 1 / -1;\n  }\n}\n\n/* Outline slider with its live sample. */\n.lt-slider {\n  display: flex;\n  align-items: center;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-preview {\n  grid-column: 1 / -1;\n  width: 100%;\n  height: auto;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n  margin-top: 6px;\n}\n\n/* The sample translation on the Appearance tab (ui/preview.ts). Stuck to the\n   top of the scrolling body so it is in view from whichever field is being\n   changed, and opaque whatever the popup opacity is: fields scroll under it. */\n.lt-live {\n  position: sticky;\n  top: 0;\n  z-index: 1;\n  margin: 2px 0 6px;\n  background: var(--background);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n  /* The body's own padding is above it, and fields would show in that strip. */\n  box-shadow: 0 -6px 0 var(--background);\n}\n.lt-live[hidden] {\n  display: none;\n}\n.lt-live-head {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n  min-height: 32px;\n  padding: 0 10px;\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n  cursor: pointer;\n  list-style: none;\n  user-select: none;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-live-head::-webkit-details-marker {\n  display: none;\n}\n.lt-live-head:hover {\n  color: var(--foreground);\n}\n.lt-live-chevron {\n  display: flex;\n  transition: transform 0.15s ease;\n}\n.lt-live:not([open]) .lt-live-chevron {\n  transform: rotate(-90deg);\n}\n.lt-live-body {\n  display: flex;\n  align-items: center;\n  gap: 14px;\n  padding: 0 10px 10px;\n}\n/* Sized here and not by its bitmap, which changes with the render sharpness.\n   The height gives way as the window does - a phone with its keyboard up has\n   a body a few fields tall, and the sample may not be most of it. 210px is\n   roughly what the header, the tabs and the footer take. */\n.lt-live-canvas {\n  flex: none;\n  display: block;\n  height: clamp(56px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 176px);\n  width: auto;\n  max-width: 100%;\n  aspect-ratio: 20 / 11;\n  border-radius: calc(var(--radius) - 2px);\n  border: 1px solid var(--border);\n}\n.lt-live-note {\n  min-width: 0;\n  color: var(--muted-foreground);\n  font-size: 12px;\n}\n\n/* A choice that is about where something goes, with a picture of the chosen\n   value (ui/schematics.ts). Tones are classes so the theme colours them. */\n.lt-sch-dim {\n  stroke: var(--muted-foreground);\n  stroke-width: 1.25;\n}\n.lt-sch-ink {\n  stroke: currentColor;\n}\n.lt-sch-solid {\n  fill: currentColor;\n}\n.lt-sch-soft {\n  fill: var(--input);\n  stroke: var(--input);\n}\n\n/* The General tab: what is true now, in a card; the interface as two cards. */\n.lt-card {\n  margin: 6px 0 8px;\n  padding: 2px 16px;\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: var(--radius);\n}\n.lt-card > * + * {\n  border-top: 1px solid var(--border);\n}\n.lt-card > .lt-row {\n  padding: 12px 0;\n}\n.lt-status > .lt-row:first-child .lt-label {\n  font-size: 15px;\n  font-weight: 600;\n}\n.lt-searching .lt-card {\n  padding: 0;\n  border: 0;\n}\n.lt-quick {\n  display: grid;\n  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));\n  gap: 8px;\n  padding-top: 6px;\n}\n.lt-quick-btn {\n  justify-content: flex-start;\n  gap: 10px;\n  min-width: 0;\n}\n.lt-quick-btn > span:not(.lt-quick-meta) {\n  overflow: hidden;\n  text-overflow: ellipsis;\n}\n.lt-quick-meta {\n  margin-inline-start: auto;\n  padding-inline-start: 8px;\n  color: var(--muted-foreground);\n  font-size: 12px;\n  font-weight: 400;\n}\n\n/* Section headings. */\n.lt-group {\n  margin: 18px 0 4px;\n  padding-bottom: 6px;\n  border-bottom: 1px solid var(--border);\n  font-size: 12px;\n  font-weight: 600;\n  color: var(--muted-foreground);\n}\n.lt-group:first-child {\n  margin-top: 6px;\n}\n\n/* Menu commands, for a host that has no menu of its own. */\n.lt-actions {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 8px;\n  padding: 6px 0 0;\n}\n.lt-note {\n  color: var(--muted-foreground);\n  font-size: 12px;\n  padding-top: 10px;\n}\n\n/* The diagnostics report: fixed width, so columns line up as written. */\n.lt-report {\n  margin: 0;\n  padding: 14px 18px;\n  overflow: auto;\n  white-space: pre-wrap;\n  word-break: break-word;\n  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  font-size: 12px;\n  line-height: 1.5;\n  color: var(--foreground);\n  background: var(--surface-muted);\n  user-select: text;\n  -webkit-user-select: text;\n}\n\n/* ---------------------------------------------------------------- tools */\n\n/* The layer over a picture while an area, an object or words are being\n   chosen. It scrolls by default: a webtoon page is taller than the screen,\n   and a layer that swallowed every pan would strand the reader halfway down\n   it with only the close button for a way out. Only a gesture that has to be\n   a drag locks the page - see the region layer and the words. */\n.lt-tool {\n  position: absolute;\n  z-index: 2;\n  overflow: hidden;\n  background: rgba(9, 9, 11, 0.2);\n  outline: 2px solid rgba(255, 255, 255, 0.85);\n  outline-offset: -2px;\n  pointer-events: auto;\n  touch-action: pan-x pan-y;\n  -webkit-user-select: none;\n  user-select: none;\n  -webkit-touch-callout: none;\n}\n/* Dragging out a rectangle is the whole of this tool; without `none` the\n   finger scrolls the page instead. */\n.lt-tool-region {\n  cursor: crosshair;\n  touch-action: none;\n}\n/* The chosen area is the one part left undimmed; the shadow is the dimming,\n   clipped by the layer so it stops at the picture's edge. */\n.lt-sel {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 4px;\n  box-shadow: 0 0 0 9999px rgba(9, 9, 11, 0.45);\n  pointer-events: none;\n}\n.lt-sel[hidden] {\n  display: none;\n}\n\n/* A dot is 16px to look at and 44px to hit. */\n.lt-dot {\n  position: absolute;\n  width: 44px;\n  height: 44px;\n  margin: -22px 0 0 -22px;\n  padding: 0;\n  background: transparent;\n  border: 0;\n  border-radius: 50%;\n  cursor: pointer;\n  -webkit-tap-highlight-color: transparent;\n}\n.lt-dot::after {\n  content: '';\n  position: absolute;\n  inset: 14px;\n  border-radius: 50%;\n  background: #fff;\n  box-shadow: 0 0 0 3px rgba(9, 9, 11, 0.55), 0 1px 5px rgba(0, 0, 0, 0.6);\n  transition: transform 0.12s;\n}\n.lt-dot:hover::after,\n.lt-dot:focus-visible::after,\n.lt-dot:active::after {\n  transform: scale(1.3);\n}\n.lt-objbox {\n  position: absolute;\n  border: 2px solid #fff;\n  border-radius: 6px;\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.5);\n  opacity: 0;\n  pointer-events: none;\n  transition: opacity 0.12s;\n}\n.lt-dot:hover + .lt-objbox,\n.lt-dot:focus-visible + .lt-objbox,\n.lt-dot:active + .lt-objbox {\n  opacity: 1;\n}\n\n/* A stroke that starts on a word is a drag across words and must not pan; one\n   that starts between them scrolls. touch-action is read from where the touch\n   lands, intersected up the tree, and settled before any pointer event - so it\n   has to be on the word itself; setting it from a handler is too late. */\n.lt-word {\n  position: absolute;\n  border-radius: 3px;\n  background: rgba(255, 255, 255, 0.28);\n  box-shadow: 0 0 0 1px rgba(9, 9, 11, 0.45);\n  cursor: pointer;\n  touch-action: none;\n}\n.lt-word.lt-on {\n  background: rgba(56, 189, 248, 0.5);\n  box-shadow: 0 0 0 2px #fff, 0 0 0 3px rgba(9, 9, 11, 0.6);\n}\n\n.lt-bar {\n  position: absolute;\n  z-index: 3;\n  left: 50%;\n  bottom: calc(16px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n  transform: translateX(-50%);\n  display: flex;\n  flex-wrap: wrap;\n  align-items: center;\n  gap: 8px;\n  width: max-content;\n  max-width: min(720px, calc(100% - 24px));\n  padding: 8px 8px 8px 14px;\n  color: var(--foreground);\n  background: var(--surface);\n  border: 1px solid var(--border);\n  border-radius: calc(var(--radius) + 4px);\n  box-shadow: var(--shadow);\n  pointer-events: auto;\n}\n.lt-bar-text {\n  flex: 1 1 180px;\n  min-width: 0;\n  max-height: 2.9em;\n  overflow: hidden;\n  display: flex;\n  align-items: center;\n  gap: 8px;\n}\n.lt-bar .lt-ui-input {\n  flex: 1 1 200px;\n  width: auto;\n}\n.lt-bar-buttons {\n  display: flex;\n  gap: 6px;\n  margin-left: auto;\n}\n\n/* ------------------------------------------------ a thumb, not a cursor */\n\n/* The same question ui/menu.ts asks. Narrow, or touched: either way the\n   targets are 44px, the fields are 16px so iOS does not zoom into them, and\n   whatever opens does so from the bottom edge, where the thumb already is. */\n@media (max-width: 640px), (pointer: coarse) {\n  /* Never under 44px here, whatever size was chosen: small is a mouse's size. */\n  #lt-controls,\n  #lt-controls[data-size='s'] {\n    --lt-ctl: 44px;\n    gap: 6px;\n  }\n  #lt-controls[data-size='l'] {\n    --lt-ctl: 52px;\n  }\n\n  .lt-panel-backdrop {\n    align-items: flex-end;\n  }\n  .lt-panel {\n    width: 100%;\n    max-width: 640px;\n    margin-bottom: var(--lt-kb);\n    max-height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n    border-width: 1px 0 0;\n    border-radius: 14px 14px 0 0;\n  }\n  .lt-panel-head,\n  .lt-panel-foot {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-head {\n    padding-right: max(6px, env(safe-area-inset-right, 0px));\n  }\n  .lt-panel-foot {\n    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));\n  }\n  .lt-panel-body {\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  /* The settings sheet is as tall as it may be whatever tab is open, so\n     changing tab does not move the strip out from under the thumb. */\n  .lt-settings {\n    height: calc(var(--lt-svh) * 100 - var(--lt-kb) - 24px);\n  }\n  .lt-tabs {\n    padding-left: max(10px, env(safe-area-inset-left, 0px));\n    padding-right: max(10px, env(safe-area-inset-right, 0px));\n  }\n  .lt-tab {\n    height: 44px;\n    padding: 0 14px;\n  }\n  .lt-search {\n    max-width: none;\n  }\n  .lt-reset {\n    width: 32px;\n    height: 32px;\n  }\n  /* The title says what it is; the sentence would cost the picture its room. */\n  .lt-live-head {\n    min-height: 40px;\n  }\n  .lt-live-body {\n    justify-content: center;\n  }\n  .lt-live-note {\n    display: none;\n  }\n  .lt-live-canvas {\n    height: clamp(48px, calc((var(--lt-svh) * 100 - var(--lt-kb) - 210px) * 0.3), 132px);\n  }\n  .lt-order-item {\n    min-height: 52px;\n  }\n  .lt-grip {\n    width: 40px;\n    height: 44px;\n  }\n  .lt-panel-foot {\n    flex-wrap: wrap;\n  }\n\n  .lt-bar {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    bottom: calc(8px + var(--lt-kb) + env(safe-area-inset-bottom, 0px));\n    transform: none;\n    width: auto;\n    max-width: none;\n  }\n  .lt-bar .lt-ui-input {\n    flex-basis: 100%;\n  }\n  #lt-toast {\n    left: max(8px, env(safe-area-inset-left, 0px));\n    right: max(8px, env(safe-area-inset-right, 0px));\n    transform: none;\n    max-width: none;\n    font-size: 14px;\n  }\n}\n\n@media (prefers-reduced-motion: reduce) {\n  .lt-ctl,\n  .lt-live-chevron,\n  #lt-toast,\n  .lt-dot::after,\n  .lt-objbox {\n    transition: none;\n  }\n}\n\n/* --------------------------------------------------------------- quick editor */\n\n.lt-panel.lt-editor {\n  width: min(1080px, 96vw);\n  max-width: none;\n}\n.lt-editor-body {\n  display: flex;\n  gap: 14px;\n  min-height: 0;\n  padding: 12px 18px;\n  overflow: auto;\n  overscroll-behavior: contain;\n}\n.lt-editor-stage {\n  flex: 1 1 auto;\n  min-width: 0;\n  display: flex;\n  align-items: flex-start;\n  justify-content: center;\n}\n.lt-editor-frame {\n  position: relative;\n  display: inline-block;\n  line-height: 0;\n  max-width: 100%;\n  border-radius: var(--radius);\n  overflow: hidden;\n  background: var(--muted);\n  /* A finger dragging a box must not scroll the sheet. */\n  touch-action: none;\n}\n.lt-editor-img {\n  display: block;\n  max-width: 100%;\n  max-height: calc(var(--lt-dvh) * 66);\n  width: auto;\n  height: auto;\n  min-width: 120px;\n  min-height: 80px;\n  user-select: none;\n  -webkit-user-select: none;\n  transition: opacity 0.15s;\n}\n.lt-editor-frame.lt-busy .lt-editor-img {\n  opacity: 0.75;\n}\n.lt-editor-box {\n  position: absolute;\n  margin: 0;\n  padding: 0;\n  min-width: 14px;\n  min-height: 14px;\n  border: 1.5px dashed rgba(255, 255, 255, 0.85);\n  border-radius: 4px;\n  outline: 1px solid rgba(0, 0, 0, 0.45);\n  background: transparent;\n  cursor: grab;\n  touch-action: none;\n}\n.lt-editor-box:hover {\n  background: rgba(59, 130, 246, 0.12);\n}\n.lt-editor-box.lt-edited {\n  border-style: solid;\n  border-color: rgba(250, 204, 21, 0.95);\n}\n.lt-editor-box.lt-off {\n  border-color: rgba(161, 161, 170, 0.9);\n}\n.lt-editor-box.lt-picked {\n  border: 2px solid #3b82f6;\n  background: rgba(59, 130, 246, 0.16);\n  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.7);\n}\n.lt-editor-box:active {\n  cursor: grabbing;\n}\n.lt-editor-box:focus-visible {\n  outline: 2px solid var(--ring);\n}\n.lt-editor-side {\n  flex: 0 0 280px;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  min-width: 0;\n}\n.lt-editor-hint {\n  margin: 0;\n}\n.lt-editor-fields {\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n}\n.lt-editor-fields[hidden],\n.lt-editor-hint[hidden] {\n  display: none;\n}\n.lt-editor-field {\n  display: flex;\n  flex-direction: column;\n  gap: 6px;\n}\n.lt-editor-field .lt-label {\n  display: flex;\n  justify-content: space-between;\n}\n.lt-editor-value {\n  color: var(--muted-foreground);\n  font-variant-numeric: tabular-nums;\n}\n.lt-editor-text {\n  min-height: 72px;\n  resize: vertical;\n  font: inherit;\n  line-height: 1.4;\n}\n.lt-editor-range {\n  width: 100%;\n  accent-color: var(--primary);\n}\n.lt-editor-colours {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 10px 16px;\n}\n.lt-editor-colour {\n  display: flex;\n  align-items: center;\n  gap: 6px;\n}\n.lt-editor-swatch {\n  width: 36px;\n  height: 28px;\n  padding: 0;\n  border: 1px solid var(--border);\n  border-radius: 6px;\n  background: transparent;\n  cursor: pointer;\n}\n.lt-editor-toggles {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 6px;\n}\n.lt-editor-toggles .lt-ui-btn[aria-pressed='true'] {\n  color: var(--primary-foreground, #fff);\n  background: var(--primary);\n}\n.lt-editor-foot {\n  flex-wrap: wrap;\n}\n\n@media (max-width: 760px), (pointer: coarse) {\n  .lt-panel.lt-editor {\n    width: 100%;\n  }\n  .lt-editor-body {\n    flex-direction: column;\n    padding-left: max(14px, env(safe-area-inset-left, 0px));\n    padding-right: max(14px, env(safe-area-inset-right, 0px));\n  }\n  .lt-editor-side {\n    flex: none;\n  }\n  .lt-editor-img {\n    max-height: calc(var(--lt-svh) * 46 - var(--lt-kb));\n  }\n  .lt-editor-swatch {\n    width: 44px;\n    height: 36px;\n  }\n  .lt-editor-toggles .lt-ui-btn,\n  .lt-editor-foot .lt-ui-btn {\n    min-height: 40px;\n  }\n  /* Two rows: what to do with the picture, then the way out, on the right\n     where the thumb is - not wherever the wrap happens to leave Apply. */\n  .lt-editor-foot .lt-spacer {\n    flex-basis: 100%;\n    height: 0;\n  }\n  .lt-editor-foot .lt-spacer + .lt-ui-btn {\n    margin-left: auto;\n  }\n}\n\n/* The tint swatches in General. Their colours are the tints themselves, not\n   the theme's, so each says what it will do before it is chosen. */\n/* Translated and failed keep their own colours: they are news, the tint is not. */\n:host([data-accent]) .lt-main:not(.lt-active):not(.lt-error) {\n  background: var(--primary);\n  border-color: transparent;\n}\n@media (hover: none), (pointer: coarse) {\n}\n\n/* ------------------------------------------------- the kit, fitted to us */\n\n/* The controls are userscript-ui-kit's (ui/kit.ts): `lt-ui-*`, coloured by our\n   tokens. What follows only fits them into our layout. A kit control sets\n   `display` on itself, which beats the browser's own [hidden]. */\n[hidden] {\n  display: none !important;\n}\n/* Tiles are the width of the row: under the name, not beside it. */\n.lt-row-tiles > .lt-ui-tiles {\n  min-width: 0;\n}\n/* The picture in a tile is one of our schematics: drawn in the tile's own\n   colour, the chosen one in the primary. */\n.lt-ui-tile .lt-ui-schem {\n  color: var(--foreground);\n  fill: none;\n  stroke: none;\n  stroke-width: 1.5;\n  stroke-linecap: round;\n  stroke-linejoin: round;\n}\n.lt-ui-tile[aria-checked='true'] .lt-ui-schem {\n  color: var(--primary);\n}\n.lt-ui-tile .lt-ui-schem text {\n  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;\n  text-anchor: middle;\n  stroke: none;\n}\n.lt-tile-glyph {\n  display: flex;\n  align-items: center;\n  justify-content: center;\n  height: 100%;\n  color: var(--muted-foreground);\n}\n.lt-ui-tile[aria-checked='true'] .lt-tile-glyph {\n  color: var(--primary);\n}\n/* The interface tiles say what each one is, which takes more than a line. */\n.lt-modes .lt-ui-tile__hint {\n  white-space: normal;\n  text-align: start;\n  line-height: 1.4;\n}\n/* The neutral tint is the theme's own primary. */\n.lt-tint-neutral {\n  background: var(--primary) !important;\n  border-style: solid !important;\n}\n.lt-slider {\n  flex: 1;\n}\n.lt-color .lt-ui-input {\n  flex: 1;\n}\n.lt-color-pick.lt-unset .lt-ui-cp-chip,\n.lt-color-pick.lt-unset .lt-ui-cp-code {\n  opacity: 0.35;\n}\n.lt-chord.lt-ui-btn {\n  justify-content: flex-start;\n}\n.lt-order-moves .lt-ui-btn {\n  width: 32px;\n  height: 32px;\n}\n.lt-bar .lt-ui-input {\n  flex: 1;\n  min-width: 0;\n}\n.lt-field-row .lt-ui-input {\n  flex: 1;\n  min-width: 0;\n}\n\n/* A finger needs 44 pixels, whatever the kit's size for a mouse. */\n@media (max-width: 640px), (pointer: coarse) {\n  .lt-ui-btn,\n  .lt-ui-input,\n  .lt-ui-select,\n  .lt-ui-combobox {\n    min-height: 44px;\n  }\n  .lt-ui-btn--size-icon {\n    width: 44px;\n    height: 44px;\n  }\n  .lt-ui-input {\n    font-size: 16px;\n  }\n  .lt-ui-tile {\n    min-height: 44px;\n  }\n  .lt-order-moves .lt-ui-btn {\n    width: 40px;\n    height: 44px;\n  }\n}\n/* Our choices are said in a few words, not one: they wrap rather than end\n   in an ellipsis that hides the part that tells them apart. */\n.lt-ui-tile__label {\n  white-space: normal;\n  overflow: visible;\n  text-overflow: clip;\n  line-height: 1.3;\n}\n";
   const HOST_ID = "lens-translate-root";
   let shadow = null;
   let host = null;
@@ -9502,24 +11411,20 @@
     host.toggleAttribute("data-translucent", percent < MAX_OPACITY);
   }
   function applyLook(theme, accent) {
-    if (!host) return;
-    if (theme === "light" || theme === "dark") host.dataset["theme"] = theme;
-    else delete host.dataset["theme"];
-    if (typeof accent === "string" && accent !== "zinc" && /^[a-z]+$/.test(accent)) host.dataset["accent"] = accent;
-    else delete host.dataset["accent"];
+    if (host) applyKitLook(host, theme, accent);
   }
-  function adoptStyles(root, css) {
+  function adoptStyles(root, css2) {
     try {
       if ("adoptedStyleSheets" in root && typeof CSSStyleSheet.prototype.replaceSync === "function") {
         const sheet = new CSSStyleSheet();
-        sheet.replaceSync(css);
-        root.adoptedStyleSheets = [sheet];
+        sheet.replaceSync(css2);
+        root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
         return;
       }
     } catch {
     }
     const element = document.createElement("style");
-    element.textContent = css;
+    element.textContent = css2;
     root.appendChild(element);
   }
   function uiRoot() {
@@ -9540,6 +11445,7 @@
       "pointer-events: none"
     ].map((rule) => `${rule} !important`).join(";");
     shadow = host.attachShadow({ mode: "open" });
+    setUpKit(uiRoot, shadow);
     adoptStyles(shadow, `${styles}
 ${OVERLAY_CSS}`);
     containEvents(host);
@@ -9573,7 +11479,12 @@ ${OVERLAY_CSS}`);
     entry.className = "lt-menu-item";
     entry.setAttribute("role", "menuitem");
     if (item.id) entry.dataset["item"] = item.id;
-    entry.innerHTML = item.icon ? icon(item.icon) : '<span class="lt-icon"></span>';
+    if (item.icon) entry.appendChild(iconNode(item.icon));
+    else {
+      const blank2 = document.createElement("span");
+      blank2.className = "lt-icon";
+      entry.appendChild(blank2);
+    }
     const label = document.createElement("span");
     label.textContent = item.label;
     entry.appendChild(label);
@@ -9592,30 +11503,24 @@ ${OVERLAY_CSS}`);
     group.className = "lt-menu-ask";
     const row2 = document.createElement("div");
     row2.className = "lt-field-row";
-    const input = document.createElement("input");
-    input.type = "text";
-    input.className = "lt-input";
-    input.value = field.value;
-    input.placeholder = field.placeholder;
-    input.setAttribute("aria-label", field.placeholder);
-    input.enterKeyHint = "send";
-    const send = document.createElement("button");
-    send.type = "button";
-    send.className = "lt-btn lt-primary lt-square";
-    send.setAttribute("aria-label", field.sendLabel);
-    send.innerHTML = icon("send");
-    row2.append(input, send);
+    const input$1 = input({ type: "text" });
+    input$1.value = field.value;
+    input$1.placeholder = field.placeholder;
+    input$1.setAttribute("aria-label", field.placeholder);
+    input$1.enterKeyHint = "send";
+    const send = uiButton("", { variant: "default", size: "icon", icon: "send", name: field.sendLabel });
+    row2.append(input$1, send);
     group.append(entry, row2);
     const submit = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      const text2 = input.value;
+      const text2 = input$1.value;
       closeMenu();
       field.submit(text2);
     };
     entry.addEventListener("click", submit);
     send.addEventListener("click", submit);
-    input.addEventListener("keydown", (event) => {
+    input$1.addEventListener("keydown", (event) => {
       if (event.key === "Enter" && !event.isComposing) submit(event);
     });
     return group;
@@ -9657,9 +11562,9 @@ ${OVERLAY_CSS}`);
     if (!compact) {
       const box = element.getBoundingClientRect();
       const left = Math.max(4, Math.min(at.left, window.innerWidth - box.width - 4));
-      const top = Math.max(4, Math.min(at.top, window.innerHeight - box.height - 4));
+      const top2 = Math.max(4, Math.min(at.top, window.innerHeight - box.height - 4));
       element.style.left = `${left}px`;
-      element.style.top = `${top}px`;
+      element.style.top = `${top2}px`;
     }
     const away = (event) => {
       const path = event.composedPath();
@@ -9696,16 +11601,16 @@ ${OVERLAY_CSS}`);
   const BLACK = 4279308561;
   const WHITE = 4294967295;
   const BAND = 4280953418;
-  function row(source, cx, cy, size) {
-    return { source, cx, cy, w: [...source].length * size, h: size + 1 };
+  function row(source, cx2, cy, size) {
+    return { source, cx: cx2, cy, w: [...source].length * size, h: size + 1 };
   }
   function rowFrom(source, left, cy, size) {
     const w = [...source].length * size;
     return { source, cx: left + w / 2, cy, w, h: size + 1 };
   }
-  function column(source, cx, top, size) {
+  function column(source, cx2, top2, size) {
     const h = [...source].length * size;
-    return { source, cx, cy: top + h / 2, w: size + 1, h };
+    return { source, cx: cx2, cy: top2 + h / 2, w: size + 1, h };
   }
   const SAMPLE = [
     {
@@ -9788,16 +11693,16 @@ ${OVERLAY_CSS}`);
   });
   function paragraphBox(paragraph) {
     let left = Infinity;
-    let top = Infinity;
+    let top2 = Infinity;
     let right = -Infinity;
     let bottom = -Infinity;
     for (const line2 of paragraph.lines) {
       left = Math.min(left, line2.cx - line2.w / 2);
       right = Math.max(right, line2.cx + line2.w / 2);
-      top = Math.min(top, line2.cy - line2.h / 2);
+      top2 = Math.min(top2, line2.cy - line2.h / 2);
       bottom = Math.max(bottom, line2.cy + line2.h / 2);
     }
-    return { cx: (left + right) / 2, cy: (top + bottom) / 2, w: right - left, h: bottom - top };
+    return { cx: (left + right) / 2, cy: (top2 + bottom) / 2, w: right - left, h: bottom - top2 };
   }
   function patchRect(paragraph, line2) {
     const w = line2.w + paragraph.hPad * line2.h;
@@ -9944,9 +11849,9 @@ ${OVERLAY_CSS}`);
           ctx.fillText(line2.source, line2.cx, line2.cy);
           continue;
         }
-        const top = line2.cy - line2.h / 2;
+        const top2 = line2.cy - line2.h / 2;
         [...line2.source].forEach((char, index) => {
-          ctx.fillText(char, line2.cx, top + (index + 0.5) * paragraph.size);
+          ctx.fillText(char, line2.cx, top2 + (index + 0.5) * paragraph.size);
         });
       }
     }
@@ -9999,7 +11904,7 @@ ${OVERLAY_CSS}`);
     summary.className = "lt-live-head";
     const chevron = document.createElement("span");
     chevron.className = "lt-live-chevron";
-    chevron.innerHTML = icon("down", 14);
+    chevron.replaceChildren(iconNode("down", 14));
     const title = document.createElement("span");
     title.textContent = t("preview.title");
     summary.append(chevron, title);
@@ -10097,7 +12002,7 @@ ${OVERLAY_CSS}`);
     y2,
     tone
   });
-  const stroke = (cx, y, w, tone = "ink") => line$1(cx - w / 2, y, cx + w / 2, y, tone);
+  const stroke = (cx2, y, w, tone = "ink") => line$1(cx2 - w / 2, y, cx2 + w / 2, y, tone);
   const FRAME = { x: 4, y: 4, w: 52, h: 32 };
   const frame = () => rect(FRAME.x, FRAME.y, FRAME.w, FRAME.h, "dim", 3);
   function controls(corner, size, count = 3) {
@@ -10176,13 +12081,13 @@ ${OVERLAY_CSS}`);
   const ALIGN_WIDTHS = [36, 24, 30, 18];
   function textAlign(value) {
     if (value === "auto") {
-      const block = (left, tone) => [16, 10, 14, 8].map((w, i) => line$1(left, 11 + i * 6, left + w, 11 + i * 6, tone));
+      const block2 = (left, tone) => [16, 10, 14, 8].map((w, i) => line$1(left, 11 + i * 6, left + w, 11 + i * 6, tone));
       return [
-        ...block(6, "dim"),
+        ...block2(6, "dim"),
         line$1(26, 20, 34, 20, "dim"),
         line$1(31, 17, 34, 20, "dim"),
         line$1(31, 23, 34, 20, "dim"),
-        ...block(38, "ink")
+        ...block2(38, "ink")
       ];
     }
     return ALIGN_WIDTHS.map((w, i) => {
@@ -10296,48 +12201,65 @@ ${OVERLAY_CSS}`);
   function button$1(className, text2, act) {
     const element = el$1("button", className, text2);
     element.type = "button";
-    if (act) element.dataset["act"] = act;
     return element;
   }
-  const changed = (input) => {
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  };
-  const SVG = "http://www.w3.org/2000/svg";
-  function drawSchematic(svg, key, value) {
-    svg.textContent = "";
-    for (const shape of schematic(key, value)) {
-      const node = document.createElementNS(SVG, shape.kind);
-      node.setAttribute("class", `lt-sch-${shape.tone}`);
-      const set = (attributes) => {
-        for (const [name, number] of Object.entries(attributes)) node.setAttribute(name, String(number));
-      };
-      if (shape.kind === "rect") {
-        set({ x: shape.x, y: shape.y, width: shape.w, height: shape.h, rx: shape.r });
-      } else if (shape.kind === "line") {
-        set({ x1: shape.x1, y1: shape.y1, x2: shape.x2, y2: shape.y2 });
-      } else if (shape.kind === "ellipse") {
-        set({ cx: shape.cx, cy: shape.cy, rx: shape.rx, ry: shape.ry });
-      } else if (shape.kind === "polygon") {
-        node.setAttribute("points", shape.points.map(([x, y]) => `${x},${y}`).join(" "));
-      } else {
-        set({ x: shape.x, y: shape.y });
-        node.textContent = shape.text;
-      }
-      svg.appendChild(node);
-    }
+  function action(label, options = {}) {
+    const node = button$2({
+      label,
+      variant: options.variant ?? "outline",
+      size: options.size ?? "default",
+      ...options.icon ? { icon: iconNode(options.icon, 16) } : {},
+      ...options.name ? { ariaLabel: options.name, title: options.name } : {},
+      ...options.className ? { className: options.className } : {}
+    });
+    if (options.act) node.dataset["act"] = options.act;
+    return node;
   }
-  function withSchematic(field, select) {
-    const svg = document.createElementNS(SVG, "svg");
-    svg.setAttribute("class", "lt-sch");
-    svg.setAttribute("viewBox", `0 0 ${SCHEMATIC_W} ${SCHEMATIC_H}`);
-    svg.setAttribute("aria-hidden", "true");
-    const refresh = () => drawSchematic(svg, field.key, select.value);
-    select.addEventListener("input", refresh);
-    select.addEventListener("change", refresh);
-    refresh();
-    const holder = el$1("span", "lt-pick");
-    holder.append(svg, select);
-    return holder;
+  const changed = (control) => {
+    control.dispatchEvent(new Event("input", { bubbles: true }));
+    control.dispatchEvent(new Event("change", { bubbles: true }));
+  };
+  const toneClass = (tone) => `lt-sch-${tone}`;
+  function buildTiles(field, settings) {
+    const pictured = hasSchematic(field.key);
+    const group = optionTiles({
+      ariaLabel: fieldLabel(field),
+      value: String(settings[field.key]),
+      key: field.key,
+      minWidth: pictured ? 104 : 128,
+      ...pictured ? { sampleHeight: 40 } : {},
+      options: fieldChoices(field).map(([value, label]) => ({
+        value,
+        label,
+        ...pictured ? {
+          preview: () => schematic$1(schematic(field.key, value), { width: SCHEMATIC_W, height: SCHEMATIC_H, toneClass })
+        } : {}
+      })),
+      onChange: () => changed(group)
+    });
+    return group;
+  }
+  const MOST_TILES = 4;
+  function buildChoice(field, settings) {
+    const value = String(settings[field.key]);
+    if (field.choices) {
+      const list = combobox({
+        ariaLabel: fieldLabel(field),
+        value,
+        key: field.key,
+        options: field.choices().map(([code2, label]) => ({ value: code2, label, keywords: code2 })),
+        onChange: () => changed(list)
+      });
+      return list;
+    }
+    if (hasSchematic(field.key) || (field.options?.length ?? 0) <= MOST_TILES) return buildTiles(field, settings);
+    const select$1 = select({
+      value,
+      ariaLabel: fieldLabel(field),
+      options: fieldChoices(field).map(([option, label]) => ({ value: option, label }))
+    });
+    select$1.dataset["key"] = field.key;
+    return select$1;
   }
   function readout(field, value) {
     if (field.unit === "%") return `${Math.round(value * 100)}%`;
@@ -10345,55 +12267,52 @@ ${OVERLAY_CSS}`);
     return `${value.toFixed((field.step ?? 1) < 0.1 ? 2 : 1)}x`;
   }
   function buildRange(field, settings) {
-    const slider = el$1("input", "lt-input");
-    slider.type = "range";
-    if (field.min !== void 0) slider.min = String(field.min);
-    if (field.max !== void 0) slider.max = String(field.max);
-    if (field.step !== void 0) slider.step = String(field.step);
-    slider.value = String(settings[field.key]);
-    slider.dataset["key"] = field.key;
-    const value = el$1("span", "lt-readout");
     const wantsPreview = field.key === "outlineScale";
     const livePopup = field.key === "popupOpacity";
     const preview = el$1("canvas", "lt-preview");
     preview.width = 460;
     preview.height = 64;
-    const refresh = () => {
-      const number = Number(slider.value);
-      value.textContent = readout(field, number);
+    const react = (number) => {
       if (wantsPreview) drawOutlinePreview(preview, number);
       if (livePopup) applyPopupOpacity(number);
     };
-    slider.addEventListener("input", refresh);
-    refresh();
-    const holder = el$1("span", "lt-slider");
-    holder.append(slider, value);
+    const holder = slider({
+      value: Number(settings[field.key]),
+      ...field.min !== void 0 ? { min: field.min } : {},
+      ...field.max !== void 0 ? { max: field.max } : {},
+      ...field.step !== void 0 ? { step: field.step } : {},
+      ariaLabel: fieldLabel(field),
+      showValue: (number) => readout(field, number),
+      className: "lt-slider",
+      onInput: react
+    });
+    const range = holder.querySelector("input");
+    if (range) range.dataset["key"] = field.key;
+    react(Number(settings[field.key]));
     return wantsPreview ? [holder, preview] : [holder];
   }
+  const SWATCHES = ["#ffffff", "#000000", "#ef4444", "#f97316", "#eab308", "#22c55e", "#06b6d4", "#3b82f6", "#8b5cf6", "#ec4899"];
   function buildColor(field, settings) {
-    const text2 = el$1("input", "lt-input");
-    text2.type = "text";
-    text2.value = String(settings[field.key]);
-    text2.placeholder = t("color.auto");
+    const text2 = input({ value: String(settings[field.key]), placeholder: t("color.auto"), className: "lt-color-text" });
     text2.dataset["key"] = field.key;
     text2.maxLength = 7;
     text2.spellcheck = false;
-    const swatch = el$1("input", "lt-swatch");
-    swatch.type = "color";
-    swatch.setAttribute("aria-label", t("color.pick"));
-    const sync = () => {
-      const set = /^#[0-9a-f]{6}$/i.test(text2.value.trim());
-      if (set) swatch.value = text2.value.trim();
-      swatch.classList.toggle("lt-unset", !set);
-    };
-    sync();
-    text2.addEventListener("input", sync);
-    swatch.addEventListener("input", () => {
-      text2.value = swatch.value;
-      changed(text2);
+    const valid = () => /^#[0-9a-f]{6}$/i.test(text2.value.trim()) ? text2.value.trim() : null;
+    const picker = colorPicker({
+      value: valid() ?? "#ffffff",
+      ariaLabel: t("color.pick"),
+      swatches: SWATCHES,
+      className: "lt-color-pick",
+      onInput: (hex) => {
+        text2.value = hex;
+        picker.classList.remove("lt-unset");
+        text2.dispatchEvent(new Event("input", { bubbles: true }));
+      }
     });
+    picker.classList.toggle("lt-unset", valid() === null);
+    text2.addEventListener("input", () => picker.classList.toggle("lt-unset", valid() === null));
     const holder = el$1("span", "lt-color");
-    holder.append(swatch, text2);
+    holder.append(picker, text2);
     return [holder];
   }
   function buildChord(field, settings) {
@@ -10401,18 +12320,16 @@ ${OVERLAY_CSS}`);
     value.type = "hidden";
     value.value = String(settings[field.key]);
     value.dataset["key"] = field.key;
-    const record = button$1("lt-btn lt-chord", "");
-    const clear = button$1("lt-btn lt-ghost lt-square", "");
-    clear.innerHTML = icon("close", 16);
-    clear.setAttribute("aria-label", t("chord.clear"));
-    let listening = false;
+    const record = action("", { className: "lt-chord" });
+    const clear = action("", { variant: "ghost", size: "icon", icon: "close", name: t("chord.clear") });
+    let listening2 = false;
     const show = () => {
-      record.textContent = listening ? t("chord.record") : formatChord(value.value) || t("chord.none");
-      record.classList.toggle("lt-recording", listening);
+      record.textContent = listening2 ? t("chord.record") : formatChord(value.value) || t("chord.none");
+      record.classList.toggle("lt-recording", listening2);
       clear.hidden = !value.value;
     };
     const stop = () => {
-      listening = false;
+      listening2 = false;
       recording = false;
       show();
     };
@@ -10422,15 +12339,15 @@ ${OVERLAY_CSS}`);
       changed(value);
     };
     record.addEventListener("click", () => {
-      listening = !listening;
-      recording = listening;
+      listening2 = !listening2;
+      recording = listening2;
       show();
     });
     record.addEventListener("blur", () => {
-      if (listening) stop();
+      if (listening2) stop();
     });
     record.addEventListener("keydown", (event) => {
-      if (!listening) return;
+      if (!listening2) return;
       event.preventDefault();
       event.stopPropagation();
       if (event.key === "Escape") return stop();
@@ -10468,25 +12385,21 @@ ${OVERLAY_CSS}`);
       const row2 = el$1("li", "lt-order-item");
       row2.dataset["button"] = entry.id;
       const grip = el$1("span", "lt-grip");
-      grip.innerHTML = icon("grip", 16);
+      grip.replaceChildren(iconNode("grip", 16));
       grip.title = t("buttons.drag");
-      const pin = el$1("input", "lt-input");
-      pin.type = "checkbox";
-      pin.checked = entry.pinned;
-      pin.setAttribute("aria-label", t("buttons.pin", { name }));
-      pin.addEventListener("change", () => commit(togglePinned(entries2, entry.id)));
+      const pin = checkbox({
+        checked: entry.pinned,
+        ariaLabel: t("buttons.pin", { name }),
+        onChange: () => commit(togglePinned(entries2, entry.id))
+      });
       const label = el$1("span", "lt-order-name");
-      label.innerHTML = icon(BUTTON_ICONS[entry.id], 16);
+      label.replaceChildren(iconNode(BUTTON_ICONS[entry.id], 16));
       label.append(name);
-      const up = button$1("lt-btn lt-ghost lt-square", "");
-      up.innerHTML = icon("up", 16);
+      const up = action("", { variant: "ghost", size: "icon", icon: "up", name: t("buttons.up", { name }) });
       up.dataset["move"] = "up";
-      up.setAttribute("aria-label", t("buttons.up", { name }));
       up.addEventListener("click", () => commit(moveButton(entries2, entry.id, -1), { id: entry.id, act: "up" }));
-      const down = button$1("lt-btn lt-ghost lt-square", "");
-      down.innerHTML = icon("down", 16);
+      const down = action("", { variant: "ghost", size: "icon", icon: "down", name: t("buttons.down", { name }) });
       down.dataset["move"] = "down";
-      down.setAttribute("aria-label", t("buttons.down", { name }));
       down.addEventListener("click", () => commit(moveButton(entries2, entry.id, 1), { id: entry.id, act: "down" }));
       let dragging = false;
       grip.addEventListener("pointerdown", (event) => {
@@ -10529,20 +12442,23 @@ ${OVERLAY_CSS}`);
     return [value, list];
   }
   function buildField(field, settings) {
-    const compound = field.type === "buttons" || field.type === "chord";
+    const tiles = field.type === "select" && !field.choices && (hasSchematic(field.key) || (field.options?.length ?? 0) <= MOST_TILES);
+    const compound = field.type === "buttons" || field.type === "chord" || tiles;
     const row2 = el$1("div", "lt-row");
     row2.dataset["field"] = field.key;
     if (field.wide) row2.classList.add("lt-row-wide");
     const id = `lt-field-${field.key}`;
     const label = el$1("span", "lt-label");
-    if (compound) label.textContent = fieldLabel(field);
-    else {
+    if (compound) {
+      label.textContent = fieldLabel(field);
+      label.id = `${id}-name`;
+    } else {
       const name = el$1("label", "lt-label-text", fieldLabel(field));
       name.htmlFor = id;
       label.appendChild(name);
     }
     const reset = button$1("lt-reset", "");
-    reset.innerHTML = icon("undo", 14);
+    reset.replaceChildren(iconNode("undo", 14));
     reset.dataset["reset"] = field.key;
     reset.title = t("panel.resetField");
     reset.setAttribute("aria-label", `${t("panel.resetField")}: ${fieldLabel(field)}`);
@@ -10554,31 +12470,33 @@ ${OVERLAY_CSS}`);
     else if (field.type === "chord") row2.append(...buildChord(field, settings));
     else if (field.type === "buttons") row2.append(...buildButtons(field, settings));
     else if (field.type === "select") {
-      const select = el$1("select", "lt-input");
-      for (const [value, text2] of fieldChoices(field)) {
-        const option = el$1("option", void 0, text2);
-        option.value = value;
-        select.appendChild(option);
+      const choice = buildChoice(field, settings);
+      if (tiles) {
+        row2.classList.add("lt-row-wide", "lt-row-tiles");
+        choice.setAttribute("aria-labelledby", label.id);
       }
-      select.value = String(settings[field.key]);
-      select.dataset["key"] = field.key;
-      row2.appendChild(hasSchematic(field.key) ? withSchematic(field, select) : select);
+      row2.appendChild(choice);
+    } else if (field.type === "checkbox") {
+      const toggle = switchControl({
+        checked: Boolean(settings[field.key]),
+        key: field.key,
+        onChange: () => changed(toggle)
+      });
+      row2.classList.add("lt-row-check");
+      row2.appendChild(toggle);
     } else {
-      const control2 = el$1("input", "lt-input");
-      control2.type = field.type;
-      if (field.type === "checkbox") {
-        control2.checked = Boolean(settings[field.key]);
-        row2.classList.add("lt-row-check");
-      } else {
-        if (field.step !== void 0) control2.step = String(field.step);
-        if (field.min !== void 0) control2.min = String(field.min);
-        if (field.max !== void 0) control2.max = String(field.max);
-        control2.value = shown(field, settings[field.key]);
-      }
+      const control2 = input({
+        type: field.type === "number" ? "number" : "text",
+        // Bytes are stored, megabytes are shown: nobody wants to type 33554432.
+        value: shown(field, settings[field.key]),
+        ...field.step !== void 0 ? { step: field.step } : {},
+        ...field.min !== void 0 ? { min: field.min } : {},
+        ...field.max !== void 0 ? { max: field.max } : {}
+      });
       control2.dataset["key"] = field.key;
       row2.appendChild(control2);
     }
-    const control = compound ? null : row2.querySelector(`[data-key="${field.key}"]`);
+    const control = compound && !tiles ? null : row2.querySelector(`[data-key="${field.key}"]`);
     if (control) control.id = id;
     const hint = fieldHint(field);
     if (hint) {
@@ -10589,25 +12507,30 @@ ${OVERLAY_CSS}`);
     }
     return row2;
   }
-  function readControl(field, input) {
-    return field.type === "checkbox" ? input.checked : input.value;
+  function readControl(field, control) {
+    const role = control.getAttribute("role");
+    if (role === "switch") return isSwitchOn(control);
+    if (role === "radiogroup") return getTilesValue(control);
+    if (control.classList.contains("lt-ui-combobox")) return getComboboxValue(control);
+    const input2 = control;
+    return field.type === "checkbox" ? input2.checked : input2.value;
   }
   function controlsOf(root) {
     const found = [];
     for (const field of FIELDS) {
-      const input = root.querySelector(`[data-key="${field.key}"]`);
-      if (input) found.push([field, input]);
+      const control = root.querySelector(`[data-key="${field.key}"]`);
+      if (control) found.push([field, control]);
     }
     return found;
   }
   function recordBaseline(root, baseline) {
-    for (const [field, input] of controlsOf(root)) baseline.set(input, readControl(field, input));
+    for (const [field, control] of controlsOf(root)) baseline.set(control, readControl(field, control));
   }
   function collect(root, baseline) {
     return formPatch(
-      controlsOf(root).map(([field, input]) => {
-        const now = readControl(field, input);
-        return [field, now, baseline.get(input) ?? now];
+      controlsOf(root).map(([field, input2]) => {
+        const now = readControl(field, input2);
+        return [field, now, baseline.get(input2) ?? now];
       })
     );
   }
@@ -10634,13 +12557,10 @@ ${OVERLAY_CSS}`);
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-label", t("panel.aria"));
     const head = el$1("header", "lt-panel-head");
-    const search = el$1("input", "lt-input lt-search");
-    search.type = "search";
+    const search = input({ type: "search", className: "lt-search" });
     search.placeholder = t("panel.search");
     search.setAttribute("aria-label", t("panel.search"));
-    const x = button$1("lt-x", "", "cancel");
-    x.innerHTML = icon("close");
-    x.setAttribute("aria-label", t("panel.close"));
+    const x = action("", { variant: "ghost", size: "icon", icon: "close", name: t("panel.close"), act: "cancel" });
     head.append(el$1("strong", void 0, t("panel.title")), search, x);
     const tabs = el$1("nav", "lt-tabs");
     tabs.setAttribute("role", "tablist");
@@ -10650,12 +12570,12 @@ ${OVERLAY_CSS}`);
     const foot = el$1("footer", "lt-panel-foot");
     const guard = el$1("span", "lt-guard", t("panel.unsaved"));
     guard.hidden = true;
-    const discard = button$1("lt-btn lt-ghost", t("panel.discard"), "discard");
+    const discard = action(t("panel.discard"), { variant: "ghost", act: "discard" });
     discard.hidden = true;
-    const keep = button$1("lt-btn", t("panel.keepEditing"), "keep");
+    const keep = action(t("panel.keepEditing"), { act: "keep" });
     keep.hidden = true;
-    const cancel = button$1("lt-btn lt-ghost", t("panel.cancel"), "cancel");
-    const save = button$1("lt-btn lt-primary", t("panel.save"), "save");
+    const cancel = action(t("panel.cancel"), { variant: "ghost", act: "cancel" });
+    const save = action(t("panel.save"), { variant: "default", act: "save" });
     foot.append(guard, el$1("span", "lt-spacer"), discard, keep, cancel, save);
     dialog.append(head, main, foot);
     backdrop.appendChild(dialog);
@@ -10722,130 +12642,112 @@ ${OVERLAY_CSS}`);
     let syncSiteNow = () => {
     };
     const buildSiteNow = () => {
-      const row2 = el$1("div", "lt-row lt-extra lt-site-now");
+      const row2 = el$1("div", "lt-row lt-row-wide lt-extra lt-site-now");
       row2.appendChild(el$1("span", "lt-label", t("general.site", { host: hostOf() })));
-      const group = el$1("div", "lt-segmented");
-      group.setAttribute("role", "radiogroup");
-      group.setAttribute("aria-label", t("general.site", { host: hostOf() }));
       const hint = el$1("span", "lt-hint");
-      const choices = ["off", "default", "auto"].map((mode) => {
-        const choice = button$1("lt-seg", t(`general.site.${mode}`));
-        choice.setAttribute("role", "radio");
-        choice.addEventListener("click", () => {
-          if (context.site() === mode) return;
+      const group = optionTiles({
+        ariaLabel: t("general.site", { host: hostOf() }),
+        value: context.site(),
+        minWidth: 72,
+        options: ["off", "default", "auto"].map((mode) => ({ value: mode, label: t(`general.site.${mode}`) })),
+        onChange: (mode) => {
           context.setSite(mode);
           syncSiteNow();
           redrawSites();
-        });
-        group.appendChild(choice);
-        return [mode, choice];
+        }
       });
       syncSiteNow = () => {
         const now = context.site();
-        for (const [mode, choice] of choices) choice.setAttribute("aria-checked", String(mode === now));
         hint.textContent = now === "off" ? t("general.site.hint.off") : now === "auto" ? t("general.site.hint.auto") : current().autoTranslate ? t("general.site.hint.defaultAuto") : t("general.site.hint.default");
       };
       row2.append(group, hint);
       return row2;
     };
+    const glyphTile = (name) => {
+      const holder = el$1("span", "lt-tile-glyph");
+      holder.appendChild(iconNode(name, 20));
+      return holder;
+    };
     const buildModes = (values) => {
       const field = fieldOf("uiMode");
-      const row2 = el$1("div", "lt-row lt-row-wide lt-modes-row");
+      const row2 = el$1("div", "lt-row lt-row-wide lt-row-tiles lt-modes-row");
       row2.dataset["field"] = field.key;
       row2.appendChild(el$1("span", "lt-label", fieldLabel(field)));
-      const select = el$1("select", "lt-input");
-      select.hidden = true;
-      for (const value of ["simple", "pro"]) {
-        const option = el$1("option", void 0, value);
-        option.value = value;
-        select.appendChild(option);
-      }
-      select.value = values.uiMode;
-      select.dataset["key"] = field.key;
-      const cards = el$1("div", "lt-modes");
-      cards.setAttribute("role", "radiogroup");
-      cards.setAttribute("aria-label", fieldLabel(field));
-      for (const [mode, glyph] of [
-        ["simple", "translate"],
-        ["pro", "layers"]
-      ]) {
-        const card2 = button$1("lt-mode", "");
-        card2.setAttribute("role", "radio");
-        card2.setAttribute("aria-checked", String(values.uiMode === mode));
-        const title = el$1("span", "lt-mode-title");
-        title.innerHTML = icon(glyph, 16);
-        title.appendChild(el$1("span", void 0, t(`general.${mode}.title`)));
-        card2.append(title, el$1("span", "lt-mode-desc", t(`general.${mode}.desc`)));
-        card2.addEventListener("click", () => {
-          if (select.value === mode) return;
-          select.value = mode;
-          select.dispatchEvent(new Event("change", { bubbles: true }));
-        });
-        cards.appendChild(card2);
-      }
-      row2.append(select, cards);
+      const group = optionTiles({
+        ariaLabel: fieldLabel(field),
+        value: values.uiMode,
+        key: field.key,
+        minWidth: 160,
+        sampleHeight: 28,
+        className: "lt-modes",
+        options: [
+          ["simple", "translate"],
+          ["pro", "layers"]
+        ].map(([mode, name]) => ({
+          value: mode,
+          label: t(`general.${mode}.title`),
+          hint: t(`general.${mode}.desc`),
+          preview: () => glyphTile(name)
+        })),
+        onChange: () => changed(group)
+      });
+      row2.appendChild(group);
       return row2;
+    };
+    const TINTS = { zinc: null, ...ACCENTS };
+    const THEMES = {
+      auto: ["#ffffff", "#09090b"],
+      light: ["#ffffff", "#f4f4f5"],
+      dark: ["#27272a", "#09090b"],
+      ...Object.fromEntries(PALETTES.map((palette) => [palette.id, [palette.surface, palette.accent]]))
     };
     const buildLook = (values) => {
       const card2 = el$1("div", "lt-card lt-look");
       const live2 = { theme: values.uiTheme, accent: values.uiAccent };
       const show2 = () => applyLook(live2.theme, live2.accent);
-      const hiddenSelect = (field, value) => {
-        const select = el$1("select", "lt-input");
-        select.hidden = true;
-        for (const option of field.options ?? []) {
-          const node = el$1("option", void 0, option);
-          node.value = option;
-          select.appendChild(node);
-        }
-        select.value = value;
-        select.dataset["key"] = field.key;
-        return select;
-      };
-      const group = (field, value, className, make, onPick) => {
-        const row2 = el$1("div", "lt-row lt-row-wide");
-        row2.dataset["field"] = field.key;
-        row2.appendChild(el$1("span", "lt-label", fieldLabel(field)));
-        const select = hiddenSelect(field, value);
-        const choices = el$1("div", className);
-        choices.setAttribute("role", "radiogroup");
-        choices.setAttribute("aria-label", fieldLabel(field));
-        const buttons = (field.options ?? []).map((option) => {
-          const choice = make(option);
-          choice.setAttribute("role", "radio");
-          choice.setAttribute("aria-checked", String(option === value));
-          choice.addEventListener("click", () => {
-            select.value = option;
-            for (const [i, other] of buttons.entries()) {
-              other.setAttribute("aria-checked", String(field.options?.[i] === option));
-            }
-            onPick(option);
-            select.dispatchEvent(new Event("change", { bubbles: true }));
-          });
-          return choice;
+      const row2 = (field, value, preview2, pick) => {
+        const holder = el$1("div", "lt-row lt-row-wide lt-row-tiles");
+        holder.dataset["field"] = field.key;
+        holder.appendChild(el$1("span", "lt-label", fieldLabel(field)));
+        const group = optionTiles({
+          ariaLabel: fieldLabel(field),
+          value,
+          key: field.key,
+          minWidth: 72,
+          sampleHeight: 24,
+          options: (field.options ?? []).map((option) => ({
+            value: option,
+            label: t(`set.${field.key}.opt.${option}`),
+            preview: () => preview2(option)
+          })),
+          onChange: (option) => {
+            pick(option);
+            changed(group);
+          }
         });
-        choices.append(...buttons);
-        row2.append(select, choices);
-        return row2;
+        holder.appendChild(group);
+        return holder;
       };
-      const theme = fieldOf("uiTheme");
-      const accent = fieldOf("uiAccent");
       card2.append(
-        group(theme, values.uiTheme, "lt-segmented", (option) => button$1("lt-seg", t(`set.uiTheme.opt.${option}`)), (option) => {
-          live2.theme = option;
-          show2();
-        }),
-        group(
-          accent,
-          values.uiAccent,
-          "lt-swatches",
+        row2(
+          fieldOf("uiTheme"),
+          values.uiTheme,
           (option) => {
-            const swatch = button$1("lt-swatch", "");
-            swatch.dataset["tint"] = option;
-            const name = t(`set.uiAccent.opt.${option}`);
-            swatch.title = name;
-            swatch.setAttribute("aria-label", name);
-            return swatch;
+            const [a, b] = THEMES[option] ?? ["#ffffff", "#09090b"];
+            return splitSwatch(a, b);
+          },
+          (option) => {
+            live2.theme = option;
+            show2();
+          }
+        ),
+        row2(
+          fieldOf("uiAccent"),
+          values.uiAccent,
+          (option) => {
+            const dot = colorDot(TINTS[option] ?? null);
+            if (!TINTS[option]) dot.classList.add("lt-tint-neutral");
+            return dot;
           },
           (option) => {
             live2.accent = option;
@@ -10873,10 +12775,8 @@ ${OVERLAY_CSS}`);
       section.appendChild(el$1("div", "lt-group", t("general.quick")));
       const grid = el$1("div", "lt-quick");
       for (const [command, glyph] of found) {
-        const action = button$1("lt-btn lt-quick-btn", "");
-        action.dataset["command"] = command.id;
-        action.innerHTML = icon(glyph, 16);
-        action.appendChild(el$1("span", void 0, command.label));
+        const quick = action(command.label, { icon: glyph, className: "lt-quick-btn" });
+        quick.dataset["command"] = command.id;
         if (command.id === "clearCache") {
           const size = el$1("span", "lt-quick-meta");
           const measure = () => {
@@ -10886,18 +12786,18 @@ ${OVERLAY_CSS}`);
             });
           };
           measure();
-          action.appendChild(size);
-          action.addEventListener("click", () => {
+          quick.appendChild(size);
+          quick.addEventListener("click", () => {
             command.run();
             window.setTimeout(measure, 300);
           });
         } else {
-          action.addEventListener("click", () => {
+          quick.addEventListener("click", () => {
             closeNow();
             command.run();
           });
         }
-        grid.appendChild(action);
+        grid.appendChild(quick);
       }
       section.append(grid, el$1("div", "lt-note", t("panel.actionsNote")));
       return section;
@@ -10927,18 +12827,16 @@ ${OVERLAY_CSS}`);
       const here = hostOf();
       const row2 = el$1("label", "lt-row lt-row-wide");
       row2.appendChild(el$1("span", "lt-label", t("sites.current", { host: here })));
-      const select = el$1("select", "lt-input lt-site-mode");
-      for (const mode of ["default", "off", "auto"]) {
-        const option = el$1("option", void 0, t(`sites.${mode}`));
-        option.value = mode;
-        select.appendChild(option);
-      }
-      select.value = context.site();
-      select.addEventListener("change", () => {
-        context.setSite(select.value);
+      const select$1 = select({
+        value: context.site(),
+        className: "lt-site-mode",
+        options: ["default", "off", "auto"].map((mode) => ({ value: mode, label: t(`sites.${mode}`) }))
+      });
+      select$1.addEventListener("change", () => {
+        context.setSite(select$1.value);
         redrawSites();
       });
-      row2.appendChild(select);
+      row2.appendChild(select$1);
       section.appendChild(row2);
       section.appendChild(el$1("div", "lt-group", t("sites.others")));
       const others = Object.entries(siteRules()).filter(([host2]) => host2 !== here);
@@ -10946,9 +12844,7 @@ ${OVERLAY_CSS}`);
       const list = el$1("ul", "lt-site-list");
       for (const [host2, mode] of others.sort(([a], [b]) => a.localeCompare(b))) {
         const item = el$1("li", "lt-site");
-        const remove = button$1("lt-btn lt-ghost lt-square", "");
-        remove.innerHTML = icon("close", 16);
-        remove.setAttribute("aria-label", t("sites.remove", { host: host2 }));
+        const remove = action("", { variant: "ghost", size: "icon", icon: "close", name: t("sites.remove", { host: host2 }) });
         remove.addEventListener("click", () => {
           setSiteMode("default", host2);
           redrawSites();
@@ -10986,13 +12882,13 @@ ${OVERLAY_CSS}`);
       const tools = el$1("div", "lt-actions");
       for (const command of panelCommands()) {
         if (command.id !== "diagnostics" && command.id !== "clearCache") continue;
-        const action = button$1("lt-btn", command.label);
-        action.dataset["command"] = command.id;
-        action.addEventListener("click", () => {
+        const tool = action(command.label);
+        tool.dataset["command"] = command.id;
+        tool.addEventListener("click", () => {
           if (command.id === "diagnostics") closeNow();
           command.run();
         });
-        tools.appendChild(action);
+        tools.appendChild(tool);
       }
       section.appendChild(tools);
       section.appendChild(el$1("div", "lt-group", t("about.backup")));
@@ -11021,13 +12917,13 @@ ${OVERLAY_CSS}`);
           fill(report?.applied.length ? { ...now, ...report.patch } : now);
         });
       });
-      const importer = button$1("lt-btn", t("about.import"), "import");
+      const importer = action(t("about.import"), { act: "import" });
       importer.addEventListener("click", () => file.click());
       backup.append(
-        button$1("lt-btn", t("about.export"), "export"),
+        action(t("about.export"), { act: "export" }),
         importer,
         file,
-        button$1("lt-btn lt-ghost", t("panel.resetAll"), "reset")
+        action(t("panel.resetAll"), { variant: "ghost", act: "reset" })
       );
       section.appendChild(backup);
       if (importNote) section.appendChild(el$1("div", "lt-note lt-import-note", importNote));
@@ -11056,7 +12952,7 @@ ${OVERLAY_CSS}`);
         const paneHead = el$1("div", "lt-pane-head");
         paneHead.appendChild(el$1("h3", void 0, t(`tab.${tab}`)));
         if (fields.length) {
-          const tabReset = button$1("lt-btn lt-ghost lt-small", t("panel.resetTab"), "reset-tab");
+          const tabReset = action(t("panel.resetTab"), { variant: "ghost", size: "sm", act: "reset-tab" });
           tabReset.hidden = true;
           paneHead.appendChild(tabReset);
         }
@@ -11125,16 +13021,16 @@ ${OVERLAY_CSS}`);
       const tab = target.closest("[data-tab]")?.dataset["tab"];
       if (tab) return show(tab);
       const actor = target.closest("[data-act]");
-      const action = actor?.dataset["act"];
-      if (action === "cancel") return requestClose?.();
-      if (action === "discard") return closeNow();
-      if (action === "keep") return setGuard(false);
-      if (action === "export") return download2();
-      if (action === "save") {
+      const action2 = actor?.dataset["act"];
+      if (action2 === "cancel") return requestClose?.();
+      if (action2 === "discard") return closeNow();
+      if (action2 === "keep") return setGuard(false);
+      if (action2 === "export") return download2();
+      if (action2 === "save") {
         const saved = saveSettings(current());
         closeNow();
         context.onSaved(saved);
-      } else if (action === "reset-tab") {
+      } else if (action2 === "reset-tab") {
         const pane = actor?.closest("[data-pane]");
         const next = { ...current() };
         for (const row2 of pane?.querySelectorAll("[data-field]") ?? []) {
@@ -11142,7 +13038,7 @@ ${OVERLAY_CSS}`);
           next[key] = DEFAULTS[key];
         }
         fill(next);
-      } else if (action === "reset") {
+      } else if (action2 === "reset") {
         fill({ ...DEFAULTS, uiMode: current().uiMode });
       }
       return void 0;
@@ -11171,7 +13067,7 @@ ${OVERLAY_CSS}`);
       preview.dispose();
     };
     uiRoot().appendChild(backdrop);
-    if (!isCompact()) body2.querySelector(".lt-input")?.focus();
+    if (!isCompact()) body2.querySelector("input:not([type=hidden]), button")?.focus();
   }
   let close = null;
   function closeEditor() {
@@ -11183,13 +13079,7 @@ ${OVERLAY_CSS}`);
     if (text2 !== void 0) node.textContent = text2;
     return node;
   };
-  const button = (className, label, glyph) => {
-    const node = el("button", className);
-    node.type = "button";
-    if (glyph) node.innerHTML = icon(glyph, 16);
-    node.appendChild(el("span", void 0, label));
-    return node;
-  };
+  const button = (label, variant, size, glyph) => uiButton(label, { variant, size, ...glyph ? { icon: glyph } : {} });
   const REDRAW_MS = 160;
   const DRAG_PX = 5;
   function openEditor(options) {
@@ -11203,10 +13093,7 @@ ${OVERLAY_CSS}`);
     panel2.setAttribute("aria-label", t("editor.title"));
     const head = el("header", "lt-panel-head");
     head.appendChild(el("strong", void 0, t("editor.title")));
-    const x = el("button", "lt-x");
-    x.type = "button";
-    x.innerHTML = icon("close");
-    x.setAttribute("aria-label", t("editor.cancel"));
+    const x = uiButton("", { variant: "ghost", size: "icon", icon: "close", name: t("editor.cancel") });
     head.appendChild(x);
     const body2 = el("div", "lt-editor-body");
     const stage = el("div", "lt-editor-stage");
@@ -11216,8 +13103,8 @@ ${OVERLAY_CSS}`);
     picture.draggable = false;
     frame2.appendChild(picture);
     stage.appendChild(frame2);
-    const boxes = blocks.map((block, index) => {
-      if (!block.geometry) return null;
+    const boxes = blocks.map((block2, index) => {
+      if (!block2.geometry) return null;
       const box = el("button", "lt-editor-box");
       box.type = "button";
       box.setAttribute("aria-label", t("editor.paragraph", { n: index + 1 }));
@@ -11248,7 +13135,7 @@ ${OVERLAY_CSS}`);
     const fields = el("div", "lt-editor-fields");
     const textLabel = el("label", "lt-editor-field");
     textLabel.appendChild(el("span", "lt-label", t("editor.text")));
-    const text2 = el("textarea", "lt-input lt-editor-text");
+    const text2 = textarea({ className: "lt-editor-text" });
     text2.rows = 3;
     text2.spellcheck = true;
     textLabel.appendChild(text2);
@@ -11256,60 +13143,66 @@ ${OVERLAY_CSS}`);
     const sizeHead = el("span", "lt-label", t("editor.size"));
     const sizeValue = el("span", "lt-editor-value");
     sizeHead.appendChild(sizeValue);
-    const size = el("input", "lt-editor-range");
-    size.type = "range";
-    size.min = String(Math.round(SCALE_MIN * 100));
-    size.max = String(Math.round(SCALE_MAX * 100));
-    size.step = "5";
-    sizeRow.append(sizeHead, size);
+    const sizeHolder = slider({
+      min: Math.round(SCALE_MIN * 100),
+      max: Math.round(SCALE_MAX * 100),
+      step: 5,
+      value: 100,
+      className: "lt-editor-range"
+    });
+    const size = sizeHolder.querySelector("input");
+    sizeRow.append(sizeHead, sizeHolder);
     const colourRow = el("div", "lt-editor-colours");
     const colour = (key, label) => {
       const wrap = el("div", "lt-editor-colour");
       const name = el("span", "lt-label", t(label));
-      const input = el("input", "lt-editor-swatch");
-      input.type = "color";
-      input.setAttribute("aria-label", t(label));
-      const auto = button("lt-btn lt-ghost lt-small", t("editor.auto"));
-      wrap.append(name, input, auto);
+      const input2 = colorPicker({
+        value: "#000000",
+        ariaLabel: t(label),
+        swatches: ["#ffffff", "#000000", "#ef4444", "#f97316", "#eab308", "#22c55e", "#3b82f6", "#8b5cf6"],
+        className: "lt-editor-swatch",
+        onInput: (hex) => change({ [key]: hex })
+      });
+      const auto = button(t("editor.auto"), "ghost", "sm");
+      wrap.append(name, input2, auto);
       colourRow.appendChild(wrap);
-      input.addEventListener("input", () => change({ [key]: input.value }));
       auto.addEventListener("click", () => change({ [key]: void 0 }));
-      return { input, auto };
+      return { input: input2, auto };
     };
     const fill = colour("color", "editor.color");
     const outline = colour("outline", "editor.outline");
     const toggles = el("div", "lt-editor-toggles");
-    const hide = button("lt-btn lt-ghost lt-small", t("editor.hide"));
-    const original = button("lt-btn lt-ghost lt-small", t("editor.original"));
-    const resetOne = button("lt-btn lt-ghost lt-small", t("editor.reset"), "undo");
+    const hide = button(t("editor.hide"), "ghost", "sm");
+    const original = button(t("editor.original"), "ghost", "sm");
+    const resetOne = button(t("editor.reset"), "ghost", "sm", "undo");
     toggles.append(hide, original, resetOne);
     fields.append(textLabel, sizeRow, colourRow, toggles);
     side.append(hint, fields);
     body2.append(stage, side);
     const foot = el("footer", "lt-panel-foot lt-editor-foot");
-    const resetAll = button("lt-btn lt-ghost", t("editor.resetAll"));
-    const copy = button("lt-btn lt-ghost", t("editor.copy"), "copy");
-    const save = button("lt-btn lt-ghost", t("editor.save"), "download");
-    const cancel = button("lt-btn lt-ghost", t("editor.cancel"));
-    const apply = button("lt-btn lt-primary", t("editor.apply"));
+    const resetAll = button(t("editor.resetAll"), "ghost", "default");
+    const copy = button(t("editor.copy"), "ghost", "default", "copy");
+    const save = button(t("editor.save"), "ghost", "default", "download");
+    const cancel = button(t("editor.cancel"), "ghost", "default");
+    const apply = button(t("editor.apply"), "default", "default");
     foot.append(resetAll, copy, save, el("span", "lt-spacer"), cancel, apply);
     panel2.append(head, body2, foot);
     backdrop.appendChild(panel2);
     const showPicked = () => {
-      const block = blocks[picked];
-      fields.hidden = !block;
-      hint.hidden = Boolean(block);
-      if (!block) return;
+      const block2 = blocks[picked];
+      fields.hidden = !block2;
+      hint.hidden = Boolean(block2);
+      if (!block2) return;
       const edit = edits[picked];
-      const style = block.lines[0];
+      const style = block2.lines[0];
       if (document.activeElement !== text2 && uiRoot().activeElement !== text2) {
-        text2.value = edit?.text ?? block.translation;
+        text2.value = edit?.text ?? block2.translation;
       }
       const percent = Math.round((edit?.scale ?? 1) * 100);
-      size.value = String(percent);
+      setSliderValue(sizeHolder, percent);
       sizeValue.textContent = `${percent}%`;
-      fill.input.value = edit?.color ?? (style ? argbToHex(style.textColor) : "#000000");
-      outline.input.value = edit?.outline ?? (style ? argbToHex(style.bgColor) : "#ffffff");
+      setColorPickerValue(fill.input, edit?.color ?? (style ? argbToHex(style.textColor) : "#000000"));
+      setColorPickerValue(outline.input, edit?.outline ?? (style ? argbToHex(style.bgColor) : "#ffffff"));
       fill.auto.disabled = !edit?.color;
       outline.auto.disabled = !edit?.outline;
       hide.setAttribute("aria-pressed", String(Boolean(edit?.hidden)));
@@ -11369,9 +13262,9 @@ ${OVERLAY_CSS}`);
       else redrawSoon();
     };
     text2.addEventListener("input", () => {
-      const block = blocks[picked];
-      if (!block) return;
-      change({ text: text2.value === block.translation ? void 0 : text2.value });
+      const block2 = blocks[picked];
+      if (!block2) return;
+      change({ text: text2.value === block2.translation ? void 0 : text2.value });
     });
     size.addEventListener("input", () => change({ scale: Number(size.value) / 100 }));
     hide.addEventListener("click", () => change({ hidden: !edits[picked]?.hidden || void 0 }, true));
@@ -11510,45 +13403,53 @@ ${OVERLAY_CSS}`);
     }
     const backdrop = document.createElement("div");
     backdrop.className = "lt-panel-backdrop";
-    backdrop.innerHTML = `
-    <div class="lt-panel lt-panel-report" role="dialog">
-      <header class="lt-panel-head">
-        <strong data-t="report.title"></strong>
-        <button class="lt-x" type="button" data-act="close">${icon("close")}</button>
-      </header>
-      <pre class="lt-report"></pre>
-      <footer class="lt-panel-foot">
-        <button class="lt-btn lt-ghost" type="button" data-act="settings" data-t="report.settings"></button>
-        <span class="lt-spacer"></span>
-        <button class="lt-btn lt-ghost" type="button" data-act="copy" data-t="report.copy"></button>
-        <button class="lt-btn lt-primary" type="button" data-act="close" data-t="report.close"></button>
-      </footer>
-    </div>`;
-    backdrop.querySelector(".lt-panel")?.setAttribute("aria-label", t("report.aria"));
-    backdrop.querySelector(".lt-x")?.setAttribute("aria-label", t("report.close"));
-    for (const element of backdrop.querySelectorAll("[data-t]")) {
-      element.textContent = t(element.dataset["t"]);
-    }
+    const dialog = document.createElement("div");
+    dialog.className = "lt-panel lt-panel-report";
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-label", t("report.aria"));
+    const head = document.createElement("header");
+    head.className = "lt-panel-head";
+    const title = document.createElement("strong");
+    title.textContent = t("report.title");
+    const acting = (node, act) => {
+      node.dataset["act"] = act;
+      return node;
+    };
+    head.append(title, acting(uiButton("", { variant: "ghost", size: "icon", icon: "close", name: t("report.close") }), "close"));
+    const pre = document.createElement("pre");
+    pre.className = "lt-report";
+    const foot = document.createElement("footer");
+    foot.className = "lt-panel-foot";
+    const spacer = document.createElement("span");
+    spacer.className = "lt-spacer";
+    foot.append(
+      acting(uiButton(t("report.settings"), { variant: "ghost" }), "settings"),
+      spacer,
+      acting(uiButton(t("report.copy"), { variant: "ghost", icon: "copy" }), "copy"),
+      acting(uiButton(t("report.close"), { variant: "default" }), "close")
+    );
+    dialog.append(head, pre, foot);
+    backdrop.appendChild(dialog);
     panel = backdrop;
-    body = backdrop.querySelector(".lt-report");
-    if (body) body.textContent = text2;
+    body = pre;
+    body.textContent = text2;
     backdrop.addEventListener("click", (event) => {
       if (event.target === backdrop) return closeReport();
       const target = event.target.closest("[data-act]");
       if (!target) return void 0;
-      const action = target.dataset["act"];
-      if (action === "close") return closeReport();
-      if (action === "settings") {
+      const action2 = target.dataset["act"];
+      if (action2 === "close") return closeReport();
+      if (action2 === "settings") {
         closeReport();
         onSettings?.();
         return void 0;
       }
-      if (action === "copy" && body) {
+      if (action2 === "copy" && body) {
         const report = body.textContent ?? "";
         void navigator.clipboard?.writeText(report).then(
           () => {
-            target.textContent = t("report.copied");
-            window.setTimeout(() => target.textContent = t("report.copy"), 1500);
+            relabel(target, t("report.copied"));
+            window.setTimeout(() => relabel(target, t("report.copy")), 1500);
           },
           () => {
             const range = document.createRange();
@@ -11556,7 +13457,7 @@ ${OVERLAY_CSS}`);
             const selection = window.getSelection();
             selection?.removeAllRanges();
             selection?.addRange(range);
-            target.textContent = t("report.selected");
+            relabel(target, t("report.selected"));
           }
         );
       }
@@ -11572,14 +13473,8 @@ ${OVERLAY_CSS}`);
     return element;
   }
   function copyButton(label, text2, actions, shown2, primary = false) {
-    const button2 = document.createElement("button");
-    button2.type = "button";
-    button2.className = primary ? "lt-btn lt-primary" : "lt-btn";
-    const reset = (words) => {
-      button2.innerHTML = icon("copy", 16);
-      button2.append(words);
-    };
-    reset(label);
+    const button2 = uiButton(label, { icon: "copy", variant: primary ? "default" : "outline" });
+    const reset = (words) => relabel(button2, words);
     let timer = 0;
     button2.addEventListener("click", () => {
       void actions.copy(text2).then((done) => {
@@ -11609,13 +13504,7 @@ ${OVERLAY_CSS}`);
       const full = line("lt-code-text", reading.href);
       box.appendChild(full);
       for (const warning of reading.warnings) box.appendChild(line("lt-code-warn", t(`qr.warn.${warning}`)));
-      const open2 = document.createElement("a");
-      open2.className = "lt-btn lt-primary";
-      open2.href = reading.href;
-      open2.target = "_blank";
-      open2.rel = "noopener noreferrer";
-      open2.innerHTML = icon("external", 16);
-      open2.append(t("qr.open"));
+      const open2 = uiLink(t("qr.open"), reading.href, { icon: "external" });
       open2.addEventListener("click", () => actions.close());
       buttons.append(open2, copyButton(t("qr.copy"), reading.href, actions, full));
     } else if (reading.kind === "wifi") {
@@ -11641,11 +13530,7 @@ ${OVERLAY_CSS}`);
     const list = document.createElement("div");
     list.className = "lt-codes-list";
     for (const code2 of found.slice(0, MOST)) list.appendChild(card(readCode(code2.text), code2.text, actions));
-    const close2 = document.createElement("button");
-    close2.type = "button";
-    close2.className = "lt-btn lt-ghost lt-square lt-codes-close";
-    close2.setAttribute("aria-label", t("toast.dismiss"));
-    close2.innerHTML = icon("close", 16);
+    const close2 = uiButton("", { variant: "ghost", size: "icon", icon: "close", name: t("toast.dismiss"), className: "lt-codes-close" });
     close2.addEventListener("click", () => actions.close());
     box.append(list, close2);
   }
@@ -11697,11 +13582,11 @@ ${OVERLAY_CSS}`);
         bar.remove();
       },
       reposition: () => {
-        refresh();
+        refresh2();
       }
     };
     const mine = active;
-    const refresh = () => {
+    const refresh2 = () => {
       if (active !== mine) return false;
       const rect2 = options.rect();
       if (!rect2) {
@@ -11717,46 +13602,36 @@ ${OVERLAY_CSS}`);
       bar.textContent = "";
       const text2 = document.createElement("div");
       text2.className = "lt-bar-text";
-      if (content.busy) text2.innerHTML = icon("loader", 16);
+      if (content.busy) text2.replaceChildren(iconNode("loader", 16));
       text2.append(content.text);
       bar.appendChild(text2);
-      let input = null;
+      let input$1 = null;
       if (content.input) {
-        input = document.createElement("input");
-        input.type = "text";
-        input.className = "lt-input";
-        input.placeholder = content.input.placeholder;
-        input.setAttribute("aria-label", content.input.placeholder);
-        input.value = typed;
-        const field = input;
+        input$1 = input({ type: "text" });
+        input$1.placeholder = content.input.placeholder;
+        input$1.setAttribute("aria-label", content.input.placeholder);
+        input$1.value = typed;
+        const field = input$1;
         field.addEventListener("input", () => {
           typed = field.value;
         });
-        bar.appendChild(input);
+        bar.appendChild(input$1);
       }
       const row2 = document.createElement("div");
       row2.className = "lt-bar-buttons";
       for (const button2 of content.buttons ?? []) {
-        const element = document.createElement("button");
-        element.type = "button";
-        element.className = button2.primary ? "lt-btn lt-primary" : "lt-btn";
-        element.innerHTML = button2.icon ? icon(button2.icon, 16) : "";
-        element.append(button2.label);
+        const element = uiButton(button2.label, { variant: button2.primary ? "default" : "outline", ...button2.icon ? { icon: button2.icon } : {} });
         element.disabled = button2.disabled === true;
         element.addEventListener("click", () => button2.run());
         row2.appendChild(element);
       }
-      const close2 = document.createElement("button");
-      close2.type = "button";
-      close2.className = "lt-btn lt-ghost lt-square";
-      close2.setAttribute("aria-label", t("tool.close"));
-      close2.innerHTML = icon("close", 16);
+      const close2 = uiButton("", { variant: "ghost", size: "icon", icon: "close", name: t("tool.close") });
       close2.addEventListener("click", closeTool);
       row2.appendChild(close2);
       bar.appendChild(row2);
-      return input;
+      return input$1;
     };
-    return { layer, size: () => current, refresh, setBar };
+    return { layer, size: () => current, refresh: refresh2, setBar };
   }
   function openRegionTool(options) {
     let box = null;
@@ -11780,7 +13655,7 @@ ${OVERLAY_CSS}`);
     const chosen = () => {
       const chosenBox = box;
       if (!chosenBox) return;
-      const input = frame2.setBar({
+      const input2 = frame2.setBar({
         text: t("tool.regionChosen"),
         input: { placeholder: t("tool.regionQuestion") },
         buttons: [
@@ -11804,11 +13679,11 @@ ${OVERLAY_CSS}`);
         ]
       });
       const send = (mode) => {
-        const text2 = input?.value.trim() ?? "";
+        const text2 = input2?.value.trim() ?? "";
         closeTool();
         options.onSearch(chosenBox, mode, text2);
       };
-      input?.addEventListener("keydown", (event) => {
+      input2?.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && !event.isComposing) send("visual");
       });
     };
@@ -12037,10 +13912,10 @@ ${OVERLAY_CSS}`);
     const controls2 = document.createElement("div");
     controls2.id = "lt-controls";
     root.appendChild(controls2);
-    function control(id, label, content) {
+    function control(id, label, ...content) {
       const element = document.createElement("div");
       element.id = id;
-      element.innerHTML = content;
+      element.append(...content);
       element.title = label;
       element.setAttribute("role", "button");
       element.setAttribute("aria-label", label);
@@ -12068,30 +13943,16 @@ ${OVERLAY_CSS}`);
       text2.textContent = message;
       toastEl.appendChild(text2);
       if (link) {
-        const anchor = document.createElement("a");
-        anchor.className = "lt-btn lt-primary";
-        anchor.href = link.href;
-        anchor.target = "_blank";
-        anchor.rel = "noopener noreferrer";
-        anchor.innerHTML = icon("external", 16);
-        anchor.append(link.label);
+        const anchor = uiLink(link.label, link.href, { icon: "external" });
         anchor.addEventListener("click", hideToast);
-        const close2 = document.createElement("button");
-        close2.type = "button";
-        close2.className = "lt-btn lt-ghost lt-square";
-        close2.setAttribute("aria-label", t("toast.dismiss"));
-        close2.innerHTML = icon("close", 16);
+        const close2 = uiButton("", { variant: "ghost", size: "icon", icon: "close", name: t("toast.dismiss") });
         close2.addEventListener("click", hideToast);
         if (link.copy) {
           const address = document.createElement("span");
           address.className = "lt-url";
           address.textContent = link.href;
           text2.appendChild(address);
-          const copy = document.createElement("button");
-          copy.type = "button";
-          copy.className = "lt-btn";
-          copy.innerHTML = icon("copy", 16);
-          copy.append(t("toast.copy"));
+          const copy = uiButton(t("toast.copy"), { icon: "copy" });
           copy.addEventListener("click", () => {
             void copyText(link.href).then((done) => {
               if (done) toast(t("toast.addressCopied"));
@@ -12230,7 +14091,7 @@ ${OVERLAY_CSS}`);
             void putStored(hash, result, settings, near);
           }
           if (!result.blocks.length) {
-            const detected = result.ocr.some((p) => p.lines.length > 0);
+            const detected = result.ocr.some((p2) => p2.lines.length > 0);
             results.set(img, result);
             say(
               detected ? t("toast.noTranslation") : t("toast.noText")
@@ -12550,7 +14411,7 @@ ${OVERLAY_CSS}`);
     const EMPTY_RETRIES = 8;
     let emptyRetries = 0;
     const REFRESH_DELAY_MS = 250;
-    function refresh() {
+    function refresh2() {
       known = collect$1(settings.minImageSize);
       updatePinned();
       autoTranslate();
@@ -12563,16 +14424,16 @@ ${OVERLAY_CSS}`);
       if (refreshTimer) return;
       refreshTimer = window.setTimeout(() => {
         refreshTimer = 0;
-        refresh();
+        refresh2();
       }, REFRESH_DELAY_MS);
     }
     function visiblePart(element) {
       const rect2 = element.getBoundingClientRect();
       const left = Math.max(rect2.left, 0);
-      const top = Math.max(rect2.top, 0);
+      const top2 = Math.max(rect2.top, 0);
       const width = Math.min(rect2.right, window.innerWidth) - left;
-      const height = Math.min(rect2.bottom, window.innerHeight) - top;
-      return { top, left, width: Math.max(0, width), height: Math.max(0, height) };
+      const height = Math.min(rect2.bottom, window.innerHeight) - top2;
+      return { top: top2, left, width: Math.max(0, width), height: Math.max(0, height) };
     }
     function mostVisible() {
       let best = null;
@@ -12690,12 +14551,12 @@ ${OVERLAY_CSS}`);
       if (event.target?.tagName === "IMG") somethingChanged();
     }
     const TOUCH_QUERY = "(hover: none), (pointer: coarse)";
-    let watching = false;
+    let watching2 = false;
     function syncWatchers() {
       const wanted = pinned || autoOn();
-      if (wanted === watching) return false;
-      watching = wanted;
-      if (watching) {
+      if (wanted === watching2) return false;
+      watching2 = wanted;
+      if (watching2) {
         document.addEventListener("load", onImageLoad, true);
         tree = new MutationObserver(somethingChanged);
         tree.observe(document.documentElement, {
@@ -12706,13 +14567,13 @@ ${OVERLAY_CSS}`);
           attributes: true,
           attributeFilter: ["src", "srcset", "style", "class"]
         });
-        refresh();
+        refresh2();
       } else {
         document.removeEventListener("load", onImageLoad, true);
         tree?.disconnect();
         tree = null;
       }
-      return watching;
+      return watching2;
     }
     function applyButtonMode() {
       const wanted = settings.buttonMode === "pinned" || settings.buttonMode === "auto" && window.matchMedia(TOUCH_QUERY).matches;
@@ -12722,7 +14583,7 @@ ${OVERLAY_CSS}`);
         if (!pinned) hideButton();
       }
       const started = syncWatchers();
-      if (turnedOn && !started) refresh();
+      if (turnedOn && !started) refresh2();
     }
     document.addEventListener(
       "mouseover",
@@ -12877,9 +14738,7 @@ ${OVERLAY_CSS}`);
         const element = control(
           isMain ? "lt-button" : id === "settings" ? "lt-gear" : id === "menu" ? "lt-more" : `lt-act-${id}`,
           label,
-          // The spinner is a second icon rather than the first one turning:
-          // letters going round do not read as "working".
-          isMain ? icon(BUTTON_ICONS[id]) + icon("loader") : icon(BUTTON_ICONS[id], 16)
+          ...isMain ? [iconNode(BUTTON_ICONS[id]), iconNode("loader")] : [iconNode(BUTTON_ICONS[id], 16)]
         );
         element.className = isMain ? "lt-ctl lt-main" : "lt-ctl";
         element.dataset["action"] = id;
@@ -12909,7 +14768,7 @@ ${OVERLAY_CSS}`);
       }
       codeHint = null;
       if (!ids.includes("qr")) {
-        const hint = control("lt-act-qr", t("qr.hint"), icon(BUTTON_ICONS.qr, 16));
+        const hint = control("lt-act-qr", t("qr.hint"), iconNode(BUTTON_ICONS.qr, 16));
         hint.className = "lt-ctl lt-found";
         hint.dataset["action"] = "qr";
         hint.style.display = "none";
@@ -12963,7 +14822,7 @@ ${OVERLAY_CSS}`);
     for (const type of ["fullscreenchange", "webkitfullscreenchange"]) {
       document.addEventListener(type, () => {
         emptyRetries = 0;
-        if (watching) scheduleRefresh();
+        if (watching2) scheduleRefresh();
         moved();
       });
     }
@@ -13522,20 +15381,20 @@ ${OVERLAY_CSS}`);
     let holding = null;
     let swallowClick = false;
     function startHold(event) {
-      const action = settings.longPressAction;
-      if (event.button !== 0 || !currentTarget || action === "none") return;
+      const action2 = settings.longPressAction;
+      if (event.button !== 0 || !currentTarget || action2 === "none") return;
       const target = currentTarget;
       const element = target.element;
-      if (action === "peek" && !isTranslated(element)) return;
+      if (action2 === "peek" && !isTranslated(element)) return;
       window.clearTimeout(holdTimer);
       holdTimer = window.setTimeout(
         () => {
           swallowClick = true;
-          if (action === "peek") {
+          if (action2 === "peek") {
             holding = element;
             peek(element, true);
             button2.classList.add("lt-peeking");
-          } else runAction(action, target, "hold");
+          } else runAction(action2, target, "hold");
         },
         Math.min(2e3, Math.max(150, Number(settings.holdMs) || 350))
       );
@@ -13575,7 +15434,7 @@ ${OVERLAY_CSS}`);
     let chords = [];
     function pictureForKey() {
       if (currentTarget?.element.isConnected) return currentTarget;
-      if (!watching) known = collect$1(settings.minImageSize);
+      if (!watching2) known = collect$1(settings.minImageSize);
       return mostVisible()?.target ?? null;
     }
     function bindKeys() {
@@ -13670,7 +15529,7 @@ ${OVERLAY_CSS}`);
         hideButton();
       }
       const started = syncWatchers();
-      if (autoOn() && !started) refresh();
+      if (autoOn() && !started) refresh2();
       if (quiet) return;
       const host2 = hostOf();
       toast(
@@ -13729,7 +15588,7 @@ ${OVERLAY_CSS}`);
       }
       autoTried = /* @__PURE__ */ new WeakMap();
       if (showing.size) void redrawShowing();
-      if (!syncWatchers()) refresh();
+      if (!syncWatchers()) refresh2();
     }
     new MutationObserver(checkPageTranslation).observe(document.documentElement, {
       attributes: true,
@@ -13845,8 +15704,8 @@ ${OVERLAY_CSS}`);
       }
       if (!getSettings().frames) return;
       if (siteMode() === "off") return;
-      const top = topHostname();
-      if (top && siteMode(hostOf(top)) === "off") return;
+      const top2 = topHostname();
+      if (top2 && siteMode(hostOf(top2)) === "off") return;
       sleepUntilPicture(
         () => getSettings().minImageSize,
         (hovered) => start({ framed: true, hovered })

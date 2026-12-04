@@ -2,28 +2,33 @@
    :host is a fixed, click-through, full-viewport layer; everything here is
    positioned in viewport coordinates.
 
-   The look is shadcn/ui's: zinc neutrals named by role, one radius, hairline
-   borders, a ring on focus. Only the look - there is no framework behind it,
-   because this stylesheet is parsed on every page the script runs on. */
+   The look is userscript-ui-kit's (shadcn/ui's, in turn): neutrals named by
+   role, one radius, hairline borders, a ring on focus. */
 
 :host {
-  --background: #ffffff;
-  --foreground: #09090b;
-  --muted: #f4f4f5;
-  --muted-foreground: #71717a;
-  --accent: #f4f4f5;
-  --border: #e4e4e7;
-  --input: #d4d4d8;
-  --ring: #a1a1aa;
-  --primary: #18181b;
-  --primary-foreground: #fafafa;
-  --destructive: #dc2626;
-  --success: #059669;
-  --shadow: 0 10px 30px -8px rgba(9, 9, 11, 0.28), 0 2px 6px -2px rgba(9, 9, 11, 0.12);
+  /* Our names for the kit's colours. The palette is userscript-ui-kit's -
+     its themes, its presets, its accents - and ui/root.ts picks one by
+     writing data-theme and inline tokens on the host (applyLook). These only
+     rename, so the rest of this sheet reads as it always did. */
+  --background: var(--lt-background);
+  --foreground: var(--lt-foreground);
+  --muted: var(--lt-muted);
+  --muted-foreground: var(--lt-muted-foreground);
+  --accent: var(--lt-accent);
+  --border: var(--lt-border);
+  --input: var(--lt-input);
+  --ring: var(--lt-ring);
+  --primary: var(--lt-primary);
+  --primary-foreground: var(--lt-primary-foreground);
+  /* The kit's `destructive` is a dark fill for a button; ours is drawn as
+     text and as the failed main button, which wants the bright one. */
+  --destructive: var(--lt-danger);
+  --success: var(--lt-success);
+  --shadow: var(--lt-shadow);
   /* 0.5rem, written in pixels: inside a shadow root `rem` is still the page's
      root font size, and a site that sets that to 10px would shrink every
      corner and control here with it. */
-  --radius: 8px;
+  --radius: var(--lt-radius, 8px);
   /* What the keyboard covers; ui/root.ts keeps it current where it can. */
   --lt-kb: 0px;
   /* A hundredth of the viewport, by the best unit this browser has. `svh` is
@@ -52,6 +57,13 @@
     --surface: color-mix(in srgb, var(--background) var(--lt-opacity), transparent);
     --surface-muted: color-mix(in srgb, var(--muted) var(--lt-opacity), transparent);
   }
+  /* The kit's own popovers (a combobox list, the colour picker) too. Declared
+     below the host, not on it: a palette writes --lt-popover inline on the
+     host, which no rule there can outrank, and a descendant's own value wins
+     over an inherited one. --surface is resolved on the host and inherited. */
+  :host([data-translucent]) * {
+    --lt-popover: var(--surface);
+  }
 }
 /* A see-through popup over a photograph is a popup over noise, and the blur is
    what turns the noise back into a tint. Only while it is see-through: a
@@ -69,70 +81,6 @@
     --lt-dvh: 1dvh;
   }
 }
-/* Dark by the system unless the setting says light, or dark by the setting:
-   ui/root.ts writes data-theme only for a choice that is not 'auto'. */
-@media (prefers-color-scheme: dark) {
-  :host(:not([data-theme='light'])) {
-    --background: #09090b;
-    --foreground: #fafafa;
-    --muted: #27272a;
-    --muted-foreground: #a1a1aa;
-    --accent: #27272a;
-    --border: #27272a;
-    --input: #3f3f46;
-    --ring: #71717a;
-    --primary: #fafafa;
-    --primary-foreground: #18181b;
-    --destructive: #ef4444;
-    --success: #10b981;
-    --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
-  }
-}
-:host([data-theme='dark']) {
-  --background: #09090b;
-  --foreground: #fafafa;
-  --muted: #27272a;
-  --muted-foreground: #a1a1aa;
-  --accent: #27272a;
-  --border: #27272a;
-  --input: #3f3f46;
-  --ring: #71717a;
-  --primary: #fafafa;
-  --primary-foreground: #18181b;
-  --destructive: #ef4444;
-  --success: #10b981;
-  --shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.7), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
-}
-/* A tint replaces only the primary colour and the focus ring, so it reads the
-   same on either theme. After the theme rules, which have the same
-   specificity. The main button over a picture takes it too: that is where a
-   colour is most often looked for. */
-:host([data-accent='blue']) {
-  --primary: #2563eb;
-  --primary-foreground: #ffffff;
-  --ring: #60a5fa;
-}
-:host([data-accent='violet']) {
-  --primary: #7c3aed;
-  --primary-foreground: #ffffff;
-  --ring: #a78bfa;
-}
-:host([data-accent='green']) {
-  --primary: #15803d;
-  --primary-foreground: #ffffff;
-  --ring: #4ade80;
-}
-:host([data-accent='orange']) {
-  --primary: #c2410c;
-  --primary-foreground: #ffffff;
-  --ring: #fb923c;
-}
-:host([data-accent='rose']) {
-  --primary: #e11d48;
-  --primary-foreground: #ffffff;
-  --ring: #fb7185;
-}
-
 *,
 *::before,
 *::after {
@@ -271,64 +219,6 @@
 
 /* -------------------------------------------------------- buttons, fields */
 
-.lt-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 14px;
-  font: inherit;
-  font-weight: 500;
-  white-space: nowrap;
-  text-decoration: none;
-  color: var(--foreground);
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) - 2px);
-  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.lt-btn:hover {
-  background: var(--accent);
-}
-.lt-btn.lt-primary {
-  color: var(--primary-foreground);
-  background: var(--primary);
-  border-color: transparent;
-}
-.lt-btn.lt-primary:hover {
-  opacity: 0.9;
-}
-.lt-btn.lt-ghost {
-  border-color: transparent;
-  box-shadow: none;
-  background: transparent;
-}
-.lt-btn.lt-ghost:hover {
-  background: var(--accent);
-}
-.lt-btn.lt-square {
-  width: 36px;
-  padding: 0;
-  flex: none;
-}
-.lt-btn:disabled {
-  opacity: 0.5;
-  pointer-events: none;
-}
-.lt-btn.lt-small {
-  height: 28px;
-  padding: 0 10px;
-  font-size: 12px;
-}
-.lt-btn[hidden],
-.lt-reset[hidden] {
-  display: none;
-}
-.lt-btn:focus-visible,
-.lt-x:focus-visible,
 .lt-tab:focus-visible,
 .lt-reset:focus-visible,
 .lt-dot:focus-visible {
@@ -336,52 +226,8 @@
   outline-offset: 2px;
 }
 
-.lt-input {
-  height: 36px;
-  min-width: 0;
-  width: 100%;
-  padding: 0 12px;
-  font: inherit;
-  color: var(--foreground);
-  background: var(--background);
-  border: 1px solid var(--input);
-  border-radius: calc(var(--radius) - 2px);
-  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.05);
-}
-.lt-input::placeholder {
-  color: var(--muted-foreground);
-}
-.lt-input:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
 /* A checkbox is a switch. The knob is a gradient, not a pseudo-element: an
    input has no ::before in every engine, and a background it always has. */
-.lt-input[type='checkbox'] {
-  -webkit-appearance: none;
-  appearance: none;
-  flex: none;
-  justify-self: end;
-  width: 36px;
-  height: 20px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  box-shadow: none;
-  cursor: pointer;
-  background-color: var(--input);
-  background-image: radial-gradient(circle at 10px 50%, #fff 0 7px, transparent 7.5px);
-  transition: background-color 0.15s;
-}
-.lt-input[type='checkbox']:checked {
-  background-color: var(--primary);
-  background-image: radial-gradient(circle at calc(100% - 10px) 50%, var(--primary-foreground) 0 7px, transparent 7.5px);
-}
-.lt-input[type='checkbox']:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
 
 /* ----------------------------------------------------------------- menu */
 
@@ -654,23 +500,6 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.lt-x {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  color: var(--muted-foreground);
-  background: transparent;
-  border: 0;
-  border-radius: calc(var(--radius) - 2px);
-  cursor: pointer;
-}
-.lt-x:hover {
-  color: var(--foreground);
-  background: var(--accent);
-}
 
 /* ------------------------------------------------------ settings window */
 
@@ -766,7 +595,7 @@
   visibility: hidden;
 }
 /* ...and with nothing to reset there is nothing in it at all. */
-.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-btn:not([hidden]))) {
+.lt-settings:not(.lt-searching) .lt-pane-head:not(:has(.lt-ui-btn:not([hidden]))) {
   min-height: 0;
   height: 0;
   margin: 0;
@@ -840,19 +669,6 @@
   gap: 8px;
   min-width: 0;
 }
-.lt-swatch {
-  flex: none;
-  width: 36px;
-  height: 36px;
-  padding: 2px;
-  background: var(--background);
-  border: 1px solid var(--input);
-  border-radius: calc(var(--radius) - 2px);
-  cursor: pointer;
-}
-.lt-swatch.lt-unset {
-  opacity: 0.35;
-}
 .lt-chord {
   flex: 1;
   min-width: 0;
@@ -919,10 +735,6 @@
 .lt-order-moves {
   display: flex;
   flex: none;
-}
-.lt-order-moves .lt-btn {
-  width: 32px;
-  height: 32px;
 }
 .lt-site {
   padding-left: 10px;
@@ -996,22 +808,6 @@
   align-items: center;
   gap: 10px;
   min-width: 0;
-}
-.lt-slider input[type='range'] {
-  flex: 1;
-  width: auto;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  box-shadow: none;
-  background: transparent;
-  accent-color: var(--primary);
-}
-.lt-readout {
-  min-width: 42px;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-  color: var(--muted-foreground);
 }
 .lt-preview {
   grid-column: 1 / -1;
@@ -1094,29 +890,6 @@
 
 /* A choice that is about where something goes, with a picture of the chosen
    value (ui/schematics.ts). Tones are classes so the theme colours them. */
-.lt-pick {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-.lt-pick .lt-input {
-  flex: 1;
-}
-.lt-sch {
-  flex: none;
-  width: 54px;
-  height: 36px;
-  color: var(--foreground);
-  background: var(--background);
-  border: 1px solid var(--border);
-  border-radius: calc(var(--radius) - 2px);
-  fill: none;
-  stroke: none;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
 .lt-sch-dim {
   stroke: var(--muted-foreground);
   stroke-width: 1.25;
@@ -1130,10 +903,6 @@
 .lt-sch-soft {
   fill: var(--input);
   stroke: var(--input);
-}
-.lt-sch text {
-  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;
-  text-anchor: middle;
 }
 
 /* The General tab: what is true now, in a card; the interface as two cards. */
@@ -1157,81 +926,6 @@
 .lt-searching .lt-card {
   padding: 0;
   border: 0;
-}
-.lt-segmented {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 3px;
-  padding: 3px;
-  background: var(--surface-muted);
-  border-radius: var(--radius);
-}
-.lt-seg {
-  height: 32px;
-  min-width: 0;
-  padding: 0 8px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font: inherit;
-  font-weight: 500;
-  color: var(--muted-foreground);
-  background: transparent;
-  border: 0;
-  border-radius: calc(var(--radius) - 2px);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.lt-seg:hover {
-  color: var(--foreground);
-}
-.lt-seg[aria-checked='true'] {
-  color: var(--foreground);
-  background: var(--background);
-  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.12), 0 0 0 1px var(--border);
-}
-.lt-seg:focus-visible,
-.lt-mode:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 2px;
-}
-.lt-modes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.lt-mode {
-  display: grid;
-  align-content: start;
-  gap: 6px;
-  min-width: 0;
-  padding: 12px 14px;
-  font: inherit;
-  text-align: start;
-  color: var(--foreground);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.lt-mode:hover {
-  background: var(--accent);
-}
-.lt-mode[aria-checked='true'] {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 1px var(--primary);
-}
-.lt-mode-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 600;
-}
-.lt-mode-desc {
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 1.4;
 }
 .lt-quick {
   display: grid;
@@ -1425,7 +1119,7 @@
   align-items: center;
   gap: 8px;
 }
-.lt-bar .lt-input {
+.lt-bar .lt-ui-input {
   flex: 1 1 200px;
   width: auto;
 }
@@ -1449,32 +1143,6 @@
   }
   #lt-controls[data-size='l'] {
     --lt-ctl: 52px;
-  }
-  .lt-btn,
-  .lt-input {
-    height: 44px;
-  }
-  .lt-btn.lt-square,
-  .lt-x {
-    width: 44px;
-    height: 44px;
-  }
-  .lt-input {
-    font-size: 16px;
-  }
-  .lt-input[type='checkbox'] {
-    width: 44px;
-    height: 26px;
-    background-image: radial-gradient(circle at 13px 50%, #fff 0 10px, transparent 10.5px);
-  }
-  .lt-input[type='checkbox']:checked {
-    background-image: radial-gradient(circle at calc(100% - 13px) 50%, var(--primary-foreground) 0 10px, transparent 10.5px);
-  }
-  .lt-seg {
-    height: 40px;
-  }
-  .lt-slider input[type='range'] {
-    height: 44px;
   }
 
   .lt-panel-backdrop {
@@ -1523,14 +1191,6 @@
     width: 32px;
     height: 32px;
   }
-  .lt-swatch {
-    width: 44px;
-    height: 44px;
-  }
-  .lt-sch {
-    width: 66px;
-    height: 44px;
-  }
   /* The title says what it is; the sentence would cost the picture its room. */
   .lt-live-head {
     min-height: 40px;
@@ -1547,8 +1207,7 @@
   .lt-order-item {
     min-height: 52px;
   }
-  .lt-grip,
-  .lt-order-moves .lt-btn {
+  .lt-grip {
     width: 40px;
     height: 44px;
   }
@@ -1564,7 +1223,7 @@
     width: auto;
     max-width: none;
   }
-  .lt-bar .lt-input {
+  .lt-bar .lt-ui-input {
     flex-basis: 100%;
   }
   #lt-toast {
@@ -1733,7 +1392,7 @@
   flex-wrap: wrap;
   gap: 6px;
 }
-.lt-editor-toggles .lt-btn[aria-pressed='true'] {
+.lt-editor-toggles .lt-ui-btn[aria-pressed='true'] {
   color: var(--primary-foreground, #fff);
   background: var(--primary);
 }
@@ -1760,8 +1419,8 @@
     width: 44px;
     height: 36px;
   }
-  .lt-editor-toggles .lt-btn,
-  .lt-editor-foot .lt-btn {
+  .lt-editor-toggles .lt-ui-btn,
+  .lt-editor-foot .lt-ui-btn {
     min-height: 40px;
   }
   /* Two rows: what to do with the picture, then the way out, on the right
@@ -1770,64 +1429,126 @@
     flex-basis: 100%;
     height: 0;
   }
-  .lt-editor-foot .lt-spacer + .lt-btn {
+  .lt-editor-foot .lt-spacer + .lt-ui-btn {
     margin-left: auto;
   }
 }
 
 /* The tint swatches in General. Their colours are the tints themselves, not
    the theme's, so each says what it will do before it is chosen. */
-.lt-swatches {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 2px 0;
-}
-.lt-swatch {
-  --lt-tint: #18181b;
-  width: 28px;
-  height: 28px;
-  padding: 0;
-  background: var(--lt-tint);
-  border: 2px solid var(--background);
-  border-radius: 50%;
-  box-shadow: 0 0 0 1px var(--border);
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.lt-swatch[data-tint='zinc'] {
-  background: linear-gradient(135deg, #18181b 50%, #fafafa 50%);
-}
-.lt-swatch[data-tint='blue'] {
-  --lt-tint: #2563eb;
-}
-.lt-swatch[data-tint='violet'] {
-  --lt-tint: #7c3aed;
-}
-.lt-swatch[data-tint='green'] {
-  --lt-tint: #15803d;
-}
-.lt-swatch[data-tint='orange'] {
-  --lt-tint: #c2410c;
-}
-.lt-swatch[data-tint='rose'] {
-  --lt-tint: #e11d48;
-}
-.lt-swatch[aria-checked='true'] {
-  box-shadow: 0 0 0 2px var(--foreground);
-}
-.lt-swatch:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 3px;
-}
 /* Translated and failed keep their own colours: they are news, the tint is not. */
 :host([data-accent]) .lt-main:not(.lt-active):not(.lt-error) {
   background: var(--primary);
   border-color: transparent;
 }
 @media (hover: none), (pointer: coarse) {
-  .lt-swatch {
-    width: 36px;
-    height: 36px;
+}
+
+/* ------------------------------------------------- the kit, fitted to us */
+
+/* The controls are userscript-ui-kit's (ui/kit.ts): `lt-ui-*`, coloured by our
+   tokens. What follows only fits them into our layout. A kit control sets
+   `display` on itself, which beats the browser's own [hidden]. */
+[hidden] {
+  display: none !important;
+}
+/* Tiles are the width of the row: under the name, not beside it. */
+.lt-row-tiles > .lt-ui-tiles {
+  min-width: 0;
+}
+/* The picture in a tile is one of our schematics: drawn in the tile's own
+   colour, the chosen one in the primary. */
+.lt-ui-tile .lt-ui-schem {
+  color: var(--foreground);
+  fill: none;
+  stroke: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.lt-ui-tile[aria-checked='true'] .lt-ui-schem {
+  color: var(--primary);
+}
+.lt-ui-tile .lt-ui-schem text {
+  font: 600 11px system-ui, -apple-system, 'Segoe UI', sans-serif;
+  text-anchor: middle;
+  stroke: none;
+}
+.lt-tile-glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--muted-foreground);
+}
+.lt-ui-tile[aria-checked='true'] .lt-tile-glyph {
+  color: var(--primary);
+}
+/* The interface tiles say what each one is, which takes more than a line. */
+.lt-modes .lt-ui-tile__hint {
+  white-space: normal;
+  text-align: start;
+  line-height: 1.4;
+}
+/* The neutral tint is the theme's own primary. */
+.lt-tint-neutral {
+  background: var(--primary) !important;
+  border-style: solid !important;
+}
+.lt-slider {
+  flex: 1;
+}
+.lt-color .lt-ui-input {
+  flex: 1;
+}
+.lt-color-pick.lt-unset .lt-ui-cp-chip,
+.lt-color-pick.lt-unset .lt-ui-cp-code {
+  opacity: 0.35;
+}
+.lt-chord.lt-ui-btn {
+  justify-content: flex-start;
+}
+.lt-order-moves .lt-ui-btn {
+  width: 32px;
+  height: 32px;
+}
+.lt-bar .lt-ui-input {
+  flex: 1;
+  min-width: 0;
+}
+.lt-field-row .lt-ui-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A finger needs 44 pixels, whatever the kit's size for a mouse. */
+@media (max-width: 640px), (pointer: coarse) {
+  .lt-ui-btn,
+  .lt-ui-input,
+  .lt-ui-select,
+  .lt-ui-combobox {
+    min-height: 44px;
   }
+  .lt-ui-btn--size-icon {
+    width: 44px;
+    height: 44px;
+  }
+  .lt-ui-input {
+    font-size: 16px;
+  }
+  .lt-ui-tile {
+    min-height: 44px;
+  }
+  .lt-order-moves .lt-ui-btn {
+    width: 40px;
+    height: 44px;
+  }
+}
+/* Our choices are said in a few words, not one: they wrap rather than end
+   in an ellipsis that hides the part that tells them apart. */
+.lt-ui-tile__label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
 }

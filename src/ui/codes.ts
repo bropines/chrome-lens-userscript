@@ -11,7 +11,7 @@
 import type { Found, Reading } from '../qr.js';
 import { readCode } from '../qr.js';
 import { t } from '../i18n/index.js';
-import { icon } from './icons.js';
+import { relabel, uiButton, uiLink } from './kit.js';
 
 export interface CodeActions {
   copy(text: string): Promise<boolean>;
@@ -29,14 +29,8 @@ function line(className: string, text: string): HTMLDivElement {
 }
 
 function copyButton(label: string, text: string, actions: CodeActions, shown: HTMLElement, primary = false): HTMLButtonElement {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = primary ? 'lt-btn lt-primary' : 'lt-btn';
-  const reset = (words: string): void => {
-    button.innerHTML = icon('copy', 16);
-    button.append(words);
-  };
-  reset(label);
+  const button = uiButton(label, { icon: 'copy', variant: primary ? 'default' : 'outline' });
+  const reset = (words: string): void => relabel(button, words);
   let timer = 0;
   button.addEventListener('click', () => {
     void actions.copy(text).then((done) => {
@@ -69,14 +63,8 @@ function card(reading: Reading, raw: string, actions: CodeActions): HTMLDivEleme
     const full = line('lt-code-text', reading.href);
     box.appendChild(full);
     for (const warning of reading.warnings) box.appendChild(line('lt-code-warn', t(`qr.warn.${warning}`)));
-    const open = document.createElement('a');
-    open.className = 'lt-btn lt-primary';
-    open.href = reading.href;
-    open.target = '_blank';
     // No opener to reach back through, and no Referer naming the page.
-    open.rel = 'noopener noreferrer';
-    open.innerHTML = icon('external', 16);
-    open.append(t('qr.open'));
+    const open = uiLink(t('qr.open'), reading.href, { icon: 'external' });
     open.addEventListener('click', () => actions.close());
     buttons.append(open, copyButton(t('qr.copy'), reading.href, actions, full));
   } else if (reading.kind === 'wifi') {
@@ -104,11 +92,7 @@ export function fillCodes(box: HTMLElement, found: readonly Found[], actions: Co
   const list = document.createElement('div');
   list.className = 'lt-codes-list';
   for (const code of found.slice(0, MOST)) list.appendChild(card(readCode(code.text), code.text, actions));
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'lt-btn lt-ghost lt-square lt-codes-close';
-  close.setAttribute('aria-label', t('toast.dismiss'));
-  close.innerHTML = icon('close', 16);
+  const close = uiButton('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('toast.dismiss'), className: 'lt-codes-close' });
   close.addEventListener('click', () => actions.close());
   box.append(list, close);
 }

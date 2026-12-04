@@ -183,10 +183,13 @@ export const FIELDS: ReadonlyArray<Field> = [
     key: 'popupOpacity', tab: 'general', essential: true, type: 'range',
     min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP, unit: 'pct',
   },
-  { key: 'uiTheme', tab: 'general', essential: true, type: 'select', options: ['auto', 'light', 'dark'] },
+  {
+    key: 'uiTheme', tab: 'general', essential: true, type: 'select',
+    options: ['auto', 'light', 'dark', 'midnight', 'dim', 'nord', 'dusk', 'forest', 'rose', 'coffee', 'sepia', 'paper'],
+  },
   {
     key: 'uiAccent', tab: 'general', essential: true, type: 'select',
-    options: ['zinc', 'blue', 'violet', 'green', 'orange', 'rose'],
+    options: ['zinc', 'blue', 'cyan', 'green', 'yellow', 'orange', 'red', 'pink', 'violet'],
   },
 
   // Translation
@@ -418,6 +421,8 @@ export function sanitize(field: Field, raw: unknown): Value | undefined {
     case 'select': {
       // An exported file from before this was a choice still imports.
       if (field.key === 'reflowHorizontal' && typeof raw === 'boolean') return (raw ? 'on' : 'auto') as Settings[keyof Settings];
+      // The tints before the kit's accents; rose is the kit's pink.
+      if (field.key === 'uiAccent' && raw === 'rose') return 'pink';
       const text = String(raw);
       if (typeof raw !== 'string' && typeof raw !== 'number') return undefined;
       if (!fieldChoices(field).some(([value]) => value === text)) return undefined;

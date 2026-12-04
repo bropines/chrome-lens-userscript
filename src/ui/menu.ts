@@ -1,4 +1,6 @@
-import { icon } from './icons.js';
+import { input as kitInput } from 'userscript-ui-kit';
+import { iconNode } from './icons.js';
+import { uiButton } from './kit.js';
 import type { IconName } from './icons.js';
 import { isOurs, uiRoot } from './root.js';
 
@@ -72,7 +74,12 @@ function buildItem(item: MenuItem): HTMLElement {
   entry.className = 'lt-menu-item';
   entry.setAttribute('role', 'menuitem');
   if (item.id) entry.dataset['item'] = item.id;
-  entry.innerHTML = item.icon ? icon(item.icon) : '<span class="lt-icon"></span>';
+  if (item.icon) entry.appendChild(iconNode(item.icon));
+  else {
+    const blank = document.createElement('span');
+    blank.className = 'lt-icon';
+    entry.appendChild(blank);
+  }
   const label = document.createElement('span');
   label.textContent = item.label;
   entry.appendChild(label);
@@ -93,18 +100,12 @@ function buildItem(item: MenuItem): HTMLElement {
   group.className = 'lt-menu-ask';
   const row = document.createElement('div');
   row.className = 'lt-field-row';
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'lt-input';
+  const input = kitInput({ type: 'text' });
   input.value = field.value;
   input.placeholder = field.placeholder;
   input.setAttribute('aria-label', field.placeholder);
   input.enterKeyHint = 'send';
-  const send = document.createElement('button');
-  send.type = 'button';
-  send.className = 'lt-btn lt-primary lt-square';
-  send.setAttribute('aria-label', field.sendLabel);
-  send.innerHTML = icon('send');
+  const send = uiButton('', { variant: 'default', size: 'icon', icon: 'send', name: field.sendLabel });
   row.append(input, send);
   group.append(entry, row);
 

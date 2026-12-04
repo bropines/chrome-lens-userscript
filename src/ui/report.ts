@@ -1,6 +1,5 @@
 import { t } from '../i18n/index.js';
-import type { Key } from '../i18n/index.js';
-import { icon } from './icons.js';
+import { relabel, uiButton } from './kit.js';
 import { uiRoot } from './root.js';
 
 /**
@@ -40,30 +39,38 @@ export function openReport(text: string): void {
 
   const backdrop = document.createElement('div');
   backdrop.className = 'lt-panel-backdrop';
-  backdrop.innerHTML = `
-    <div class="lt-panel lt-panel-report" role="dialog">
-      <header class="lt-panel-head">
-        <strong data-t="report.title"></strong>
-        <button class="lt-x" type="button" data-act="close">${icon('close')}</button>
-      </header>
-      <pre class="lt-report"></pre>
-      <footer class="lt-panel-foot">
-        <button class="lt-btn lt-ghost" type="button" data-act="settings" data-t="report.settings"></button>
-        <span class="lt-spacer"></span>
-        <button class="lt-btn lt-ghost" type="button" data-act="copy" data-t="report.copy"></button>
-        <button class="lt-btn lt-primary" type="button" data-act="close" data-t="report.close"></button>
-      </footer>
-    </div>`;
-  // Words go in as text, never as markup: a translation is a file from the
-  // network, and nothing in it is allowed to be an element.
-  backdrop.querySelector('.lt-panel')?.setAttribute('aria-label', t('report.aria'));
-  backdrop.querySelector('.lt-x')?.setAttribute('aria-label', t('report.close'));
-  for (const element of backdrop.querySelectorAll<HTMLElement>('[data-t]')) {
-    element.textContent = t(element.dataset['t'] as Key);
-  }
+  // Built node by node, and every word as text: a translation is a file from
+  // the network, and nothing in it is allowed to be an element.
+  const dialog = document.createElement('div');
+  dialog.className = 'lt-panel lt-panel-report';
+  dialog.setAttribute('role', 'dialog');
+  dialog.setAttribute('aria-label', t('report.aria'));
+  const head = document.createElement('header');
+  head.className = 'lt-panel-head';
+  const title = document.createElement('strong');
+  title.textContent = t('report.title');
+  const acting = (node: HTMLElement, act: string): HTMLElement => {
+    node.dataset['act'] = act;
+    return node;
+  };
+  head.append(title, acting(uiButton('', { variant: 'ghost', size: 'icon', icon: 'close', name: t('report.close') }), 'close'));
+  const pre = document.createElement('pre');
+  pre.className = 'lt-report';
+  const foot = document.createElement('footer');
+  foot.className = 'lt-panel-foot';
+  const spacer = document.createElement('span');
+  spacer.className = 'lt-spacer';
+  foot.append(
+    acting(uiButton(t('report.settings'), { variant: 'ghost' }), 'settings'),
+    spacer,
+    acting(uiButton(t('report.copy'), { variant: 'ghost', icon: 'copy' }), 'copy'),
+    acting(uiButton(t('report.close'), { variant: 'default' }), 'close')
+  );
+  dialog.append(head, pre, foot);
+  backdrop.appendChild(dialog);
   panel = backdrop;
-  body = backdrop.querySelector<HTMLPreElement>('.lt-report');
-  if (body) body.textContent = text;
+  body = pre;
+  body.textContent = text;
 
   backdrop.addEventListener('click', (event) => {
     if (event.target === backdrop) return closeReport();
@@ -84,8 +91,8 @@ export function openReport(text: string): void {
       // not have; a selection is something the user can always act on.
       void navigator.clipboard?.writeText(report).then(
         () => {
-          target.textContent = t('report.copied');
-          window.setTimeout(() => (target.textContent = t('report.copy')), 1500);
+          relabel(target, t('report.copied'));
+          window.setTimeout(() => relabel(target, t('report.copy')), 1500);
         },
         () => {
           const range = document.createRange();
@@ -93,7 +100,7 @@ export function openReport(text: string): void {
           const selection = window.getSelection();
           selection?.removeAllRanges();
           selection?.addRange(range);
-          target.textContent = t('report.selected');
+          relabel(target, t('report.selected'));
         }
       );
     }

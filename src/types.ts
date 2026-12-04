@@ -151,9 +151,25 @@ export type ButtonMode = 'auto' | 'hover' | 'pinned';
 export type PeekKey = 'off' | 'backquote' | 'shift' | 'control';
 export type UiMode = 'simple' | 'pro';
 /** Light or dark for our own surfaces; 'auto' follows the system. */
-export type UiTheme = 'auto' | 'light' | 'dark';
-/** The colour of the primary controls: neutral, or one of a few tints. */
-export type UiAccent = 'zinc' | 'blue' | 'violet' | 'green' | 'orange' | 'rose';
+/**
+ * The look of menus and panels: the system's light or dark, either one fixed,
+ * or one of userscript-ui-kit's palettes by its id.
+ */
+export type UiTheme =
+  | 'auto'
+  | 'light'
+  | 'dark'
+  | 'midnight'
+  | 'dim'
+  | 'nord'
+  | 'dusk'
+  | 'forest'
+  | 'rose'
+  | 'coffee'
+  | 'sepia'
+  | 'paper';
+/** The colour of the primary controls: the theme's own, or one of the kit's accents. */
+export type UiAccent = 'zinc' | 'blue' | 'cyan' | 'green' | 'yellow' | 'orange' | 'red' | 'pink' | 'violet';
 /** What the main button does when pressed. */
 export type MainAction = 'translate' | 'search' | 'ask' | 'area' | 'menu';
 /** What holding it down does; 'peek' shows the original while held. */

@@ -2,6 +2,7 @@ import { scriptVersion } from '../gm.js';
 import { OVERLAY_CSS } from '../render/overlay.js';
 import { getSettings } from '../settings.js';
 import { canHoldUi, keyboardInset } from './geometry.js';
+import { applyKitLook, setUpKit } from './kit.js';
 import { MAX_OPACITY, clampOpacity } from './opacity.js';
 import styles from './styles.css?raw';
 
@@ -180,18 +181,12 @@ export function applyPopupOpacity(raw: unknown): void {
 }
 
 /**
- * Light or dark, and which tint, as two attributes on the host that the
- * stylesheet keys its colour tokens on. 'auto' and the neutral tint are the
- * absence of the attribute, so the defaults are exactly the stylesheet as it
- * was. Like the opacity, also what the settings window calls while a choice is
+ * The theme, palette and accent, from userscript-ui-kit (see `applyKitLook`).
+ * Like the opacity, also what the settings window calls while a choice is
  * being looked at.
  */
 export function applyLook(theme: unknown, accent: unknown): void {
-  if (!host) return;
-  if (theme === 'light' || theme === 'dark') host.dataset['theme'] = theme;
-  else delete host.dataset['theme'];
-  if (typeof accent === 'string' && accent !== 'zinc' && /^[a-z]+$/.test(accent)) host.dataset['accent'] = accent;
-  else delete host.dataset['accent'];
+  if (host) applyKitLook(host, theme, accent);
 }
 
 /**
@@ -210,7 +205,8 @@ function adoptStyles(root: ShadowRoot, css: string): void {
     if ('adoptedStyleSheets' in root && typeof CSSStyleSheet.prototype.replaceSync === 'function') {
       const sheet = new CSSStyleSheet();
       sheet.replaceSync(css);
-      root.adoptedStyleSheets = [sheet];
+      // After the kit's sheet, which is already there: see ./kit.ts.
+      root.adoptedStyleSheets = [...root.adoptedStyleSheets, sheet];
       return;
     }
   } catch {
@@ -262,6 +258,7 @@ export function uiRoot(): ShadowRoot {
   shadow = host.attachShadow({ mode: 'open' });
   // The DOM renderer's own rules come with it rather than being kept here: a
   // front end that forgets them gets a correct layout stacked in one corner.
+  setUpKit(uiRoot, shadow);
   adoptStyles(shadow, `${styles}\n${OVERLAY_CSS}`);
 
   containEvents(host);

@@ -109,7 +109,9 @@ src/
     tools.ts            the layer over a picture: area, objects, words
     editor.ts           the quick editor: the drawing, a box per paragraph
     codes.ts            the card a scanned code is shown on
-    icons.ts            stroke icons as path data
+    icons.ts            stroke icons as path data, and as nodes
+    kit.ts              userscript-ui-kit set up on our root; the theme,
+                        palette and accent put on the host
 ```
 
 ## Things that are the way they are for a reason
@@ -257,6 +259,57 @@ the controls a bare column of icons. So the sheet is a constructed
 the host and the cover are styled through `style.cssText`: both are CSSOM, which
 CSP does not govern. Never `setAttribute('style', ...)` and never markup with a
 `style=` in it.
+
+### The controls are userscript-ui-kit's
+
+Every control in the shadow root - buttons, switches, tiles, selects, sliders,
+colour pickers, menus, toasts, sheets - comes from
+[userscript-ui-kit](https://github.com/bropines/userscript-ui-kit), shared with
+kemono-download-button and BetterFanbox and pinned by tag in `package.json`.
+It is above the engine's line, like everything in `ui/`. `src/ui/kit.ts` is
+where it meets this script:
+
+- **It draws into our root, with our prefix.** `configureKit({ prefix: 'lt',
+  root: uiRoot })`, so its classes are `lt-ui-*` and its tokens `--lt-*`, and
+  it never makes a host of its own. Its icons are ours (`iconNode`), its words
+  are keys (`kit.*`, plus `panel.close` and `toast.dismiss`), and
+  `followFullscreen` is off because `placeHost` already does that.
+- **Its sheet goes in first.** Its reset is `:host *`, as strong as most of our
+  rules, and the later sheet wins a tie. `mountKitStyles` appends, so it is
+  called before `adoptStyles`, which appends ours after it; the other way round
+  `border-width: 0` from the reset took the border off what is still ours.
+- **Our colours are its.** The design system is the kit's: its zinc themes,
+  its palettes (`PRESETS`, less its own 'dark', which would be a second dark)
+  and its accents (`ACCENTS`). Our stylesheet's `--background`, `--primary`
+  and the rest only alias `--lt-*`, so every rule of ours follows whatever
+  the kit is showing. Not the other way round: the two point one way, or they
+  are a cycle and every colour is invalid. `--destructive` is the kit's
+  `danger`, since ours is text and the failed main button, not a dark fill.
+- **`applyKitLook` picks it.** A theme is the kit's sheet keyed on
+  `data-theme` (`system` for 'auto', since the kit's default is dark). A
+  palette is `applyPalette` - inline custom properties through the CSSOM,
+  which CSP allows - with `data-theme` still saying which side it is on. An
+  accent is `applyAccent`, which the kit layers over a palette whatever the
+  call order. `color-scheme` is set `!important`, because the host's inline
+  `all: initial !important` beats a plain one. The old 'rose' tint reads as
+  the kit's 'pink' (`sanitize`).
+- **The opacity setting reaches the kit's popovers from below.** Their
+  background is `--lt-popover`, which a palette writes inline on the host
+  where no rule outranks it, so it is restated on every descendant while the
+  host is translucent.
+- **Its controls are not inputs.** A switch is `role=switch` with
+  `aria-checked`; tiles are a `role=radiogroup` with `dataset.value`; a
+  combobox and a colour picker keep `dataset.value` on their trigger.
+  `readControl` in settings-panel.ts reads each of these, so `[data-key]` is
+  still one element per setting. A change made in code goes through `changed()`,
+  which fires `input` and `change` so dirty tracking and the preview hear it.
+- **A row of tiles is named by `aria-labelledby`.** A radiogroup cannot be the
+  target of `<label for>`.
+- Combobox options carry no `data-value` (v0.2.0), so a test picks them by
+  their text.
+
+The kit costs about 70 kB of bundle. That bought one look across three scripts
+and an end to keeping our own versions of each control.
 
 ### Every word is a key, and the other languages are not in the bundle
 
@@ -903,12 +956,11 @@ on a phone. The interface cards edit a hidden select that holds the value, so
 everywhere: its knob is a radial gradient, not a pseudo-element, since an
 `<input>` has no `::before` in every engine.
 
-The theme and the tint are attributes on the host (`data-theme`,
-`data-accent`, written by `applyLook` in `ui/root.ts`), and 'auto' and the
-neutral tint are their absence, so the defaults are the stylesheet as it always
-was. A tint replaces only `--primary` and `--ring`, so it reads the same on
-either theme, and it is declared after the theme rules, which have the same
-specificity. The controls over a picture stay dark glass whatever the theme;
+The theme and the accent are userscript-ui-kit's (see the kit section):
+`applyLook` in `ui/root.ts` hands them to `applyKitLook`. An accent
+replaces only the primary colour and the ring, so it reads the same on any
+theme; 'zinc' is none, which leaves a palette its own accent. The controls over
+a picture stay dark glass whatever the theme;
 only the main button takes the tint, and not while it is green or red, which
 is news.
 
