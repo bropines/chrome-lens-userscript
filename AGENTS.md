@@ -368,7 +368,7 @@ form goes through it (`coerce`) and so does an imported file, so the two cannot
 disagree about a range. Import, reset and "reset all" write into the *form*;
 only Save writes the store.
 
-The Appearance tab carries a sample translation (`ui/preview.ts`): a scene
+The Translation style tab (`appearance` in the code) carries a sample translation (`ui/preview.ts`): a scene
 painted in code, an answer for it written by hand (`ui/sample.ts`) and the real
 `renderToBlob` in between, redrawn from the form's values a moment after any
 edit. Three things about it:
@@ -951,9 +951,14 @@ toggling it - and one the reader undid stays undone.
 It is the one most people only ever see, and it was four fields over a wall of
 identical buttons, three of which were toggles that did not say which way they
 were set. Now: a card with the switches (enabled, translate as you scroll) and
-this site as a three-way choice; the interface as two cards; language and
-opacity; the quick actions with icons, the cache's size on its button. The
-toggle commands stay in the host's menu.
+this site as a three-way choice; the quick actions with icons, the cache's
+size on its button. The toggle commands stay in the host's menu.
+
+How the script itself looks - the mode as two cards, language, opacity, theme
+and accent - is the Interface tab in pro (`buildInterface`), kept apart from
+Translation style, which is how a translation looks: both were "appearance"
+and people looked for the theme among the fonts. Simple has no other tabs, so
+there the same cards stay on General.
 
 The site choice applies at once and says so, as it always did, and without the
 toast `chooseSite` gives from the menu - from the window it would sit over Save

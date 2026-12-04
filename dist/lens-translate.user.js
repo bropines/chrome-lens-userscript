@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.18.1
+// @version      2.18.2
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -711,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.18.1";
+  const VERSION = "2.18.2";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -889,7 +889,8 @@
     "tab.general": "General",
     "tab.translation": "Translation",
     "tab.search": "Search",
-    "tab.appearance": "Appearance",
+    "tab.appearance": "Translation style",
+    "tab.interface": "Interface",
     "tab.buttons": "Buttons",
     "tab.behaviour": "Behaviour",
     "tab.sites": "Sites",
@@ -940,7 +941,7 @@
     "about.importInvalid": "This file does not hold Lens Translate settings.",
     "about.locale": "Interface translations are downloaded from GitHub once per version and language, then kept by the userscript host.",
     // --- settings: General
-    "set.uiMode.label": "Interface",
+    "set.uiMode.label": "Mode",
     "set.uiMode.opt.simple": "simple - translate, search, ask, copy",
     "set.uiMode.opt.pro": "pro - areas, objects, text picking, every setting",
     "set.language.label": "Interface language",
@@ -998,7 +999,7 @@
     "set.searchTheme.opt.dark": "dark",
     "set.backgroundTabs.label": "Open results in a background tab",
     "set.backgroundTabs.hint": "keeps you on the page; only where the userscript host opens tabs itself",
-    // --- settings: Appearance
+    // --- settings: Translation style
     "set.fontFamily.label": "Font family",
     "set.fontFamily.hint": "any CSS font list; blank is the system font. A narrow face fits more text at a larger size",
     "set.fontWeight.label": "Font weight",
@@ -1715,6 +1716,7 @@
     "translation",
     "search",
     "appearance",
+    "interface",
     "buttons",
     "behaviour",
     "sites",
@@ -1728,13 +1730,13 @@
   ];
   const FIELDS = [
     // General
-    { key: "uiMode", tab: "general", essential: true, type: "select", options: ["simple", "pro"] },
-    { key: "language", tab: "general", essential: true, type: "select", choices: interfaceLanguages },
+    { key: "uiMode", tab: "interface", essential: true, type: "select", options: ["simple", "pro"] },
+    { key: "language", tab: "interface", essential: true, type: "select", choices: interfaceLanguages },
     { key: "enabled", tab: "general", essential: true, type: "checkbox" },
     { key: "autoTranslate", tab: "general", essential: true, type: "checkbox" },
     {
       key: "popupOpacity",
-      tab: "general",
+      tab: "interface",
       essential: true,
       type: "range",
       min: MIN_OPACITY,
@@ -1744,14 +1746,14 @@
     },
     {
       key: "uiTheme",
-      tab: "general",
+      tab: "interface",
       essential: true,
       type: "select",
       options: ["auto", "light", "dark", "midnight", "dim", "nord", "dusk", "forest", "rose", "coffee", "sepia", "paper"]
     },
     {
       key: "uiAccent",
-      tab: "general",
+      tab: "interface",
       essential: true,
       type: "select",
       options: ["zinc", "blue", "cyan", "green", "yellow", "orange", "red", "pink", "violet"]
@@ -13040,14 +13042,17 @@ ${OVERLAY_CSS}`);
       section.append(grid, el$1("div", "lt-note", t("panel.actionsNote")));
       return section;
     };
-    const buildGeneral = (values, fields) => {
+    const buildInterface = (values) => {
+      const grid = el$1("div", "lt-grid");
+      grid.append(buildField(fieldOf("language"), values), buildField(fieldOf("popupOpacity"), values));
+      return [buildModes(values), grid, buildLook(values)];
+    };
+    const buildGeneral = (values, fields, pro) => {
       const parts = [];
       const status = el$1("div", "lt-card lt-status");
       status.append(buildField(fieldOf("enabled"), values), buildSiteNow(), buildField(fieldOf("autoTranslate"), values));
-      parts.push(status, buildModes(values));
-      const grid = el$1("div", "lt-grid");
-      grid.append(buildField(fieldOf("language"), values), buildField(fieldOf("popupOpacity"), values));
-      parts.push(grid, buildLook(values));
+      parts.push(status);
+      if (!pro) parts.push(...buildInterface(values));
       const rest2 = fields.filter((field) => !GENERAL_OWN.has(field.key));
       if (rest2.length) {
         parts.push(el$1("div", "lt-group lt-extra", t("general.essentials")));
@@ -13196,7 +13201,8 @@ ${OVERLAY_CSS}`);
         }
         pane.appendChild(paneHead);
         if (pro && tab === "appearance") pane.appendChild(preview.element);
-        if (tab === "general") pane.append(...buildGeneral(values, fields));
+        if (tab === "general") pane.append(...buildGeneral(values, fields, pro));
+        else if (tab === "interface") pane.append(...buildInterface(values));
         else if (fields.length) {
           const grid = el$1("div", "lt-grid");
           for (const field of fields) grid.appendChild(buildField(field, values));

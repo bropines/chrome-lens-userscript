@@ -1013,15 +1013,24 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
     return section;
   };
 
-  const buildGeneral = (values: Settings, fields: readonly Field[]): HTMLElement[] => {
+  /**
+   * How the script itself looks and speaks: the mode, the language, the
+   * opacity, the theme and the accent. Its own tab in pro, so that it is not
+   * mistaken for how a translation looks; in simple, which has no other tabs,
+   * on General.
+   */
+  const buildInterface = (values: Settings): HTMLElement[] => {
+    const grid = el('div', 'lt-grid');
+    grid.append(buildField(fieldOf('language'), values), buildField(fieldOf('popupOpacity'), values));
+    return [buildModes(values), grid, buildLook(values)];
+  };
+
+  const buildGeneral = (values: Settings, fields: readonly Field[], pro: boolean): HTMLElement[] => {
     const parts: HTMLElement[] = [];
     const status = el('div', 'lt-card lt-status');
     status.append(buildField(fieldOf('enabled'), values), buildSiteNow(), buildField(fieldOf('autoTranslate'), values));
-    parts.push(status, buildModes(values));
-
-    const grid = el('div', 'lt-grid');
-    grid.append(buildField(fieldOf('language'), values), buildField(fieldOf('popupOpacity'), values));
-    parts.push(grid, buildLook(values));
+    parts.push(status);
+    if (!pro) parts.push(...buildInterface(values));
 
     // The simple interface has no other tabs, so what it keeps of them is here.
     const rest = fields.filter((field) => !GENERAL_OWN.has(field.key));
@@ -1206,7 +1215,8 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
       // Above the fields and stuck there, so it is in view from any of them.
       if (pro && tab === 'appearance') pane.appendChild(preview.element);
 
-      if (tab === 'general') pane.append(...buildGeneral(values, fields));
+      if (tab === 'general') pane.append(...buildGeneral(values, fields, pro));
+      else if (tab === 'interface') pane.append(...buildInterface(values));
       else if (fields.length) {
         const grid = el('div', 'lt-grid');
         for (const field of fields) grid.appendChild(buildField(field, values));

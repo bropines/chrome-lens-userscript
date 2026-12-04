@@ -199,7 +199,8 @@ export const EN = {
   'tab.general': 'General',
   'tab.translation': 'Translation',
   'tab.search': 'Search',
-  'tab.appearance': 'Appearance',
+  'tab.appearance': 'Translation style',
+  'tab.interface': 'Interface',
   'tab.buttons': 'Buttons',
   'tab.behaviour': 'Behaviour',
   'tab.sites': 'Sites',
@@ -256,7 +257,7 @@ export const EN = {
     'Interface translations are downloaded from GitHub once per version and language, then kept by the userscript host.',
 
   // --- settings: General
-  'set.uiMode.label': 'Interface',
+  'set.uiMode.label': 'Mode',
   'set.uiMode.opt.simple': 'simple - translate, search, ask, copy',
   'set.uiMode.opt.pro': 'pro - areas, objects, text picking, every setting',
   'set.language.label': 'Interface language',
@@ -317,7 +318,7 @@ export const EN = {
   'set.backgroundTabs.label': 'Open results in a background tab',
   'set.backgroundTabs.hint': 'keeps you on the page; only where the userscript host opens tabs itself',
 
-  // --- settings: Appearance
+  // --- settings: Translation style
   'set.fontFamily.label': 'Font family',
   'set.fontFamily.hint': 'any CSS font list; blank is the system font. A narrow face fits more text at a larger size',
   'set.fontWeight.label': 'Font weight',

@@ -120,6 +120,7 @@ export const TABS = [
   'translation',
   'search',
   'appearance',
+  'interface',
   'buttons',
   'behaviour',
   'sites',
@@ -175,20 +176,20 @@ const interfaceLanguages = (): Array<readonly [string, string]> => [
 
 export const FIELDS: ReadonlyArray<Field> = [
   // General
-  { key: 'uiMode', tab: 'general', essential: true, type: 'select', options: ['simple', 'pro'] },
-  { key: 'language', tab: 'general', essential: true, type: 'select', choices: interfaceLanguages },
+  { key: 'uiMode', tab: 'interface', essential: true, type: 'select', options: ['simple', 'pro'] },
+  { key: 'language', tab: 'interface', essential: true, type: 'select', choices: interfaceLanguages },
   { key: 'enabled', tab: 'general', essential: true, type: 'checkbox' },
   { key: 'autoTranslate', tab: 'general', essential: true, type: 'checkbox' },
   {
-    key: 'popupOpacity', tab: 'general', essential: true, type: 'range',
+    key: 'popupOpacity', tab: 'interface', essential: true, type: 'range',
     min: MIN_OPACITY, max: MAX_OPACITY, step: OPACITY_STEP, unit: 'pct',
   },
   {
-    key: 'uiTheme', tab: 'general', essential: true, type: 'select',
+    key: 'uiTheme', tab: 'interface', essential: true, type: 'select',
     options: ['auto', 'light', 'dark', 'midnight', 'dim', 'nord', 'dusk', 'forest', 'rose', 'coffee', 'sepia', 'paper'],
   },
   {
-    key: 'uiAccent', tab: 'general', essential: true, type: 'select',
+    key: 'uiAccent', tab: 'interface', essential: true, type: 'select',
     options: ['zinc', 'blue', 'cyan', 'green', 'yellow', 'orange', 'red', 'pink', 'violet'],
   },
 
