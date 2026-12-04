@@ -927,9 +927,12 @@
   padding: 0;
   border: 0;
 }
+/* Wide enough for "Undo everything on the page" in Russian on one line, and
+   a label that still does not fit wraps rather than being cut: an ellipsis
+   on an action hides what it does. */
 .lt-quick {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
   gap: 8px;
   padding-top: 6px;
 }
@@ -937,10 +940,18 @@
   justify-content: flex-start;
   gap: 10px;
   min-width: 0;
+  height: auto;
+  min-height: 36px;
+  padding-block: 8px;
+  white-space: normal;
+  text-align: start;
 }
 .lt-quick-btn > span:not(.lt-quick-meta) {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.lt-site-modes {
+  max-width: 420px;
 }
 .lt-quick-meta {
   margin-inline-start: auto;

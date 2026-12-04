@@ -11,6 +11,7 @@ import {
   isSwitchOn,
   optionTiles,
   schematic as kitSchematic,
+  segmented,
   select as kitSelect,
   slider,
   splitSwatch,
@@ -819,14 +820,18 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
     const row = el('div', 'lt-row lt-row-wide lt-extra lt-site-now');
     row.appendChild(el('span', 'lt-label', t('general.site', { host: hostOf() })));
     const hint = el('span', 'lt-hint');
-    // Tiles, but not a setting: no data-key, so Save never reads it. A choice
-    // applies at once, as it always has.
-    const group = optionTiles<SiteMode>({
+    // Three modes of one thing, so a segmented control, not tiles: tiles are
+    // for choices that each need a picture or a line of their own. Not a
+    // setting either - no data-key, so Save never reads it; a choice applies
+    // at once, as it always has.
+    const group = segmented({
       ariaLabel: t('general.site', { host: hostOf() }),
       value: context.site(),
-      minWidth: 72,
+      fullWidth: true,
+      className: 'lt-site-modes',
       options: (['off', 'default', 'auto'] as const).map((mode) => ({ value: mode, label: t(`general.site.${mode}`) })),
-      onChange: (mode) => {
+      onChange: (value) => {
+        const mode = value as SiteMode;
         context.setSite(mode);
         syncSiteNow();
         redrawSites();

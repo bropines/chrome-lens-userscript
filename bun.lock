@@ -12,7 +12,7 @@
         "@types/node": "^22.20.3",
         "fake-indexeddb": "^6.2.6",
         "jsqr": "1.4.0",
-        "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.3.2",
+        "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.6.1",
         "typescript": "^7.0.2",
         "vite": "^7.1.0",
         "vite-plugin-monkey": "^5.0.0",
@@ -262,7 +262,7 @@
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
 
-    "pinus-ui-kit": ["pinus-ui-kit@github:bropines/pinus-ui-kit#400fc4a", {}, "bropines-pinus-ui-kit-400fc4a", "sha512-oX+jVBc/rxv6AfWJieehfCz7xRo5Evcmzccz9vNyY/7DX6ZTyNDM2cEPxKoGMwCCgj5PJXCxc/gZthKlSc4Pwg=="],
+    "pinus-ui-kit": ["pinus-ui-kit@github:bropines/pinus-ui-kit#f115056", {}, "bropines-pinus-ui-kit-f115056", "sha512-X9fD0vk6iSJ3RnIOFsPQG1aOQFouJkfrUS+qiWMVTjLJKUtQr8VM3ORKN/jBlVdvQZ/K+wDfPUmx3jw2FQoE/g=="],
 
     "postcss": ["postcss@8.5.28", "", { "dependencies": { "nanoid": "^3.3.18", "picocolors": "^1.1.1", "source-map-js": "^1.2.1" } }, "sha512-RRuzqDtt5Y9h3quz5hWhK+TPnsmVs6WwSU6LkJMeY4HstUEDuYTG8UJSdawMRzmzAtV+KEoG8N3Qg2qLy5vM/A=="],
 
