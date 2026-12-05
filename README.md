@@ -13,6 +13,8 @@ A userscript that translates the text **inside pictures**, right where it is: ma
 
 It updates itself. Works on desktop and on Android.
 
+**As a browser extension instead**, for Chrome, Edge and Firefox: each [release](https://github.com/bropines/chrome-lens-userscript/releases/latest) carries `lens-translate-chrome.zip` and `lens-translate-firefox.zip`. In Chrome, unzip it, open `chrome://extensions`, turn on **Developer mode** and choose **Load unpacked**. In Firefox, open `about:debugging` → **This Firefox** → **Load Temporary Add-on**. It is the same script; the toolbar button opens the settings and its right-click menu has the commands.
+
 ## Use
 
 - **Point at a picture and press the button** that appears in its corner. Press it again to undo.

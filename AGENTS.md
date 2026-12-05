@@ -22,11 +22,12 @@ need to land in both.
 ```bash
 bun install
 bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
-bun run typecheck  # tsc --noEmit, strict (src and test)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
 bun run check      # layering: the engine stays clean, the host stays in gm.ts
 bun test           # unit tests, no browser; CI runs them before the build
 bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
 bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
 bun run dev        # live-reload userscript for development
 ```
 
@@ -48,6 +49,113 @@ scripts/gen-fields.ts   descriptors -> typed field-number table (build time only
 scripts/check-layers.ts the engine may not import the application; the host
                         is only named in gm.ts; no dynamic import()
 scripts/locales-check.ts every locales/*.json has exactly the English keys
+scripts/build-extension.ts  src/boot.ts again with `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+ = extension/host.ts, the
+                        background, and a manifest per browser
+extension/              the extension host: host.ts is `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+ (GM_* on chrome.*),
+                        background.ts makes requests and opens tabs, protocol.ts
+                        is what the two say; icons/ is drawn from icon.svg
 scripts/slim-jsqr.ts    build-time plugin: jsQR with the browser's Shift-JIS decoder
                         in place of its 140 kB table
 locales/                the interface in other languages - downloaded at run
@@ -566,6 +674,1401 @@ long as the page lives, so a read-after-write passes - and then the key reads
 empty after a reload. Settings that held until you refreshed were the symptom.
 `writeStored` JSON-encodes everything; `readStored` still accepts an object, so
 a profile an older version wrote keeps loading.
+
+### The extension is the userscript with another `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+scripts/build-extension.ts  src/boot.ts again with `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+ = extension/host.ts, the
+                        background, and a manifest per browser
+extension/              the extension host: host.ts is `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+ (GM_* on chrome.*),
+                        background.ts makes requests and opens tabs, protocol.ts
+                        is what the two say; icons/ is drawn from icon.svg
+scripts/slim-jsqr.ts    build-time plugin: jsQR with the browser's Shift-JIS decoder
+                        in place of its 140 kB table
+locales/                the interface in other languages - downloaded at run
+                        time from this repo, never bundled
+test/                   bun test; setup.ts stubs the page with a predictable ruler
+src/
+  engine.ts             the engine's public entry - everything below the line
+  boot.ts               the userscript's entry: start now, or sleep in a frame
+  main.ts               the front end, as one function: start()
+  offer.ts              what the pinned button may go on unasked (adverts, the
+                        site's own furniture, what is not showing) and where
+  frame.ts              when a frame wakes; nothing before that but listeners
+  protobuf.ts           minimal wire codec: varint, length-delimited, fixed32
+  types.ts              shared domain types; every cross-module shape lives here
+  transport.ts          the privileged request the engine cannot make itself
+  gm.ts                 every difference between userscript hosts, in one place
+  detect.ts             what counts as a picture, and where they are
+  settings.ts           GM-backed store, defaults, the field schema (which tab,
+                        which type, which range), export and import
+  state.ts              the last action and the last question, under their own key
+  version.ts            the version, as a build-time constant
+  i18n/                 en.ts is every string by key; locale.ts is the pure part
+                        (validate, pick, fetch); index.ts is t() and the loading
+  sites.ts              per-hostname rules: default, off, auto-translate
+  pagetranslate.ts      whether the browser translated the page, into what (pure)
+  languages.ts          language codes; labels come from Intl.DisplayNames
+  cache.ts              LRU over Lens responses and renderings, one byte budget
+  store.ts              the same answers kept across reloads, keyed by content
+  likeness.ts           the same frame at another size: a grey copy, then the
+                        lines that were read, compared where they are (pure)
+  qr.ts                 QR codes: BarcodeDetector, else jsQR; what a code says
+                        and whether it may open unseen (pure apart from the find)
+  textlike.ts           could this picture have text in it, from its pixels
+                        and language, with recency in a store of its own
+  image.ts              fetch, downscale, JPEG encode
+  gen/fields.ts         GENERATED - do not edit
+  lens/                 request builder, response parser, transport, plain text;
+                        tiles.ts cuts a long strip and merges the answers (pure),
+                        wire-text.ts the same request as text both ways;
+                        ask.ts sends them
+  render/
+    layout.ts           the pure layout maths, shared by both renderers
+    bubble.ts           a speech bubble as a text area: is it one, its shape
+                        from the pixels, the largest type that shape holds (pure)
+    background.ts       a CSS background as geometry (pure)
+    edits.ts            a person's corrections to a drawing, as data (pure)
+    canvas.ts           paints the translation into a bitmap
+    cover.ts            lays that bitmap over the image as a sibling
+    watch.ts            notices that a covered element is no longer that picture
+    overlay.ts          the alternative DOM-lines renderer
+  ui/                   shadow root, settings window, menu, styles;
+                        buttons.ts and shortcuts.ts are the row and the key
+                        chords as plain data
+    geometry.ts         pure: object-fit rect, drag -> region, keyboard inset
+    sample.ts           the picture the settings preview translates, as data:
+                        its boxes, a hand-written Lens answer, what redraws it
+    preview.ts          paints that picture and runs the real renderer over it
+    schematics.ts       small pictures for spatial choices, as lists of shapes
+    tools.ts            the layer over a picture: area, objects, words
+    editor.ts           the quick editor: the drawing, a box per paragraph
+    codes.ts            the card a scanned code is shown on
+    icons.ts            stroke icons as path data, and as nodes
+    kit.ts              pinus-ui-kit set up on our root; the theme,
+                        palette and accent put on the host
+```
+
+## Things that are the way they are for a reason
+
+Each of these cost a debugging session. Please do not "simplify" them without
+reading the reasoning first.
+
+### The engine may not import the application
+
+`src/engine.ts` is the line. Everything reachable from it asks Lens and draws
+the answer; nothing reachable from it knows what a userscript is. Above the
+line are `main.ts`, `settings.ts`, `gm.ts`, `diagnose.ts` and `ui/`, and they
+may import downwards as much as they like.
+
+The reason is a second consumer: the same engine drives another script, and it
+cannot bring this one's button, shadow root and settings panel with it. But the
+property is negative, which is the kind that decays. It held on the day it was
+arranged and three imports had already crossed the line before anyone looked:
+
+| module | pulled | what exactly |
+|---|---|---|
+| `render/overlay.ts` | `ui/root.ts` | drew its layer into **our** shadow root |
+| `detect.ts` | `ui/root.ts` | knew our `HOST_ID` |
+| `detect.ts` | `render/cover.ts` | knew **our** cover marker |
+
+Each was a one-line convenience at the time. So it is checked rather than
+intended: `scripts/check-layers.ts` walks the import closure of the entry point
+and fails the build if it reaches the application or any bare specifier - which
+is what catches `$`, and with it `vite-plugin-monkey`. Run it against a
+deliberate violation before trusting it; a checker that cannot fail proves
+nothing, and this one was written by adding the import back and watching it go
+red.
+
+It also checks two rules about the whole tree, which decay the same way:
+
+- **`GM_*`, `GM` and `unsafeWindow` are named in `gm.ts` and nowhere else**, and
+  only `gm.ts` imports `$`. It looks at transpiled output (so a comment
+  mentioning `GM_xmlhttpRequest` is not a call) with string literals skipped.
+  Everything host-specific is a feature test in one file; a direct call
+  elsewhere is a TypeError on the next host.
+- **No dynamic `import()`.** The bundle is one file and the closure walk only
+  follows static specifiers, so a dynamic one would be a module nothing checks.
+
+Add a violation of each before trusting a change to the checker.
+
+Three things came out of drawing the line, and all three are better designs
+independently of the consumer:
+
+- **The options are split three ways.** `Settings` was one 32-field object and
+  would have become the public API, so a caller wanting to draw a picture had to
+  invent a value for `hotkey`. `LensOptions` is what is asked of Lens,
+  `RenderOptions` how the answer is drawn, `CacheOptions` what is kept;
+  `EngineOptions` is the three together and `Settings` is that plus this
+  script's own `AppSettings`. Each module takes the narrowest one it uses, which
+  is also documentation: `renderToBlob` cannot read an API key.
+- **The transport is injected.** `lens/client.ts` imported `gm.ts`, which
+  imports `$`, which is the whole dependency on a userscript host. Now the
+  engine declares `Transport` and the front end calls `setTransport`. `gm.ts`
+  exports `gmTransport`, and the Tampermonkey blocked-domain hint moved with it,
+  since only a host knows where a blocked domain is undone.
+- **The detector is told what to ignore.** `ignoreElements` takes a predicate;
+  `main.ts` passes `(el) => el.id === HOST_ID || isCover(el)`. It must be
+  installed before anything scans, which is why it sits at the top of `main.ts`
+  next to `setTransport`.
+
+The DOM renderer's CSS travels with it as `OVERLAY_CSS` rather than living in
+`ui/styles.css`, because `position: absolute` and `white-space: pre` are not
+decoration there - they are how a line lands where the geometry says it does,
+and a front end that drops them gets a correct layout stacked in one corner.
+
+What CI cannot check is a breaking change to the engine's surface, since there
+is no consumer here to break. The tag is the contract: pin it.
+
+### Rendering must not fight the page
+
+Three approaches were tried. Two failed:
+
+1. **A layer parented to `<body>`**, positioned from `getBoundingClientRect`.
+   Drifts on a virtualised feed, which recycles and moves its `<img>` elements
+   constantly. It smeared across unrelated parts of the page.
+2. **Overwriting the image's `src`.** Starts a tug-of-war with whoever owns the
+   element; React re-asserts `src` on its next render and the translation
+   vanishes. A `MutationObserver` putting it back lost after 30 rounds.
+3. **A sibling element absolutely positioned over the image** (`render/cover.ts`).
+   Shares the image's containing block, so `offsetLeft`/`offsetTop` need no
+   scroll correction; the framework never touches it because it did not create
+   it. This is the one that works.
+
+What the sibling does not do by itself is notice that the framework changed
+what the image *is*. A virtualised feed reuses the `<img>` for the next post by
+assigning a new `src`, and a cover that nobody told sits on top of a different
+photograph - and then a settings change "redraws" it by the stale address. A
+framework that makes a new element instead leaves the cover orphaned in the page
+and its object URL unrevocable, because the only way to a cover was through its
+image. So:
+
+- `render/watch.ts` watches a covered element: `src`/`srcset`/`sizes` (or
+  `style`/`class` for a background), plus `load` and `error`, which are the only
+  report of a `<picture>` source switching under a media query. A new address
+  that **normalises to the same one** is not a change (Twitter's
+  `?name=small` -> `large`), and re-asserting the same `src`, which React does
+  every render, is not news either. While a change is unresolved the cover is
+  hidden, not left over the new picture; `currentSrc` lags the attribute, hence
+  the short settle delay.
+- Covers are registered by the **cover element**, which is in the page, and
+  callbacks hold a `WeakRef` to the image, so the registry is not what keeps a
+  discarded element alive. `coverImage` owns the object URL it is given,
+  including when it fails to lay the cover.
+- `main.ts` sweeps every few seconds and prunes `showing`. The resize observer
+  is what reports a removal quickly - but **it, `requestAnimationFrame` and
+  `IntersectionObserver` do not fire in a pane that is not being painted**, so
+  a test in a hidden browser pane sees covers that never go. Test in a painting
+  browser.
+- The tail of the same lesson: `mouseover` only fires on *entering* an element,
+  so a test that leaves the cursor where it was and expects the button after a
+  state change is testing the test.
+
+A cover for a CSS background is not the element's box. `render/background.ts`
+works out where `background-size`/`-position`/`-origin` put the one painted copy
+and `place` in `cover.ts` puts the cover there, clipped to `background-clip`
+with the element's rounded corners as a `clip-path`; for `<img>`, `<canvas>` and
+`<video>` it is the **content** box, with `object-position` copied alongside
+`object-fit`. Measured by screenshotting the original and then the cover alone
+over a hidden original: identical to the pixel for replaced elements, and
+differing only on rows where a half-pixel offset antialiases the edge for
+backgrounds.
+
+### All UI lives in a shadow root
+
+Page CSS beats `GM_addStyle` on equal specificity when it comes later, and
+`!important` beats it outright. A shadow root is not a specificity contest.
+
+But a shadow root blocks **selectors, not inheritance**. Font, colour,
+direction and line-height still reach in through the host, so the host carries
+`all: initial !important` — and then has to restate the font, because `initial`
+for `font-family` is the browser's serif default and an inline `!important`
+declaration outranks any `:host` rule.
+
+**Nothing we style may depend on inline style being allowed.** A page or frame
+whose CSP has `style-src` without 'unsafe-inline' - or with a nonce, which turns
+'unsafe-inline' off - refuses a `<style>` element and a `style` attribute set
+from script. On 360.yandex.ru that left the host in the flow after the page and
+the controls a bare column of icons. So the sheet is a constructed
+`CSSStyleSheet` in `adoptedStyleSheets` (the element is only the fallback), and
+the host and the cover are styled through `style.cssText`: both are CSSOM, which
+CSP does not govern. Never `setAttribute('style', ...)` and never markup with a
+`style=` in it.
+
+### The controls are pinus-ui-kit's
+
+Every control in the shadow root - buttons, switches, tiles, selects, sliders,
+colour pickers, menus, toasts, sheets - comes from
+[pinus-ui-kit](https://github.com/bropines/pinus-ui-kit), shared with
+kemono-download-button and BetterFanbox and pinned by tag in `package.json`.
+It is above the engine's line, like everything in `ui/`. `src/ui/kit.ts` is
+where it meets this script:
+
+- **It draws into our root, with our prefix.** `configureKit({ prefix: 'lt',
+  root: uiRoot })`, so its classes are `lt-ui-*` and its tokens `--lt-*`, and
+  it never makes a host of its own. Its icons are ours (`iconNode`), its words
+  are keys (`kit.*`, plus `panel.close` and `toast.dismiss`), and
+  `followFullscreen` is off because `placeHost` already does that.
+- **Its sheet is first.** Its reset is `:host *`, as strong as most of our
+  rules, and the later sheet wins a tie; the other way round `border-width: 0`
+  from the reset took the border off what is still ours. Since 0.3.0 the kit
+  keeps its sheet at the front of `adoptedStyleSheets` itself, so the order of
+  `setUpKit` and `adoptStyles` no longer matters.
+- **One Escape, one layer.** Two scripts on one page may each carry a copy of
+  the kit (Lens beside Kemono). Its layers skip an Escape that is
+  `defaultPrevented`, and ours do the same and prevent the one they handle -
+  the editor, the menu, the settings window and the tools.
+- **A closed kit popover stays in the DOM for about 160 ms** with
+  `data-state="closed"`, while it fades. Look for open ones by
+  `[data-state="open"]`, not by class.
+- **Our colours are its.** The design system is the kit's: its zinc themes,
+  its palettes (`PRESETS`, less its own 'dark', which would be a second dark)
+  and its accents (`ACCENTS`). Our stylesheet's `--background`, `--primary`
+  and the rest only alias `--lt-*`, so every rule of ours follows whatever
+  the kit is showing. Not the other way round: the two point one way, or they
+  are a cycle and every colour is invalid. `--destructive` is the kit's
+  `danger`, since ours is text and the failed main button, not a dark fill.
+- **`applyKitLook` picks it.** A theme is the kit's sheet keyed on
+  `data-theme` (`system` for 'auto', since the kit's default is dark). A
+  palette is `applyPalette` - inline custom properties through the CSSOM,
+  which CSP allows - with `data-theme` still saying which side it is on. An
+  accent is `applyAccent`, which the kit layers over a palette whatever the
+  call order. `color-scheme` is set `!important`, because the host's inline
+  `all: initial !important` beats a plain one. The old 'rose' tint reads as
+  the kit's 'pink' (`sanitize`).
+- **The opacity setting reaches the kit's popovers from below.** Their
+  background is `--lt-popover`, which a palette writes inline on the host
+  where no rule outranks it, so it is restated on every descendant while the
+  host is translucent.
+- **Its controls are not inputs.** A switch is `role=switch` with
+  `aria-checked`; tiles are a `role=radiogroup` with `dataset.value`; a
+  combobox and a colour picker keep `dataset.value` on their trigger.
+  `readControl` in settings-panel.ts reads each of these, so `[data-key]` is
+  still one element per setting. A change made in code goes through `changed()`,
+  which fires `input` and `change` so dirty tracking and the preview hear it.
+- **A row of tiles is named by `aria-labelledby`.** A radiogroup cannot be the
+  target of `<label for>`.
+
+The kit costs about 70 kB of bundle. That bought one look across three scripts
+and an end to keeping our own versions of each control.
+
+### Every word is a key, and the other languages are not in the bundle
+
+`src/i18n/en.ts` is the one place a user-visible string is written. Everything
+above the line calls `t('some.key', { name })`; the engine does not, cannot
+(the layering check lists `src/i18n/` as the application), and its error
+messages stay English - they arrive inside `Lens: {message}`.
+
+- **Other languages are downloaded, not bundled.** Ten locales are ~250 kB of
+  strings that would be parsed on every page load by people who read one of
+  them. The script fetches `locales/<code>.json` from
+  `raw.githubusercontent.com` at `v<version>`, falls back to `main` when the
+  tag answers 404 (a beta has no tag), and keeps the result in host storage
+  under `{ version, code }`. English, or *Auto* in an English browser, makes
+  no request at all - which the verification harness depends on: it counts
+  requests, so it pins `navigator.languages`.
+- **Through `gmTransport.get`, not `fetch`.** A page's CSP decides what its own
+  `fetch` may reach.
+- **The version is a build-time constant** (`src/version.ts`, `define` in
+  vite.config.ts), not `GM_info`: a tag is fetched by that number and
+  "unknown" is not a tag.
+- **A locale is somebody else's file by the time it arrives.** Unknown keys are
+  dropped, a string whose `{placeholders}` differ from English falls back to
+  English, and strings go in as `textContent`, never markup. Do not build UI
+  with `innerHTML` from a translated string.
+- **No plurals.** One key cannot hold the three or four forms Russian needs, and
+  the key sets must be identical across files, so counts are written as a
+  figure after a label ("Images restored: {count}").
+- **Nothing waits for a locale.** The UI is English until it lands; then
+  `onLocaleChange` listeners redraw - the control row, and the settings window
+  where it stands, on the same tab with the same unsaved values.
+- **The settings schema carries no words.** A field's label is
+  `set.<key>.label`, its hint `set.<key>.hint`, a choice
+  `set.<key>.opt.<value>`; `test/settings.test.ts` walks `FIELDS` and asks the
+  dictionary for each, and `test/i18n.test.ts` holds every locale to the
+  English key set. Add a setting and both fail until its words exist; then run
+  `bun run locales:check` and translate the new keys in all ten files.
+
+### The settings window draws every field at once
+
+A tab is only which pane is shown. That is what lets the search box look across
+all of them and `collect` read the whole form without knowing which tab was
+open - and it is why `[data-key]` is on exactly one element per setting, the
+one whose `.value` (or `.checked`) is the value. A compound field (the button
+list, a shortcut, a colour) keeps its value in one input and treats the rest as
+a way of editing it.
+
+One function decides what a setting may hold: `sanitize` in settings.ts. The
+form goes through it (`coerce`) and so does an imported file, so the two cannot
+disagree about a range. Import, reset and "reset all" write into the *form*;
+only Save writes the store.
+
+The Translation style tab (`appearance` in the code) carries a sample translation (`ui/preview.ts`): a scene
+painted in code, an answer for it written by hand (`ui/sample.ts`) and the real
+`renderToBlob` in between, redrawn from the form's values a moment after any
+edit. Three things about it:
+
+- **It is one node for the life of the window**, put back into its pane each
+  time `fill` rebuilds the form. Rebuilt with the rest, every reset blanked the
+  picture and waited for the next one.
+- **It is drawn for the sample's own width, not the width it is shown at.** The
+  readable-size floor is in displayed pixels, and at a thumbnail's 240 of them
+  the floor nearly doubles every size and is all the sample shows. The sample
+  stands for a picture at its natural size.
+- **Its patches keep a faint copy of the source lettering**, as the server's
+  inpainting does. With clean ones the outline and the hull would have nothing
+  to do and look like settings that change nothing.
+
+A select about where something goes (`buttonCorner`, `eraseMode`, ...) has a
+small picture of the chosen value beside it, from `ui/schematics.ts` - shapes
+as data, drawn with `createElementNS`, coloured by class so the theme applies.
+
+The control row is rebuilt from settings (`buildControls` in main.ts), so
+nothing may hold a reference to a control across a save: listeners are attached
+at build time or on `#lt-controls` itself. The main button is always first,
+in the corner, because it arrives alone a beat before the rest.
+
+### Reading image pixels: three ways in, cheapest first
+
+1. The element as it stands — no network, no permission needed.
+2. The same URL re-requested with `crossOrigin` — a plain `<img>` is not
+   *requested* with CORS, so drawing it taints the canvas even when the host
+   would have allowed it. Most hosts, `pbs.twimg.com` included, send
+   `Access-Control-Allow-Origin: *`.
+3. `GM_xmlhttpRequest` — only for hosts with no CORS headers. This is what
+   `@connect *` is for, and it is rarely reached.
+
+The test between rungs is a 1x1 draw and `getImageData`, and it lied twice. A
+shared probe canvas stays tainted after the first cross-origin picture, so
+every clean one after it failed; and drawing an `<img>` that is not yet decoded
+is a silent no-op that taints nothing, so it passed and the real encode threw
+"Tainted canvases may not be exported". So each test gets its own canvas, an
+`<img>` is `decode()`d first, and an encode that comes out tainted anyway is
+tried once more from the bytes (`translate` -> `translateOnce` with `bytes`,
+and `prepareImage` for the engine). The bytes rung takes SVG too:
+`createImageBitmap` refuses it, so it goes through an `<img>` on a `blob:`
+address, which is our own origin and draws clean.
+
+### Protobuf is hand-rolled, but field numbers are not
+
+`@bufbuild/protobuf` with generated code measured 160.6 kB / 33.8 kB gzip for
+the protobuf layer **alone**; the hand-rolled codec is a fraction of that for
+the whole script. Its descriptors cannot be tree-shaken, and this script parses
+on every page load.
+
+Field numbers still come from the real `.proto` files: `bun run gen` compiles
+`proto/` with buf and distils them into `src/gen/fields.ts`. **Never hand-write
+a field number** — add the message to the `WANTED` set in
+`scripts/gen-fields.ts` and regenerate.
+
+### Rendering rules that are easy to get wrong
+
+From `chrome/browser/resources/lens/overlay/text_layer.ts`:
+
+- **No word wrap.** One translated line is one rendered line, scaled down by
+  font size until it fits. Wrapping never matches Chromium.
+- **The box comes from the original detected line.** The server sends no
+  geometry for translated text at all, so the two must line up index for index
+  — and a paragraph where they do not is dropped, as Chromium drops it.
+- **Font size is a binary search over 3..150px**, testing measured width against
+  the box width and `fontBoundingBoxAscent + fontBoundingBoxDescent` against the
+  box height — the font's bounding box, not the ink extents of these glyphs.
+  150 is in the picture's own pixels; the canvas is drawn at the supersample
+  factor, so the cap handed to `fitFontSize`/`fitTextBlock` is `150 * scale`.
+  Applying 150 to canvas pixels capped a headline at 75 natural pixels on 2x.
+- **The background patch is larger than the line box.** Chromium writes this as
+  `hPad * box.h / aspect * W` and `vPad * box.h * H`, and since `W / aspect ===
+  H`, both are a fraction of the line's height in pixels. It looks wrong for a
+  vertical column, where the height is the long axis rather than the thickness —
+  but measured against a live response the server already adapts: a vertical
+  line comes back with paddings near 0.05 where a horizontal one gets 0.41.
+  **Leave the formula alone.** Deriving the padding from `min(boxW, boxH)`
+  instead under-covers the text roughly sevenfold; that was tried, and the black
+  bars it was supposed to explain came from somewhere else entirely.
+- **Word offsets are UTF-16 code units** (`icu::UnicodeString` on the server).
+  JavaScript indexes strings the same way, so `slice` is already correct here —
+  but the Python port has to encode to UTF-16 explicitly.
+
+### No GM function may be called without feature-testing it
+
+AdGuard ships a userscript engine (Extensions -> Add extension) and it is close
+enough to Tampermonkey to support, but `GM_registerMenuCommand` is absent from
+its documented API and missing from some builds - 1.2.7 has it, and it
+sandboxes rather than running in the page, which is the opposite of what an
+earlier build did. Nothing here may name-check a host or a version. `vite-plugin-monkey` compiles an
+import from `$` into `typeof X != "undefined" ? X : void 0`, so the reference is
+safe and the *call* is a TypeError - which, at the end of `main.ts`, aborted the
+last of the module body. Everything host-specific therefore goes through
+`src/gm.ts`, which detects rather than assumes. The commands are registered with
+the host when it takes them and drawn in the settings panel regardless, because
+the panel is the only way to reach them on AdGuard.
+
+Two more differences live in the same file:
+
+- **Binary bodies are not portable.** No host documents which shapes of request
+  body it marshals. The Lens POST goes out as a typed array first; a `400` -
+  exactly what a mangled protobuf produces - buys one retry as a binary string,
+  and the shape that returns `200` is latched for the session. Any other status
+  is a real answer and is not retried, so a bad API key costs one request, not
+  two.
+- **Binary responses are not portable either.** AdGuard has been loose about
+  `responseType` (CoreLibs #1983), so responses are normalised from an
+  ArrayBuffer, a typed array, a Blob or a string. The request always carries
+  `overrideMimeType: text/plain; charset=x-user-defined`, which is what makes
+  the string case lossless - a host that honours `responseType` ignores it,
+  since it only governs how *text* is decoded.
+
+**And on AdGuard for Android neither binary shape can work.** Read over CDP on
+the device: its `GM_xmlhttpRequest` is a POST from the page to
+`local.adguard.org/adguard-ajax-api/api`, a form with the body as one field. A
+typed array goes in as `String(array)` - "10,189,131,..." - and a binary string
+is re-encoded as UTF-8, with a NUL ending it; and the API answers "invalid
+request" to any form over 64 kB, which every picture is. Lens never sees it. So
+the engine offers the same request as text (`lens/wire-text.ts`, the
+`text` field of a `BinaryRequest`): proto3 JSON with the picture as base64,
+`$alt=proto` and `X-Goog-Encode-Response-If-Executable: base64`, which brings
+the usual binary answer back as base64 `text/plain` - JSPB is refused for this
+service, plain JSON is not. `gm.ts` tries it as a third shape after two
+`400`s and latches it like the others. The picture is re-encoded smaller,
+quality first and then size, until the URL-encoded body is under 60 kB; that
+costs detail, and is still a translation where there was none. A search has no
+text form, so once text is what is latched it goes straight to `fetch` - the
+latch would otherwise drop that rung and repeat two refused shapes - and its
+success latches nothing, or translations would follow it.
+
+Under all of those sits a last rung: a plain `fetch`. AdGuard for Android's
+`GM_xmlhttpRequest` reported a network error without the request ever leaving
+the device - the DNS log showed nothing - and the Lens endpoint turns out to
+answer a CORS preflight, so a page-context request reaches it. It is **last**
+because it is leakier: the browser attaches an `Origin` header that cannot be
+removed. Whatever answers is latched, so dead rungs cost one request per page.
+
+Only the Lens endpoint latches. What works there says nothing about an image
+host, where `fetch` is blocked by the very CORS `GM_xmlhttpRequest` is there to
+dodge; and a status other than `400` is a real answer, so nothing below it is
+tried and a bad API key is not spent twice.
+
+An empty body is a body. Returning `null` for an empty string here reported a
+zero-byte 200 as "a response this script cannot read".
+
+**An image fetch is sent as the browser's own would have been.** `getBinary`
+takes the page as `Referer` (the engine's `Transport.get` has an optional
+`referer`, so another front end can supply its own) and sends cookies
+(`anonymous: false`). Hotlink-protected hosts - pixiv's image host, most manga
+CDNs - answer `403` to a bare `GM_xmlhttpRequest`. The Lens POST gets neither.
+
+**Storage has three shapes.** The synchronous `GM_getValue`; the promise-only
+`GM.getValue` of Greasemonkey 4 and Safari's Userscripts, which cannot be read
+synchronously and so are loaded into memory once (`preloadStored`) with the
+settings and site rules re-read when they land; and `localStorage`, which is the
+*site's* and only a last resort. Falling to it silently is how Safari settings
+became per-site. Both grant names are declared.
+
+**Frames sleep until they hold a picture.** The header carried `@noframes`
+for a long time, because the script ran in every ad and embed on a page, each
+with a copy of the bundle, an observer and a shadow root, and offered to
+translate an advert. Its cost was a reader or gallery that renders pages in an
+iframe of its own, which got no button at all - and there is no per-frame
+opt-in in the metadata. So `@noframes` is gone and `src/boot.ts` decides
+instead: the top window calls `start()` in `main.ts` at once; a frame reads
+the settings and site rules, exits if `frames` is off or its own hostname (or
+the top page's, when `ancestorOrigins` or the referrer can name it - Firefox
+often cannot, and unknown is not off) is switched off, and otherwise sleeps
+(`src/frame.ts`). Asleep means no shadow root, no MutationObserver, no sweep
+timer, no hotkeys, no auto-translate: only a capture-phase `load`, a
+`pointerover` and a `resize`, each looking at one element (or the plain
+`img`/`canvas`/`video` list for a resize). It wakes, running `start()`
+once, when its own viewport is at least 400x300 **and** it holds a picture that
+passes `isBigEnough`. Both halves, the hover path included: every IAB ad unit
+(300x250, 728x90, 970x250, 300x600, ...) fails the viewport test, so an ad
+never wakes however big the picture in it is. `main.ts` is therefore a
+function, `start`, not a module body - a frame imports it and may never call
+it. A woken frame keeps its commands out of the host's menu (ten frames would
+list each one ten times) and does not answer `#lens-debug`; and a frame
+sandboxed without `allow-popups` refuses both `window.open` and
+`target=_blank`, so a failed open in a frame prints the address with a Copy
+button. The harness proves the sleep by counting `MutationObserver.observe`
+calls inside a 300x250 cross-origin frame: there must be none.
+
+`updateURL` points at `dist/lens-translate.meta.js` (the header
+alone, emitted by `metaFileName`) so a manager's version poll does not download
+the whole bundle; `downloadURL` stays the full script.
+
+**Nothing but a string may be handed to `GM_setValue`.** GM4 promises to persist
+strings, numbers and booleans, and AdGuard for Android honours exactly that in
+the worst possible way: it accepts an object and hands it straight back for as
+long as the page lives, so a read-after-write passes - and then the key reads
+empty after a reload. Settings that held until you refreshed were the symptom.
+`writeStored` JSON-encodes everything; `readStored` still accepts an object, so
+a profile an older version wrote keeps loading.
+
+
+
+`bun run build:extension` builds `src/boot.ts` a second time with `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+scripts/build-extension.ts  src/boot.ts again with `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+ = extension/host.ts, the
+                        background, and a manifest per browser
+extension/              the extension host: host.ts is `# AGENTS.md
+
+Guidance for AI agents working in this repository.
+
+## What this is
+
+A userscript that translates text inside images in place, talking directly to
+Google Lens's private `crupload` endpoint and rendering the result the way
+Chromium's own Lens overlay does. Tampermonkey is the reference host; AdGuard's
+own userscript engine is supported too, which is what `src/gm.ts` is for.
+
+It is **self-contained**: no server, no extension, no account. `GM_xmlhttpRequest`
+runs in the extension's context and is not subject to CORS, which is what makes
+that possible.
+
+The Python sibling project, [chrome-lens-py](https://github.com/bropines/chrome-lens-py),
+implements the same protocol and the same renderer. Protocol changes usually
+need to land in both.
+
+## Commands
+
+```bash
+bun install
+bun run gen        # proto/ -> .protogen -> src/gen/fields.ts  (after updating protos)
+bun run typecheck  # tsc --noEmit, strict (src and test, then extension/)
+bun run check      # layering: the engine stays clean, the host stays in gm.ts
+bun test           # unit tests, no browser; CI runs them before the build
+bun run locales:check  # locales/*.json against the English keys (the tests run the same rules)
+bun run build      # typecheck, check, then dist/lens-translate.user.js + .meta.js
+bun run build:extension  # the same script as an extension: build/extension/{chrome,firefox}
+bun run dev        # live-reload userscript for development
+```
+
+`bun run build` is the gate: it will not emit if the types do not check, or if
+the layering is broken. It does not run the tests - `bun test` is its own step,
+in CI and before you commit.
+
+Bun is pinned in CI (`bun-version` in the workflow) because `dist/` is compared
+byte for byte; bump it deliberately, with a rebuilt `dist/`. `.gitattributes`
+pins text files to LF for the same reason: on a Windows checkout with autocrlf
+`src/ui/styles.css` arrives with CRLF and is inlined into the bundle as such,
+so a local build differs from CI's. Write files with LF.
+
+## Layout
+
+```
+proto/                  Chromium's Lens .proto files, copied verbatim
+scripts/gen-fields.ts   descriptors -> typed field-number table (build time only)
+scripts/check-layers.ts the engine may not import the application; the host
+                        is only named in gm.ts; no dynamic import()
+scripts/locales-check.ts every locales/*.json has exactly the English keys
+ (GM_* on chrome.*),
+                        background.ts makes requests and opens tabs, protocol.ts
+                        is what the two say; icons/ is drawn from icon.svg
+scripts/slim-jsqr.ts    build-time plugin: jsQR with the browser's Shift-JIS decoder
+                        in place of its 140 kB table
+locales/                the interface in other languages - downloaded at run
+                        time from this repo, never bundled
+test/                   bun test; setup.ts stubs the page with a predictable ruler
+src/
+  engine.ts             the engine's public entry - everything below the line
+  boot.ts               the userscript's entry: start now, or sleep in a frame
+  main.ts               the front end, as one function: start()
+  offer.ts              what the pinned button may go on unasked (adverts, the
+                        site's own furniture, what is not showing) and where
+  frame.ts              when a frame wakes; nothing before that but listeners
+  protobuf.ts           minimal wire codec: varint, length-delimited, fixed32
+  types.ts              shared domain types; every cross-module shape lives here
+  transport.ts          the privileged request the engine cannot make itself
+  gm.ts                 every difference between userscript hosts, in one place
+  detect.ts             what counts as a picture, and where they are
+  settings.ts           GM-backed store, defaults, the field schema (which tab,
+                        which type, which range), export and import
+  state.ts              the last action and the last question, under their own key
+  version.ts            the version, as a build-time constant
+  i18n/                 en.ts is every string by key; locale.ts is the pure part
+                        (validate, pick, fetch); index.ts is t() and the loading
+  sites.ts              per-hostname rules: default, off, auto-translate
+  pagetranslate.ts      whether the browser translated the page, into what (pure)
+  languages.ts          language codes; labels come from Intl.DisplayNames
+  cache.ts              LRU over Lens responses and renderings, one byte budget
+  store.ts              the same answers kept across reloads, keyed by content
+  likeness.ts           the same frame at another size: a grey copy, then the
+                        lines that were read, compared where they are (pure)
+  qr.ts                 QR codes: BarcodeDetector, else jsQR; what a code says
+                        and whether it may open unseen (pure apart from the find)
+  textlike.ts           could this picture have text in it, from its pixels
+                        and language, with recency in a store of its own
+  image.ts              fetch, downscale, JPEG encode
+  gen/fields.ts         GENERATED - do not edit
+  lens/                 request builder, response parser, transport, plain text;
+                        tiles.ts cuts a long strip and merges the answers (pure),
+                        wire-text.ts the same request as text both ways;
+                        ask.ts sends them
+  render/
+    layout.ts           the pure layout maths, shared by both renderers
+    bubble.ts           a speech bubble as a text area: is it one, its shape
+                        from the pixels, the largest type that shape holds (pure)
+    background.ts       a CSS background as geometry (pure)
+    edits.ts            a person's corrections to a drawing, as data (pure)
+    canvas.ts           paints the translation into a bitmap
+    cover.ts            lays that bitmap over the image as a sibling
+    watch.ts            notices that a covered element is no longer that picture
+    overlay.ts          the alternative DOM-lines renderer
+  ui/                   shadow root, settings window, menu, styles;
+                        buttons.ts and shortcuts.ts are the row and the key
+                        chords as plain data
+    geometry.ts         pure: object-fit rect, drag -> region, keyboard inset
+    sample.ts           the picture the settings preview translates, as data:
+                        its boxes, a hand-written Lens answer, what redraws it
+    preview.ts          paints that picture and runs the real renderer over it
+    schematics.ts       small pictures for spatial choices, as lists of shapes
+    tools.ts            the layer over a picture: area, objects, words
+    editor.ts           the quick editor: the drawing, a box per paragraph
+    codes.ts            the card a scanned code is shown on
+    icons.ts            stroke icons as path data, and as nodes
+    kit.ts              pinus-ui-kit set up on our root; the theme,
+                        palette and accent put on the host
+```
+
+## Things that are the way they are for a reason
+
+Each of these cost a debugging session. Please do not "simplify" them without
+reading the reasoning first.
+
+### The engine may not import the application
+
+`src/engine.ts` is the line. Everything reachable from it asks Lens and draws
+the answer; nothing reachable from it knows what a userscript is. Above the
+line are `main.ts`, `settings.ts`, `gm.ts`, `diagnose.ts` and `ui/`, and they
+may import downwards as much as they like.
+
+The reason is a second consumer: the same engine drives another script, and it
+cannot bring this one's button, shadow root and settings panel with it. But the
+property is negative, which is the kind that decays. It held on the day it was
+arranged and three imports had already crossed the line before anyone looked:
+
+| module | pulled | what exactly |
+|---|---|---|
+| `render/overlay.ts` | `ui/root.ts` | drew its layer into **our** shadow root |
+| `detect.ts` | `ui/root.ts` | knew our `HOST_ID` |
+| `detect.ts` | `render/cover.ts` | knew **our** cover marker |
+
+Each was a one-line convenience at the time. So it is checked rather than
+intended: `scripts/check-layers.ts` walks the import closure of the entry point
+and fails the build if it reaches the application or any bare specifier - which
+is what catches `$`, and with it `vite-plugin-monkey`. Run it against a
+deliberate violation before trusting it; a checker that cannot fail proves
+nothing, and this one was written by adding the import back and watching it go
+red.
+
+It also checks two rules about the whole tree, which decay the same way:
+
+- **`GM_*`, `GM` and `unsafeWindow` are named in `gm.ts` and nowhere else**, and
+  only `gm.ts` imports `$`. It looks at transpiled output (so a comment
+  mentioning `GM_xmlhttpRequest` is not a call) with string literals skipped.
+  Everything host-specific is a feature test in one file; a direct call
+  elsewhere is a TypeError on the next host.
+- **No dynamic `import()`.** The bundle is one file and the closure walk only
+  follows static specifiers, so a dynamic one would be a module nothing checks.
+
+Add a violation of each before trusting a change to the checker.
+
+Three things came out of drawing the line, and all three are better designs
+independently of the consumer:
+
+- **The options are split three ways.** `Settings` was one 32-field object and
+  would have become the public API, so a caller wanting to draw a picture had to
+  invent a value for `hotkey`. `LensOptions` is what is asked of Lens,
+  `RenderOptions` how the answer is drawn, `CacheOptions` what is kept;
+  `EngineOptions` is the three together and `Settings` is that plus this
+  script's own `AppSettings`. Each module takes the narrowest one it uses, which
+  is also documentation: `renderToBlob` cannot read an API key.
+- **The transport is injected.** `lens/client.ts` imported `gm.ts`, which
+  imports `$`, which is the whole dependency on a userscript host. Now the
+  engine declares `Transport` and the front end calls `setTransport`. `gm.ts`
+  exports `gmTransport`, and the Tampermonkey blocked-domain hint moved with it,
+  since only a host knows where a blocked domain is undone.
+- **The detector is told what to ignore.** `ignoreElements` takes a predicate;
+  `main.ts` passes `(el) => el.id === HOST_ID || isCover(el)`. It must be
+  installed before anything scans, which is why it sits at the top of `main.ts`
+  next to `setTransport`.
+
+The DOM renderer's CSS travels with it as `OVERLAY_CSS` rather than living in
+`ui/styles.css`, because `position: absolute` and `white-space: pre` are not
+decoration there - they are how a line lands where the geometry says it does,
+and a front end that drops them gets a correct layout stacked in one corner.
+
+What CI cannot check is a breaking change to the engine's surface, since there
+is no consumer here to break. The tag is the contract: pin it.
+
+### Rendering must not fight the page
+
+Three approaches were tried. Two failed:
+
+1. **A layer parented to `<body>`**, positioned from `getBoundingClientRect`.
+   Drifts on a virtualised feed, which recycles and moves its `<img>` elements
+   constantly. It smeared across unrelated parts of the page.
+2. **Overwriting the image's `src`.** Starts a tug-of-war with whoever owns the
+   element; React re-asserts `src` on its next render and the translation
+   vanishes. A `MutationObserver` putting it back lost after 30 rounds.
+3. **A sibling element absolutely positioned over the image** (`render/cover.ts`).
+   Shares the image's containing block, so `offsetLeft`/`offsetTop` need no
+   scroll correction; the framework never touches it because it did not create
+   it. This is the one that works.
+
+What the sibling does not do by itself is notice that the framework changed
+what the image *is*. A virtualised feed reuses the `<img>` for the next post by
+assigning a new `src`, and a cover that nobody told sits on top of a different
+photograph - and then a settings change "redraws" it by the stale address. A
+framework that makes a new element instead leaves the cover orphaned in the page
+and its object URL unrevocable, because the only way to a cover was through its
+image. So:
+
+- `render/watch.ts` watches a covered element: `src`/`srcset`/`sizes` (or
+  `style`/`class` for a background), plus `load` and `error`, which are the only
+  report of a `<picture>` source switching under a media query. A new address
+  that **normalises to the same one** is not a change (Twitter's
+  `?name=small` -> `large`), and re-asserting the same `src`, which React does
+  every render, is not news either. While a change is unresolved the cover is
+  hidden, not left over the new picture; `currentSrc` lags the attribute, hence
+  the short settle delay.
+- Covers are registered by the **cover element**, which is in the page, and
+  callbacks hold a `WeakRef` to the image, so the registry is not what keeps a
+  discarded element alive. `coverImage` owns the object URL it is given,
+  including when it fails to lay the cover.
+- `main.ts` sweeps every few seconds and prunes `showing`. The resize observer
+  is what reports a removal quickly - but **it, `requestAnimationFrame` and
+  `IntersectionObserver` do not fire in a pane that is not being painted**, so
+  a test in a hidden browser pane sees covers that never go. Test in a painting
+  browser.
+- The tail of the same lesson: `mouseover` only fires on *entering* an element,
+  so a test that leaves the cursor where it was and expects the button after a
+  state change is testing the test.
+
+A cover for a CSS background is not the element's box. `render/background.ts`
+works out where `background-size`/`-position`/`-origin` put the one painted copy
+and `place` in `cover.ts` puts the cover there, clipped to `background-clip`
+with the element's rounded corners as a `clip-path`; for `<img>`, `<canvas>` and
+`<video>` it is the **content** box, with `object-position` copied alongside
+`object-fit`. Measured by screenshotting the original and then the cover alone
+over a hidden original: identical to the pixel for replaced elements, and
+differing only on rows where a half-pixel offset antialiases the edge for
+backgrounds.
+
+### All UI lives in a shadow root
+
+Page CSS beats `GM_addStyle` on equal specificity when it comes later, and
+`!important` beats it outright. A shadow root is not a specificity contest.
+
+But a shadow root blocks **selectors, not inheritance**. Font, colour,
+direction and line-height still reach in through the host, so the host carries
+`all: initial !important` — and then has to restate the font, because `initial`
+for `font-family` is the browser's serif default and an inline `!important`
+declaration outranks any `:host` rule.
+
+**Nothing we style may depend on inline style being allowed.** A page or frame
+whose CSP has `style-src` without 'unsafe-inline' - or with a nonce, which turns
+'unsafe-inline' off - refuses a `<style>` element and a `style` attribute set
+from script. On 360.yandex.ru that left the host in the flow after the page and
+the controls a bare column of icons. So the sheet is a constructed
+`CSSStyleSheet` in `adoptedStyleSheets` (the element is only the fallback), and
+the host and the cover are styled through `style.cssText`: both are CSSOM, which
+CSP does not govern. Never `setAttribute('style', ...)` and never markup with a
+`style=` in it.
+
+### The controls are pinus-ui-kit's
+
+Every control in the shadow root - buttons, switches, tiles, selects, sliders,
+colour pickers, menus, toasts, sheets - comes from
+[pinus-ui-kit](https://github.com/bropines/pinus-ui-kit), shared with
+kemono-download-button and BetterFanbox and pinned by tag in `package.json`.
+It is above the engine's line, like everything in `ui/`. `src/ui/kit.ts` is
+where it meets this script:
+
+- **It draws into our root, with our prefix.** `configureKit({ prefix: 'lt',
+  root: uiRoot })`, so its classes are `lt-ui-*` and its tokens `--lt-*`, and
+  it never makes a host of its own. Its icons are ours (`iconNode`), its words
+  are keys (`kit.*`, plus `panel.close` and `toast.dismiss`), and
+  `followFullscreen` is off because `placeHost` already does that.
+- **Its sheet is first.** Its reset is `:host *`, as strong as most of our
+  rules, and the later sheet wins a tie; the other way round `border-width: 0`
+  from the reset took the border off what is still ours. Since 0.3.0 the kit
+  keeps its sheet at the front of `adoptedStyleSheets` itself, so the order of
+  `setUpKit` and `adoptStyles` no longer matters.
+- **One Escape, one layer.** Two scripts on one page may each carry a copy of
+  the kit (Lens beside Kemono). Its layers skip an Escape that is
+  `defaultPrevented`, and ours do the same and prevent the one they handle -
+  the editor, the menu, the settings window and the tools.
+- **A closed kit popover stays in the DOM for about 160 ms** with
+  `data-state="closed"`, while it fades. Look for open ones by
+  `[data-state="open"]`, not by class.
+- **Our colours are its.** The design system is the kit's: its zinc themes,
+  its palettes (`PRESETS`, less its own 'dark', which would be a second dark)
+  and its accents (`ACCENTS`). Our stylesheet's `--background`, `--primary`
+  and the rest only alias `--lt-*`, so every rule of ours follows whatever
+  the kit is showing. Not the other way round: the two point one way, or they
+  are a cycle and every colour is invalid. `--destructive` is the kit's
+  `danger`, since ours is text and the failed main button, not a dark fill.
+- **`applyKitLook` picks it.** A theme is the kit's sheet keyed on
+  `data-theme` (`system` for 'auto', since the kit's default is dark). A
+  palette is `applyPalette` - inline custom properties through the CSSOM,
+  which CSP allows - with `data-theme` still saying which side it is on. An
+  accent is `applyAccent`, which the kit layers over a palette whatever the
+  call order. `color-scheme` is set `!important`, because the host's inline
+  `all: initial !important` beats a plain one. The old 'rose' tint reads as
+  the kit's 'pink' (`sanitize`).
+- **The opacity setting reaches the kit's popovers from below.** Their
+  background is `--lt-popover`, which a palette writes inline on the host
+  where no rule outranks it, so it is restated on every descendant while the
+  host is translucent.
+- **Its controls are not inputs.** A switch is `role=switch` with
+  `aria-checked`; tiles are a `role=radiogroup` with `dataset.value`; a
+  combobox and a colour picker keep `dataset.value` on their trigger.
+  `readControl` in settings-panel.ts reads each of these, so `[data-key]` is
+  still one element per setting. A change made in code goes through `changed()`,
+  which fires `input` and `change` so dirty tracking and the preview hear it.
+- **A row of tiles is named by `aria-labelledby`.** A radiogroup cannot be the
+  target of `<label for>`.
+
+The kit costs about 70 kB of bundle. That bought one look across three scripts
+and an end to keeping our own versions of each control.
+
+### Every word is a key, and the other languages are not in the bundle
+
+`src/i18n/en.ts` is the one place a user-visible string is written. Everything
+above the line calls `t('some.key', { name })`; the engine does not, cannot
+(the layering check lists `src/i18n/` as the application), and its error
+messages stay English - they arrive inside `Lens: {message}`.
+
+- **Other languages are downloaded, not bundled.** Ten locales are ~250 kB of
+  strings that would be parsed on every page load by people who read one of
+  them. The script fetches `locales/<code>.json` from
+  `raw.githubusercontent.com` at `v<version>`, falls back to `main` when the
+  tag answers 404 (a beta has no tag), and keeps the result in host storage
+  under `{ version, code }`. English, or *Auto* in an English browser, makes
+  no request at all - which the verification harness depends on: it counts
+  requests, so it pins `navigator.languages`.
+- **Through `gmTransport.get`, not `fetch`.** A page's CSP decides what its own
+  `fetch` may reach.
+- **The version is a build-time constant** (`src/version.ts`, `define` in
+  vite.config.ts), not `GM_info`: a tag is fetched by that number and
+  "unknown" is not a tag.
+- **A locale is somebody else's file by the time it arrives.** Unknown keys are
+  dropped, a string whose `{placeholders}` differ from English falls back to
+  English, and strings go in as `textContent`, never markup. Do not build UI
+  with `innerHTML` from a translated string.
+- **No plurals.** One key cannot hold the three or four forms Russian needs, and
+  the key sets must be identical across files, so counts are written as a
+  figure after a label ("Images restored: {count}").
+- **Nothing waits for a locale.** The UI is English until it lands; then
+  `onLocaleChange` listeners redraw - the control row, and the settings window
+  where it stands, on the same tab with the same unsaved values.
+- **The settings schema carries no words.** A field's label is
+  `set.<key>.label`, its hint `set.<key>.hint`, a choice
+  `set.<key>.opt.<value>`; `test/settings.test.ts` walks `FIELDS` and asks the
+  dictionary for each, and `test/i18n.test.ts` holds every locale to the
+  English key set. Add a setting and both fail until its words exist; then run
+  `bun run locales:check` and translate the new keys in all ten files.
+
+### The settings window draws every field at once
+
+A tab is only which pane is shown. That is what lets the search box look across
+all of them and `collect` read the whole form without knowing which tab was
+open - and it is why `[data-key]` is on exactly one element per setting, the
+one whose `.value` (or `.checked`) is the value. A compound field (the button
+list, a shortcut, a colour) keeps its value in one input and treats the rest as
+a way of editing it.
+
+One function decides what a setting may hold: `sanitize` in settings.ts. The
+form goes through it (`coerce`) and so does an imported file, so the two cannot
+disagree about a range. Import, reset and "reset all" write into the *form*;
+only Save writes the store.
+
+The Translation style tab (`appearance` in the code) carries a sample translation (`ui/preview.ts`): a scene
+painted in code, an answer for it written by hand (`ui/sample.ts`) and the real
+`renderToBlob` in between, redrawn from the form's values a moment after any
+edit. Three things about it:
+
+- **It is one node for the life of the window**, put back into its pane each
+  time `fill` rebuilds the form. Rebuilt with the rest, every reset blanked the
+  picture and waited for the next one.
+- **It is drawn for the sample's own width, not the width it is shown at.** The
+  readable-size floor is in displayed pixels, and at a thumbnail's 240 of them
+  the floor nearly doubles every size and is all the sample shows. The sample
+  stands for a picture at its natural size.
+- **Its patches keep a faint copy of the source lettering**, as the server's
+  inpainting does. With clean ones the outline and the hull would have nothing
+  to do and look like settings that change nothing.
+
+A select about where something goes (`buttonCorner`, `eraseMode`, ...) has a
+small picture of the chosen value beside it, from `ui/schematics.ts` - shapes
+as data, drawn with `createElementNS`, coloured by class so the theme applies.
+
+The control row is rebuilt from settings (`buildControls` in main.ts), so
+nothing may hold a reference to a control across a save: listeners are attached
+at build time or on `#lt-controls` itself. The main button is always first,
+in the corner, because it arrives alone a beat before the rest.
+
+### Reading image pixels: three ways in, cheapest first
+
+1. The element as it stands — no network, no permission needed.
+2. The same URL re-requested with `crossOrigin` — a plain `<img>` is not
+   *requested* with CORS, so drawing it taints the canvas even when the host
+   would have allowed it. Most hosts, `pbs.twimg.com` included, send
+   `Access-Control-Allow-Origin: *`.
+3. `GM_xmlhttpRequest` — only for hosts with no CORS headers. This is what
+   `@connect *` is for, and it is rarely reached.
+
+The test between rungs is a 1x1 draw and `getImageData`, and it lied twice. A
+shared probe canvas stays tainted after the first cross-origin picture, so
+every clean one after it failed; and drawing an `<img>` that is not yet decoded
+is a silent no-op that taints nothing, so it passed and the real encode threw
+"Tainted canvases may not be exported". So each test gets its own canvas, an
+`<img>` is `decode()`d first, and an encode that comes out tainted anyway is
+tried once more from the bytes (`translate` -> `translateOnce` with `bytes`,
+and `prepareImage` for the engine). The bytes rung takes SVG too:
+`createImageBitmap` refuses it, so it goes through an `<img>` on a `blob:`
+address, which is our own origin and draws clean.
+
+### Protobuf is hand-rolled, but field numbers are not
+
+`@bufbuild/protobuf` with generated code measured 160.6 kB / 33.8 kB gzip for
+the protobuf layer **alone**; the hand-rolled codec is a fraction of that for
+the whole script. Its descriptors cannot be tree-shaken, and this script parses
+on every page load.
+
+Field numbers still come from the real `.proto` files: `bun run gen` compiles
+`proto/` with buf and distils them into `src/gen/fields.ts`. **Never hand-write
+a field number** — add the message to the `WANTED` set in
+`scripts/gen-fields.ts` and regenerate.
+
+### Rendering rules that are easy to get wrong
+
+From `chrome/browser/resources/lens/overlay/text_layer.ts`:
+
+- **No word wrap.** One translated line is one rendered line, scaled down by
+  font size until it fits. Wrapping never matches Chromium.
+- **The box comes from the original detected line.** The server sends no
+  geometry for translated text at all, so the two must line up index for index
+  — and a paragraph where they do not is dropped, as Chromium drops it.
+- **Font size is a binary search over 3..150px**, testing measured width against
+  the box width and `fontBoundingBoxAscent + fontBoundingBoxDescent` against the
+  box height — the font's bounding box, not the ink extents of these glyphs.
+  150 is in the picture's own pixels; the canvas is drawn at the supersample
+  factor, so the cap handed to `fitFontSize`/`fitTextBlock` is `150 * scale`.
+  Applying 150 to canvas pixels capped a headline at 75 natural pixels on 2x.
+- **The background patch is larger than the line box.** Chromium writes this as
+  `hPad * box.h / aspect * W` and `vPad * box.h * H`, and since `W / aspect ===
+  H`, both are a fraction of the line's height in pixels. It looks wrong for a
+  vertical column, where the height is the long axis rather than the thickness —
+  but measured against a live response the server already adapts: a vertical
+  line comes back with paddings near 0.05 where a horizontal one gets 0.41.
+  **Leave the formula alone.** Deriving the padding from `min(boxW, boxH)`
+  instead under-covers the text roughly sevenfold; that was tried, and the black
+  bars it was supposed to explain came from somewhere else entirely.
+- **Word offsets are UTF-16 code units** (`icu::UnicodeString` on the server).
+  JavaScript indexes strings the same way, so `slice` is already correct here —
+  but the Python port has to encode to UTF-16 explicitly.
+
+### No GM function may be called without feature-testing it
+
+AdGuard ships a userscript engine (Extensions -> Add extension) and it is close
+enough to Tampermonkey to support, but `GM_registerMenuCommand` is absent from
+its documented API and missing from some builds - 1.2.7 has it, and it
+sandboxes rather than running in the page, which is the opposite of what an
+earlier build did. Nothing here may name-check a host or a version. `vite-plugin-monkey` compiles an
+import from `$` into `typeof X != "undefined" ? X : void 0`, so the reference is
+safe and the *call* is a TypeError - which, at the end of `main.ts`, aborted the
+last of the module body. Everything host-specific therefore goes through
+`src/gm.ts`, which detects rather than assumes. The commands are registered with
+the host when it takes them and drawn in the settings panel regardless, because
+the panel is the only way to reach them on AdGuard.
+
+Two more differences live in the same file:
+
+- **Binary bodies are not portable.** No host documents which shapes of request
+  body it marshals. The Lens POST goes out as a typed array first; a `400` -
+  exactly what a mangled protobuf produces - buys one retry as a binary string,
+  and the shape that returns `200` is latched for the session. Any other status
+  is a real answer and is not retried, so a bad API key costs one request, not
+  two.
+- **Binary responses are not portable either.** AdGuard has been loose about
+  `responseType` (CoreLibs #1983), so responses are normalised from an
+  ArrayBuffer, a typed array, a Blob or a string. The request always carries
+  `overrideMimeType: text/plain; charset=x-user-defined`, which is what makes
+  the string case lossless - a host that honours `responseType` ignores it,
+  since it only governs how *text* is decoded.
+
+**And on AdGuard for Android neither binary shape can work.** Read over CDP on
+the device: its `GM_xmlhttpRequest` is a POST from the page to
+`local.adguard.org/adguard-ajax-api/api`, a form with the body as one field. A
+typed array goes in as `String(array)` - "10,189,131,..." - and a binary string
+is re-encoded as UTF-8, with a NUL ending it; and the API answers "invalid
+request" to any form over 64 kB, which every picture is. Lens never sees it. So
+the engine offers the same request as text (`lens/wire-text.ts`, the
+`text` field of a `BinaryRequest`): proto3 JSON with the picture as base64,
+`$alt=proto` and `X-Goog-Encode-Response-If-Executable: base64`, which brings
+the usual binary answer back as base64 `text/plain` - JSPB is refused for this
+service, plain JSON is not. `gm.ts` tries it as a third shape after two
+`400`s and latches it like the others. The picture is re-encoded smaller,
+quality first and then size, until the URL-encoded body is under 60 kB; that
+costs detail, and is still a translation where there was none. A search has no
+text form, so once text is what is latched it goes straight to `fetch` - the
+latch would otherwise drop that rung and repeat two refused shapes - and its
+success latches nothing, or translations would follow it.
+
+Under all of those sits a last rung: a plain `fetch`. AdGuard for Android's
+`GM_xmlhttpRequest` reported a network error without the request ever leaving
+the device - the DNS log showed nothing - and the Lens endpoint turns out to
+answer a CORS preflight, so a page-context request reaches it. It is **last**
+because it is leakier: the browser attaches an `Origin` header that cannot be
+removed. Whatever answers is latched, so dead rungs cost one request per page.
+
+Only the Lens endpoint latches. What works there says nothing about an image
+host, where `fetch` is blocked by the very CORS `GM_xmlhttpRequest` is there to
+dodge; and a status other than `400` is a real answer, so nothing below it is
+tried and a bad API key is not spent twice.
+
+An empty body is a body. Returning `null` for an empty string here reported a
+zero-byte 200 as "a response this script cannot read".
+
+**An image fetch is sent as the browser's own would have been.** `getBinary`
+takes the page as `Referer` (the engine's `Transport.get` has an optional
+`referer`, so another front end can supply its own) and sends cookies
+(`anonymous: false`). Hotlink-protected hosts - pixiv's image host, most manga
+CDNs - answer `403` to a bare `GM_xmlhttpRequest`. The Lens POST gets neither.
+
+**Storage has three shapes.** The synchronous `GM_getValue`; the promise-only
+`GM.getValue` of Greasemonkey 4 and Safari's Userscripts, which cannot be read
+synchronously and so are loaded into memory once (`preloadStored`) with the
+settings and site rules re-read when they land; and `localStorage`, which is the
+*site's* and only a last resort. Falling to it silently is how Safari settings
+became per-site. Both grant names are declared.
+
+**Frames sleep until they hold a picture.** The header carried `@noframes`
+for a long time, because the script ran in every ad and embed on a page, each
+with a copy of the bundle, an observer and a shadow root, and offered to
+translate an advert. Its cost was a reader or gallery that renders pages in an
+iframe of its own, which got no button at all - and there is no per-frame
+opt-in in the metadata. So `@noframes` is gone and `src/boot.ts` decides
+instead: the top window calls `start()` in `main.ts` at once; a frame reads
+the settings and site rules, exits if `frames` is off or its own hostname (or
+the top page's, when `ancestorOrigins` or the referrer can name it - Firefox
+often cannot, and unknown is not off) is switched off, and otherwise sleeps
+(`src/frame.ts`). Asleep means no shadow root, no MutationObserver, no sweep
+timer, no hotkeys, no auto-translate: only a capture-phase `load`, a
+`pointerover` and a `resize`, each looking at one element (or the plain
+`img`/`canvas`/`video` list for a resize). It wakes, running `start()`
+once, when its own viewport is at least 400x300 **and** it holds a picture that
+passes `isBigEnough`. Both halves, the hover path included: every IAB ad unit
+(300x250, 728x90, 970x250, 300x600, ...) fails the viewport test, so an ad
+never wakes however big the picture in it is. `main.ts` is therefore a
+function, `start`, not a module body - a frame imports it and may never call
+it. A woken frame keeps its commands out of the host's menu (ten frames would
+list each one ten times) and does not answer `#lens-debug`; and a frame
+sandboxed without `allow-popups` refuses both `window.open` and
+`target=_blank`, so a failed open in a frame prints the address with a Copy
+button. The harness proves the sleep by counting `MutationObserver.observe`
+calls inside a 300x250 cross-origin frame: there must be none.
+
+`updateURL` points at `dist/lens-translate.meta.js` (the header
+alone, emitted by `metaFileName`) so a manager's version poll does not download
+the whole bundle; `downloadURL` stays the full script.
+
+**Nothing but a string may be handed to `GM_setValue`.** GM4 promises to persist
+strings, numbers and booleans, and AdGuard for Android honours exactly that in
+the worst possible way: it accepts an object and hands it straight back for as
+long as the page lives, so a read-after-write passes - and then the key reads
+empty after a reload. Settings that held until you refreshed were the symptom.
+`writeStored` JSON-encodes everything; `readStored` still accepts an object, so
+a profile an older version wrote keeps loading.
+
+ aliased
+to `extension/host.ts`, so `gm.ts` - the only module that names a host - meets
+an extension where it used to meet Tampermonkey, and nothing else in `src/`
+knows. Everything `gm.ts` feature-tests, the host publishes or leaves
+undefined, and the existing fallbacks do the rest:
+
+- **Requests go to the background worker** over a port (`XHR_PORT`), bytes as
+  base64 because Chrome's messaging is JSON. A content script's own fetch is held
+  to the page's CORS since Chrome 85; the worker's is not, given
+  `host_permissions`. `Referer` is a forbidden fetch header, so the worker sets
+  it with a declarativeNetRequest session rule for the request's host, limited
+  to requests no tab made (`tabIds: [TAB_ID_NONE]`), removed when the request is
+  done. The Lens POST goes with `credentials: 'omit'`; its `Origin` is the
+  extension's, which says nothing about the page.
+- **Storage is `chrome.storage.local`**, asynchronous only, so the host
+  publishes the GM4 `GM.getValue` and `gm.ts` takes its promise-only path
+  (`preloadStored`). It is global across sites, as Tampermonkey's is.
+- **Commands go to the toolbar button.** `GM_registerMenuCommand` collects them;
+  the background builds the button's right-click menu (six items at the top, the
+  rest in a submenu) and a click on the button runs command 0, which is Settings.
+  They are sent by position, not label: every tab registers the same commands in
+  the same order, each in its own language.
+- **Tabs** are opened by the background, web addresses only.
+- **Left undefined:** `GM_setClipboard` (the page's clipboard works from a content
+  script under a click), the synchronous storage calls, and `unsafeWindow` - a
+  content script runs in an isolated world, which the diagnostics say as
+  "unknown" rather than "page".
+
+Two folders, one bundle: Chrome wants `background.service_worker`, Firefox
+`background.scripts`, an id and `data_collection_permissions` (the pictures go to
+Google, which is website content). `build/` is not committed; CI zips both
+folders onto the release. The icon is our own (`extension/icons/icon.svg`):
+the userscript's `@icon` is Google's favicon, which a store listing may not use.
+
+Verified by loading `build/extension/chrome` unpacked into real Chrome with
+puppeteer's `enableExtensions` (branded Chrome dropped `--load-extension` in
+137) and answering Lens over CDP on the worker target with `Fetch.enable`. That
+needs `pipe: true`, which hangs under Bun on Windows; run that check with Node.
 
 ### A userscript on a phone has to diagnose itself
 

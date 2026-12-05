@@ -9,10 +9,11 @@
         "@bufbuild/protobuf": "^2.15.0",
         "@bufbuild/protoc-gen-es": "^2.15.0",
         "@types/bun": "^1.4.3",
+        "@types/chrome": "^0.3.9",
         "@types/node": "^22.20.3",
         "fake-indexeddb": "^6.2.6",
         "jsqr": "1.4.0",
-        "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.6.1",
+        "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.7.1",
         "typescript": "^7.0.2",
         "vite": "^7.1.0",
         "vite-plugin-monkey": "^5.0.0",
@@ -150,7 +151,11 @@
 
     "@types/bun": ["@types/bun@1.4.3", "", { "dependencies": { "bun-types": "1.4.3" } }, "sha512-N67Pqy8JXbAY/j0tNraS3V5mubGvc6rrrNDmDCtZLlFzccbUJPDb0tvgUBC5q4m8ybkP93Jcn1QB+RYQ6PvBhw=="],
 
+    "@types/chrome": ["@types/chrome@0.3.9", "", { "dependencies": { "@types/har-format": "*" } }, "sha512-zZP3RKBKKMOid/kHMdZ2y86bufkh4MGGXa9PE/prbqZGWW4jp+2dFVf8ztUVO9QhwCz6Dy2VYQst3pgFjy2HzQ=="],
+
     "@types/estree": ["@types/estree@1.0.9", "", {}, "sha512-GhdPgy1el4/ImP05X05Uw4cw2/M93BCUmnEvWZNStlCzEKME4Fkk+YpoA5OiHNQmoS7Cafb8Xa3Pya8m1Qrzeg=="],
+
+    "@types/har-format": ["@types/har-format@1.2.16", "", {}, "sha512-fluxdy7ryD3MV6h8pTfTYpy/xQzCFC7m89nOH9y94cNqJ1mDIDPut7MnRHI3F6qRmh/cT2fUjG1MLdCNb4hE9A=="],
 
     "@types/node": ["@types/node@22.20.3", "", { "dependencies": { "undici-types": "~6.21.0" } }, "sha512-DZmzkmwHzXrLPAXPyKNDzlIwMMUZCVacoD25ywdy5YTKGbOx/2ld+Q38Im2zJ0vBuZP5Prd3VZutKZyXwkOS8A=="],
 
@@ -262,7 +267,7 @@
 
     "picomatch": ["picomatch@4.0.7", "", {}, "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="],
 
-    "pinus-ui-kit": ["pinus-ui-kit@github:bropines/pinus-ui-kit#f115056", {}, "bropines-pinus-ui-kit-f115056", "sha512-X9fD0vk6iSJ3RnIOFsPQG1aOQFouJkfrUS+qiWMVTjLJKUtQr8VM3ORKN/jBlVdvQZ/K+wDfPUmx3jw2FQoE/g=="],
+    "pinus-ui-kit": ["pinus-ui-kit@github:bropines/pinus-ui-kit#234b6c2", {}, "bropines-pinus-ui-kit-234b6c2", "sha512-kv1Qo6qSqm4lyZCdHpBmvXHPOaho8TcEri5XRwJ+WbJ0QxGjFnHlkXTr4dgh+cDdOx8iNq6THabcixZxbt6qRw=="],
 
     "postcss": ["postcss@8.5.28", "", { "dependencies": { "nanoid": "^3.3.18", "picocolors": "^1.1.1", "source-map-js": "^1.2.1" } }, "sha512-RRuzqDtt5Y9h3quz5hWhK+TPnsmVs6WwSU6LkJMeY4HstUEDuYTG8UJSdawMRzmzAtV+KEoG8N3Qg2qLy5vM/A=="],
 

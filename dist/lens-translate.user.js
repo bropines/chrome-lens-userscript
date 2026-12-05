@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.18.3
+// @version      2.19.0
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -131,27 +131,27 @@
   }
   function openWindow(url) {
     try {
-      const tab = window.open(url, "_blank");
-      if (tab) {
+      const tab2 = window.open(url, "_blank");
+      if (tab2) {
         try {
-          tab.opener = null;
+          tab2.opener = null;
         } catch {
         }
       }
-      return tab ?? null;
+      return tab2 ?? null;
     } catch {
       return null;
     }
   }
-  function navigate(tab, url) {
+  function navigate(tab2, url) {
     try {
-      const link = tab.document.createElement("a");
+      const link = tab2.document.createElement("a");
       link.href = url;
       link.rel = "noreferrer";
-      tab.document.body.appendChild(link);
+      tab2.document.body.appendChild(link);
       link.click();
     } catch {
-      tab.location.replace(url);
+      tab2.location.replace(url);
     }
   }
   function prepareTab(preopen, options = {}) {
@@ -160,8 +160,8 @@
       return {
         go(url) {
           try {
-            const tab2 = viaHost(url, options.background === true);
-            return tab2 !== null && tab2 !== false && tab2?.closed !== true;
+            const tab22 = viaHost(url, options.background === true);
+            return tab22 !== null && tab22 !== false && tab22?.closed !== true;
           } catch {
             return false;
           }
@@ -170,19 +170,19 @@
         }
       };
     }
-    const tab = preopen ? openWindow("about:blank") : null;
-    if (tab) {
+    const tab2 = preopen ? openWindow("about:blank") : null;
+    if (tab2) {
       try {
-        tab.document.title = "Lens";
-        tab.document.body.textContent = options.waiting ?? "Searching with Lens...";
+        tab2.document.title = "Lens";
+        tab2.document.body.textContent = options.waiting ?? "Searching with Lens...";
       } catch {
       }
     }
     return {
       go(url) {
-        if (!tab || tab.closed) return false;
+        if (!tab2 || tab2.closed) return false;
         try {
-          navigate(tab, url);
+          navigate(tab2, url);
           return true;
         } catch {
           return false;
@@ -190,7 +190,7 @@
       },
       cancel() {
         try {
-          tab?.close();
+          tab2?.close();
         } catch {
         }
       }
@@ -711,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.18.3";
+  const VERSION = "2.19.0";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -9299,7 +9299,10 @@
     viewer: "Image viewer",
     previous: "Previous image",
     next: "Next image",
-    imageFailed: "The image did not load"
+    imageFailed: "The image did not load",
+    expand: "Show labels",
+    collapse: "Icons only",
+    sections: "Sections"
   };
   let P = "uik";
   const config = {
@@ -9419,6 +9422,8 @@
     plus: [p("M5 12h14"), p("M12 5v14")],
     minus: [p("M5 12h14")],
     eye: [p("M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"), ["circle", { cx: 12, cy: 12, r: 3 }]],
+    menu: [p("M4 12h16"), p("M4 6h16"), p("M4 18h16")],
+    "panel-left": [["rect", { width: 18, height: 18, x: 3, y: 3, rx: 2 }], p("M9 3v18")],
     image: [["rect", { width: 18, height: 18, x: 3, y: 3, rx: 2, ry: 2 }], ["circle", { cx: 9, cy: 9, r: 2 }], p("m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21")]
   };
   function builtinIcon(name, className) {
@@ -10675,14 +10680,15 @@
         zIndex: -1,
         width: "var(--__P__-pill-w, 0px)",
         height: "var(--__P__-pill-h, 0px)",
-        transform: "translate(var(--__P__-pill-x, 0px), var(--__P__-pill-y, 0px))",
+        // The translate property, not transform, so a look's scale squash pivots on the pill itself
+        translate: "var(--__P__-pill-x, 0px) var(--__P__-pill-y, 0px)",
         borderRadius: "calc(var(--__P__-radius) - 2px)",
         background: "var(--__P__-background)",
         boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
         pointerEvents: "none"
       },
       [`${container}[data-pill="on"]::before`]: {
-        transition: `transform ${M.slow} ${M.spring}, width ${M.slow} ${M.spring}, height ${M.slow} ${M.spring}`
+        transition: `translate ${M.slow} ${M.spring}, width ${M.slow} ${M.spring}, height ${M.slow} ${M.spring}`
       },
       [`${container}[data-pill] ${active2}`]: { background: "transparent", boxShadow: "none" }
     };
@@ -11023,7 +11029,24 @@
     range.value = String(value);
     syncers.get(range)?.();
   }
+  function offsetIn(item, container) {
+    let x = 0;
+    let y = 0;
+    let node = item;
+    while (node && node !== container) {
+      x += node.offsetLeft;
+      y += node.offsetTop;
+      const parent = node.offsetParent;
+      if (parent && parent !== container) {
+        x += parent.clientLeft;
+        y += parent.clientTop;
+      }
+      node = parent;
+    }
+    return [x, y];
+  }
   function pillTracker(container, active2, watch = []) {
+    let last = null;
     const update = () => {
       const item = active2();
       if (!item) {
@@ -11032,8 +11055,11 @@
       }
       if (!item.offsetWidth) return;
       const set = (name, px2) => container.style.setProperty(`--${P}-pill-${name}`, `${px2}px`);
-      set("x", item.offsetLeft);
-      set("y", item.offsetTop);
+      if (container.dataset["pill"] === "on" && item !== last) container.dataset["pillMove"] = container.dataset["pillMove"] === "a" ? "b" : "a";
+      last = item;
+      const [x, y] = offsetIn(item, container);
+      set("x", x);
+      set("y", y);
       set("w", item.offsetWidth);
       set("h", item.offsetHeight);
       if (container.dataset["pill"] !== "on") {
@@ -11042,13 +11068,88 @@
         container.dataset["pill"] = "on";
       }
     };
+    let observer = null;
     if (typeof ResizeObserver === "function") {
-      const observer = new ResizeObserver(() => update());
+      observer = new ResizeObserver(() => update());
       observer.observe(container);
-      watch.forEach((node) => observer.observe(node));
+      watch.forEach((node) => observer?.observe(node));
     }
-    return update;
+    return Object.assign(update, { disconnect: () => observer?.disconnect() });
   }
+  const seg = {
+    box: (look) => `.__P__-ui-seg--${look}`,
+    item: ".__P__-ui-seg__item",
+    active: '[aria-checked="true"]'
+  };
+  const tab = {
+    box: (look) => `.__P__-ui-tabs--${look} > .__P__-ui-tabs__list`,
+    item: ".__P__-ui-tabs__trigger",
+    active: '[aria-selected="true"]'
+  };
+  function looks(t2) {
+    const on = (look) => `${t2.box(look)} ${t2.item}${t2.active}`;
+    const pill = (look) => `${t2.box(look)}[data-pill]::before`;
+    return String.raw`
+${on("accent")} { background: var(--__P__-primary); color: var(--__P__-primary-foreground); box-shadow: none; }
+${pill("accent")} { background: var(--__P__-primary); box-shadow: 0 2px 10px -3px color-mix(in srgb, var(--__P__-primary) 70%, transparent); }
+${t2.box("accent")}[data-pill] ${t2.item}${t2.active} { color: var(--__P__-primary-foreground); }
+
+${t2.box("soft")} { background: transparent; }
+${on("soft")} { background: color-mix(in srgb, var(--__P__-primary) 16%, transparent); color: var(--__P__-primary); box-shadow: none; }
+${pill("soft")} { background: color-mix(in srgb, var(--__P__-primary) 16%, transparent); box-shadow: none; }
+${t2.box("soft")} ${t2.item}:hover:not(${t2.active}) { color: var(--__P__-foreground); background: color-mix(in srgb, var(--__P__-foreground) 6%, transparent); }
+
+${t2.box("outline")} { background: transparent; box-shadow: inset 0 0 0 1px var(--__P__-border); }
+${on("outline")} { background: var(--__P__-muted); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--__P__-foreground) 22%, transparent); }
+${pill("outline")} { background: var(--__P__-muted); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--__P__-foreground) 22%, transparent); }
+
+${t2.box("underline")} { height: auto; padding: 0; gap: 4px; border-radius: 0; background: transparent; box-shadow: inset 0 -1px 0 var(--__P__-border); }
+${t2.box("underline")} ${t2.item} { min-height: 36px; padding: 0 10px; border-radius: 0; }
+${on("underline")} { background: transparent; color: var(--__P__-foreground); box-shadow: inset 0 -2px 0 var(--__P__-primary); }
+${pill("underline")} {
+  height: 2px;
+  translate: var(--__P__-pill-x, 0px) calc(var(--__P__-pill-y, 0px) + var(--__P__-pill-h, 2px) - 2px);
+  border-radius: 2px;
+  background: var(--__P__-primary);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--__P__-primary) 60%, transparent);
+}
+`;
+  }
+  const squash = (name) => String.raw`
+@keyframes ${name} {
+  0% { scale: 1 1; }
+  35% { scale: var(--__P__-pill-sx) var(--__P__-pill-sy); }
+  100% { scale: 1 1; }
+}`;
+  const switchLookStyles = defineStyles(
+    "switch-looks",
+    325,
+    String.raw`
+:is(.__P__-ui-seg, .__P__-ui-tabs__list, .__P__-ui-nav__list) {
+  --__P__-pill-sx: calc(1 + 0.1 * ${M.k});
+  --__P__-pill-sy: calc(1 - 0.12 * ${M.k});
+}
+:is(.__P__-ui-seg--vertical, .__P__-ui-nav__list) {
+  --__P__-pill-sx: calc(1 - 0.05 * ${M.k});
+  --__P__-pill-sy: calc(1 + 0.12 * ${M.k});
+}
+:is(.__P__-ui-seg, .__P__-ui-tabs__list, .__P__-ui-nav__list)[data-pill-move="a"]::before { animation: __P__-ui-pill-squash-a ${M.slow} ${M.out}; }
+:is(.__P__-ui-seg, .__P__-ui-tabs__list, .__P__-ui-nav__list)[data-pill-move="b"]::before { animation: __P__-ui-pill-squash-b ${M.slow} ${M.out}; }
+${squash("__P__-ui-pill-squash-a")}
+${squash("__P__-ui-pill-squash-b")}
+
+.__P__-ui-seg--vertical { flex-direction: column; align-items: stretch; height: auto; }
+.__P__-ui-seg--vertical .__P__-ui-seg__item { justify-content: flex-start; min-height: 30px; height: auto; flex: 0 0 auto; }
+
+/* The chosen item's icon pops once when it is picked */
+:is(.__P__-ui-seg__item[aria-checked="true"], .__P__-ui-tabs__trigger[aria-selected="true"]) > .__P__-ui-icon { animation: __P__-ui-look-pop ${M.dur} ${M.spring}; }
+@keyframes __P__-ui-look-pop { 40% { scale: calc(1 + 0.22 * ${M.k}); } }
+.__P__-ui-tabs__trigger { gap: 6px; }
+.__P__-ui-tabs__trigger > .__P__-ui-icon { width: 16px; height: 16px; flex-shrink: 0; }
+${looks(seg)}
+${looks(tab)}
+`
+  );
   const tilesStyles = defineStyles(
     "tiles",
     400,
@@ -11426,17 +11527,20 @@ text.__P__-ui-schem__dim { fill: var(--__P__-muted-foreground); }
   }));
   const selects = /* @__PURE__ */ new WeakMap();
   function segmented(options) {
-    useStyles(motionTokenStyles, segmentedStyles);
+    useStyles(motionTokenStyles, segmentedStyles, switchLookStyles);
     const root = el$2("div", {
       className: cx(
         `${P}-ui-seg`,
         options.size === "sm" && `${P}-ui-seg--sm`,
         `${P}-ui-seg--full`,
+        options.variant && options.variant !== "pill" && `${P}-ui-seg--${options.variant}`,
+        options.orientation === "vertical" && `${P}-ui-seg--vertical`,
         options.className
       )
     });
     root.setAttribute("role", "radiogroup");
     if (options.ariaLabel) root.setAttribute("aria-label", options.ariaLabel);
+    if (options.orientation === "vertical") root.setAttribute("aria-orientation", "vertical");
     if (options.key) root.dataset["key"] = options.key;
     const items = options.options.map((raw) => {
       const option = typeof raw === "string" ? { value: raw, label: raw } : raw;
@@ -13021,8 +13125,8 @@ ${OVERLAY_CSS}`);
         if (!pane.hidden) any = true;
       }
       dialog.classList.toggle("lt-searching", Boolean(query));
-      for (const tab of tabs.querySelectorAll("[data-tab]")) {
-        tab.setAttribute("aria-selected", String(!query && tab.dataset["tab"] === active2));
+      for (const tab2 of tabs.querySelectorAll("[data-tab]")) {
+        tab2.setAttribute("aria-selected", String(!query && tab2.dataset["tab"] === active2));
       }
       const empty = body2.querySelector(".lt-empty");
       if (empty) {
@@ -13030,13 +13134,13 @@ ${OVERLAY_CSS}`);
         empty.textContent = t("panel.noMatches", { query });
       }
     };
-    const show = (tab) => {
-      active2 = tab;
+    const show = (tab2) => {
+      active2 = tab2;
       search.value = "";
       applyFilter();
       body2.scrollTop = 0;
       refreshPreview(0);
-      tabs.querySelector(`[data-tab="${tab}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      tabs.querySelector(`[data-tab="${tab2}"]`)?.scrollIntoView({ block: "nearest", inline: "nearest" });
     };
     const fieldOf = (key) => FIELDS.find((field) => field.key === key);
     const GENERAL_OWN = /* @__PURE__ */ new Set(["enabled", "autoTranslate", "uiMode", "language", "popupOpacity", "uiTheme", "uiAccent"]);
@@ -13347,32 +13451,32 @@ ${OVERLAY_CSS}`);
       if (!shownTabs.includes(active2)) active2 = "general";
       tabs.textContent = "";
       body2.textContent = "";
-      for (const tab of shownTabs) {
-        const tabButton = button$1("lt-tab", t(`tab.${tab}`));
-        tabButton.dataset["tab"] = tab;
+      for (const tab2 of shownTabs) {
+        const tabButton = button$1("lt-tab", t(`tab.${tab2}`));
+        tabButton.dataset["tab"] = tab2;
         tabButton.setAttribute("role", "tab");
         tabs.appendChild(tabButton);
         const pane = el$1("section", "lt-pane");
-        pane.dataset["pane"] = tab;
-        const fields = FIELDS.filter((field) => pro ? field.tab === tab : tab === "general" && field.essential);
+        pane.dataset["pane"] = tab2;
+        const fields = FIELDS.filter((field) => pro ? field.tab === tab2 : tab2 === "general" && field.essential);
         const paneHead = el$1("div", "lt-pane-head");
-        paneHead.appendChild(el$1("h3", void 0, t(`tab.${tab}`)));
+        paneHead.appendChild(el$1("h3", void 0, t(`tab.${tab2}`)));
         if (fields.length) {
           const tabReset = action(t("panel.resetTab"), { variant: "ghost", size: "sm", act: "reset-tab" });
           tabReset.hidden = true;
           paneHead.appendChild(tabReset);
         }
         pane.appendChild(paneHead);
-        if (pro && tab === "appearance") pane.appendChild(preview.element);
-        if (tab === "general") pane.append(...buildGeneral(values, fields, pro));
-        else if (tab === "interface") pane.append(...buildInterface(values));
+        if (pro && tab2 === "appearance") pane.appendChild(preview.element);
+        if (tab2 === "general") pane.append(...buildGeneral(values, fields, pro));
+        else if (tab2 === "interface") pane.append(...buildInterface(values));
         else if (fields.length) {
           const grid = el$1("div", "lt-grid");
           for (const field of fields) grid.appendChild(buildField(field, values));
           pane.appendChild(grid);
         }
-        if (tab === "sites") pane.appendChild(buildSites());
-        if (tab === "about") pane.appendChild(buildAbout());
+        if (tab2 === "sites") pane.appendChild(buildSites());
+        if (tab2 === "about") pane.appendChild(buildAbout());
         body2.appendChild(pane);
       }
       const empty = el$1("div", "lt-note lt-empty");
@@ -13425,8 +13529,8 @@ ${OVERLAY_CSS}`);
         fill({ ...current(), [key]: DEFAULTS[key] });
         return void 0;
       }
-      const tab = target.closest("[data-tab]")?.dataset["tab"];
-      if (tab) return show(tab);
+      const tab2 = target.closest("[data-tab]")?.dataset["tab"];
+      if (tab2) return show(tab2);
       const actor = target.closest("[data-act]");
       const action2 = actor?.dataset["act"];
       if (action2 === "cancel") return requestClose?.();
@@ -15435,8 +15539,8 @@ ${OVERLAY_CSS}`);
       dark: settings.searchTheme === "auto" ? prefersDark() : settings.searchTheme === "dark"
     });
     const tabFor = (preopen) => prepareTab(preopen, { background: settings.backgroundTabs, waiting: t("toast.searching") });
-    function deliver(tab, url) {
-      if (tab.go(url)) toast(t("toast.opened"), 9e3, { href: url, label: t("toast.openAgain") });
+    function deliver(tab2, url) {
+      if (tab2.go(url)) toast(t("toast.opened"), 9e3, { href: url, label: t("toast.openAgain") });
       else if (framed) toast(t("toast.ready"), 0, { href: url, label: t("toast.open"), copy: true });
       else toast(t("toast.ready"), 0, { href: url, label: t("toast.openResults") });
     }
@@ -15446,7 +15550,7 @@ ${OVERLAY_CSS}`);
         toast(t("toast.changed"));
         return;
       }
-      const tab = tabFor(!onTouch());
+      const tab2 = tabFor(!onTouch());
       setWorking(1);
       button2.classList.remove("lt-error");
       toast(mode === "ai" ? t("toast.asking") : t("toast.searching"), 12e4);
@@ -15469,9 +15573,9 @@ ${OVERLAY_CSS}`);
         }
         return search.search(selection, { mode, text: text2, ...pageOptions() });
       })().then(
-        (url) => deliver(tab, url),
+        (url) => deliver(tab2, url),
         (error) => {
-          tab.cancel();
+          tab2.cancel();
           lastFailure = error.message;
           button2.classList.add("lt-error");
           toast(lensSaid(error), 5e3);
@@ -15590,7 +15694,7 @@ ${OVERLAY_CSS}`);
     }
     async function scanCodes(target, box) {
       closeMenu();
-      const tab = settings.qrOpen ? prepareTab(false) : null;
+      const tab2 = settings.qrOpen ? prepareTab(false) : null;
       toast(t("qr.looking"), 6e4);
       let found;
       try {
@@ -15617,7 +15721,7 @@ ${OVERLAY_CSS}`);
         return;
       }
       const only = found.length === 1 && found[0] ? readCode(found[0].text) : null;
-      if (tab && only && opensUnseen(only) && tab.go(only.href)) {
+      if (tab2 && only && opensUnseen(only) && tab2.go(only.href)) {
         toast(t("qr.opened", { host: only.host }), 6e3, { href: only.href, label: t("toast.openAgain") });
         return;
       }

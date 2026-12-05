@@ -7,3 +7,6 @@ node_modules/
 
 # dist/ is deliberately NOT ignored: Tampermonkey installs and auto-updates
 # straight from the built file in this repo.
+
+# The extension build: zipped and attached to the release by CI, never committed.
+build/

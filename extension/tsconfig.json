@@ -1,0 +1,7 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "chrome", "bun"]
+  },
+  "include": ["./**/*.ts", "../scripts/build-extension.ts"]
+}

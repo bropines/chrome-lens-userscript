@@ -1,6 +1,6 @@
 {
   "name": "lens-translate-userscript",
-  "version": "2.18.3",
+  "version": "2.19.0",
   "description": "Translate text inside images in place, rendered the way Chromium's Lens overlay does.",
   "license": "MIT",
   "type": "module",
@@ -20,7 +20,8 @@
     "gen": "buf generate && bun scripts/gen-fields.ts",
     "dev": "vite",
     "build": "tsc --noEmit && bun scripts/check-layers.ts && vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p extension",
+    "build:extension": "tsc --noEmit -p extension && bun scripts/build-extension.ts",
     "test": "bun test",
     "check": "bun scripts/check-layers.ts",
     "locales:check": "bun scripts/locales-check.ts"
@@ -30,11 +31,12 @@
     "@bufbuild/protobuf": "^2.15.0",
     "@bufbuild/protoc-gen-es": "^2.15.0",
     "@types/bun": "^1.4.3",
+    "@types/chrome": "^0.3.9",
     "@types/node": "^22.20.3",
     "fake-indexeddb": "^6.2.6",
     "jsqr": "1.4.0",
+    "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.7.1",
     "typescript": "^7.0.2",
-    "pinus-ui-kit": "github:bropines/pinus-ui-kit#v0.6.1",
     "vite": "^7.1.0",
     "vite-plugin-monkey": "^5.0.0"
   },

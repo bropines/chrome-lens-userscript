@@ -41,6 +41,15 @@ jobs:
             exit 1
           }
 
+      # The same script as a browser extension, one folder per browser. Not
+      # committed - nothing installs it from the repo - so it is built here
+      # and zipped for the release; the stores take exactly these zips.
+      - name: extension
+        run: |
+          bun run build:extension
+          (cd build/extension/chrome && zip -qr ../lens-translate-chrome.zip .)
+          (cd build/extension/firefox && zip -qr ../lens-translate-firefox.zip .)
+
       - name: read the version
         id: version
         run: echo "value=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
@@ -61,5 +70,7 @@ jobs:
           git tag "$TAG"
           git push origin "$TAG"
           gh release create "$TAG" dist/lens-translate.user.js \
+            build/extension/lens-translate-chrome.zip \
+            build/extension/lens-translate-firefox.zip \
             --title "$TAG" \
             --generate-notes
