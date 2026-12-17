@@ -5,7 +5,29 @@
    The look is pinus-ui-kit's (shadcn/ui's, in turn): neutrals named by
    role, one radius, hairline borders, a ring on focus. */
 
+/* Important shadow declarations win over page !important rules, even inline.
+   Keep the reset here: Chromium expands all into hundreds of properties
+   in the host's style attribute when individual properties override it. */
+:host([data-theme='dark']) {
+  color-scheme: dark !important;
+}
+
+:host([data-theme='light']) {
+  color-scheme: light !important;
+}
+
 :host {
+  all: initial !important;
+  font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif !important;
+  color: #09090b !important;
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  width: 100% !important;
+  height: 100% !important;
+  z-index: 2147483647 !important; /* TOP in root.ts */
+  pointer-events: none !important;
+
   /* Our names for the kit's colours. The palette is pinus-ui-kit's -
      its themes, its presets, its accents - and ui/root.ts picks one by
      writing data-theme and inline tokens on the host (applyLook). These only

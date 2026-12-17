@@ -62,10 +62,6 @@ export function applyKitLook(host: HTMLElement, theme: unknown, accent: unknown)
   applyPalette(host, palette);
   const side = palette ? (isDarkPalette(palette) ? 'dark' : 'light') : theme === 'light' || theme === 'dark' ? theme : 'system';
   host.dataset['theme'] = side;
-  // The host carries `all: initial !important`, which outranks a plain inline
-  // colour-scheme; native scrollbars and form parts read it.
-  if (side === 'system') host.style.removeProperty('color-scheme');
-  else host.style.setProperty('color-scheme', side, 'important');
   const hex = typeof accent === 'string' ? ACCENTS[accent] : undefined;
   applyAccent(host, hex ?? null, side === 'light' ? '#71717a' : '#a1a1aa');
   if (hex) host.dataset['accent'] = String(accent);

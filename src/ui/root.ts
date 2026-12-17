@@ -226,34 +226,6 @@ export function uiRoot(): ShadowRoot {
   // console to open there and GM_info does not reach the page, so without this
   // the answer costs a round trip through the user every time.
   host.dataset['version'] = scriptVersion();
-  // Inline, and marked important, because this one element does live in the
-  // page and is the only thing page CSS could still interfere with.
-  //
-  // `all: initial` is what stops inherited properties - font, colour, direction,
-  // line-height - from leaking in through the host, since shadow DOM only
-  // blocks *selectors*. It has to come first, and the font has to be restated
-  // after it: `initial` for font-family is the browser's serif default, and an
-  // inline !important declaration outranks any :host rule, so a stylesheet
-  // cannot put it back.
-  //
-  // Through `cssText`, never the `style` attribute: a page whose CSP allows no
-  // inline styles drops an attribute set from script, and the host then sits
-  // in the flow after the page with everything inherited from it. CSSOM is not
-  // what CSP governs.
-  host.style.cssText = [
-    'all: initial',
-    "font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif",
-    'color: #09090b',
-    'position: fixed',
-    'top: 0',
-    'left: 0',
-    'width: 100%',
-    'height: 100%',
-    `z-index: ${TOP}`,
-    'pointer-events: none',
-  ]
-    .map((rule) => `${rule} !important`)
-    .join(';');
 
   shadow = host.attachShadow({ mode: 'open' });
   // The DOM renderer's own rules come with it rather than being kept here: a
