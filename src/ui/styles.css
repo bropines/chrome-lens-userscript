@@ -824,6 +824,79 @@
   }
 }
 
+.lt-size-examples {
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--muted);
+}
+.lt-size-examples table {
+  width: 100%;
+  table-layout: fixed;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.lt-size-examples caption {
+  text-align: start;
+  font-weight: 600;
+  padding-bottom: 8px;
+}
+.lt-size-examples th,
+.lt-size-examples td {
+  text-align: center;
+  font-weight: 500;
+  padding: 2px 0;
+  vertical-align: bottom;
+}
+.lt-size-examples th:first-child {
+  text-align: start;
+  width: 32%;
+  overflow-wrap: anywhere;
+}
+.lt-size-examples td {
+  color: var(--muted-foreground);
+  font-size: 15px;
+  border-radius: 4px;
+}
+.lt-size-examples .lt-pass {
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+  font-weight: 700;
+}
+.lt-size-art {
+  display: block;
+  margin: 0 auto 4px;
+  width: min(90%, 54px);
+  height: 34px;
+  border-radius: 4px;
+  background: radial-gradient(circle at 70% 26%, #ffe6a3 9%, transparent 11%),
+    linear-gradient(145deg, transparent 53%, #24776e 54%),
+    linear-gradient(38deg, #51a694 44%, #a4d6ef 45%);
+}
+.lt-size-examples th:nth-child(2) .lt-size-art {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--muted) 32%, transparent 35%),
+    conic-gradient(#4b86df 25%, #219666 25% 50%, #eab43a 50% 75%, #db6558 75%);
+}
+.lt-size-examples th:nth-child(3) .lt-size-art {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 34%, #fff 20%, transparent 22%),
+    radial-gradient(circle at 50% 96%, #fff 32%, #8876c3 34%);
+}
+.lt-size-examples th:nth-child(4) .lt-size-art {
+  max-width: 32px;
+  height: 22px;
+}
+.lt-size-examples th:last-child .lt-size-art {
+  max-width: 26px;
+  background: repeating-linear-gradient(#677898 0 2px, transparent 2px 6px) center / 70% 70% no-repeat, #fafafa;
+  border: 1px solid #c7cfda;
+}
+
 /* Outline slider with its live sample. */
 .lt-slider {
   display: flex;

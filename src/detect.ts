@@ -13,7 +13,7 @@
  * into open shadow roots, which `document.images` does not.
  */
 
-import { knownPaintedSize, mayBePicture, parseBackground } from './render/background.js';
+import { backgroundFits, mayBePicture, parseBackground } from './render/background.js';
 import type { BackgroundSpec } from './render/background.js';
 
 export type TargetKind = 'img' | 'canvas' | 'video' | 'background';
@@ -145,12 +145,35 @@ export function classify(node: unknown): Target | null {
 /** Rendered size, which is what decides whether this is a picture or an icon. */
 export function isBigEnough(target: Target, minSize: number): boolean {
   const rect = target.element.getBoundingClientRect();
+  if (!rect.width || !rect.height) return false;
   if (!(rect.width >= minSize && rect.height >= minSize)) return false;
-  // A background is painted at its own size, not the element's: a 24px icon
-  // on a full-width button is a big element and a tiny picture.
-  const painted =
-    target.background && knownPaintedSize(target.background, { width: rect.width, height: rect.height });
-  return !painted || (painted.width >= minSize && painted.height >= minSize);
+  const el = target.element;
+  const sx = el.offsetWidth ? rect.width / el.offsetWidth : 1;
+  const sy = el.offsetHeight ? rect.height / el.offsetHeight : 1;
+  if (target.background) {
+    return backgroundFits(
+      target.background,
+      { width: rect.width / sx, height: rect.height / sy },
+      { width: minSize / sx, height: minSize / sy }
+    );
+  }
+
+  // The border box can be a large touch target around a small icon.
+  if (target.kind !== 'img') return true;
+  const style = window.getComputedStyle(el);
+  const px = (value: string): number => parseFloat(value) || 0;
+  const width = rect.width / sx - px(style.paddingLeft) - px(style.paddingRight) - px(style.borderLeftWidth) - px(style.borderRightWidth);
+  const height = rect.height / sy - px(style.paddingTop) - px(style.paddingBottom) - px(style.borderTopWidth) - px(style.borderBottomWidth);
+  if (width * sx < minSize || height * sy < minSize) return false;
+
+  const { naturalWidth: w, naturalHeight: h } = el as HTMLImageElement;
+  if (!w || !h) return true; // Lazy images may not have decoded yet.
+  // Reject enlarged icons without applying a large display threshold to the source file.
+  if (Math.max(w, h) < Math.min(48, minSize)) return false;
+  const fit = style.objectFit;
+  if (fit !== 'contain' && fit !== 'scale-down' && fit !== 'none') return true;
+  const scale = fit === 'none' ? 1 : Math.min(width / w, height / h, fit === 'scale-down' ? 1 : Infinity);
+  return w * scale * sx >= minSize && h * scale * sy >= minSize;
 }
 
 /**
@@ -214,7 +237,8 @@ export function targetFromEvent(
   for (const node of event.composedPath()) {
     if (ours(node)) return null;
     const target = classify(node);
-    if (target && isBigEnough(target, minSize)) return target;
+    // A small image inside a decorated link is still the target of the hover.
+    if (target) return isBigEnough(target, minSize) ? target : null;
   }
   return null;
 }

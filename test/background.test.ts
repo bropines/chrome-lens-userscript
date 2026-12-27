@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  backgroundFits,
   knownPaintedSize,
   mayBePicture,
   paintRect,
@@ -245,6 +246,7 @@ describe('telling a picture from a pattern', () => {
     expect(knownPaintedSize(specOf({ size: '50% 25%' }), area)).toEqual({ width: 150, height: 50 });
     expect(knownPaintedSize(specOf({ size: 'auto' }), area)).toBeNull();
     expect(knownPaintedSize(specOf({ size: 'cover' }), area)).toBeNull();
+    expect(backgroundFits(specOf({ size: '20px auto' }), area, { width: 50, height: 50 })).toBe(false);
     expect(knownPaintedSize(specOf({ size: '24px auto' }), area)).toBeNull();
   });
 });

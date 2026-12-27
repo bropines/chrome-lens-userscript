@@ -729,9 +729,8 @@ export function start({ framed, hovered }: StartOptions): void {
   function autoWorthy(target: Target): boolean {
     if (target.kind === 'video' || !target.element.isConnected) return false;
     if (isTranslated(target.element) || busy.has(target.element)) return false;
-    if (!isBigEnough(target, settings.minImageSize) || onVideo(target)) return false;
+    if (!isBigEnough(target, Math.max(settings.minImageSize, settings.autoMinPx)) || onVideo(target)) return false;
     const rect = target.element.getBoundingClientRect();
-    if (Math.min(rect.width, rect.height) < settings.autoMinPx) return false;
     // Of the picture, or of the screen for a picture taller than it: a long
     // strip is never half on screen, and should not have to be.
     const part = visiblePart(target.element);
@@ -959,9 +958,28 @@ export function start({ framed, hovered }: StartOptions): void {
   const offersButton = (target: Target): boolean =>
     settings.showButton && site !== 'off' && (settings.videoButton || !onVideo(target));
 
+  // A lazy image may decode or shrink to an icon while the pointer stays still.
+  function checkButtonSize(): void {
+    if (!currentTarget || !controls.classList.contains('lt-on')) return;
+    const min = pinned && !isTranslated(currentTarget.element) && !wasSummoned(currentTarget)
+      ? Math.max(settings.minImageSize, settings.pinMinPx)
+      : settings.minImageSize;
+    if (!isBigEnough(currentTarget, min)) {
+      hideButton();
+      if (pinned) updatePinned();
+    }
+  }
+
+  const sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(checkButtonSize) : null;
+
   function showButton(target: Target, anchor?: Anchor): void {
     if (!offersButton(target)) return;
     const img = target.element;
+    if (currentTarget?.element !== img) {
+      stopTrackingSize();
+      sizeObserver?.observe(img);
+      img.addEventListener('load', checkButtonSize);
+    }
     currentTarget = target;
     // Viewport coordinates: the shadow host is fixed and covers the viewport.
     // The row hangs from the chosen corner by its own matching corner.
@@ -980,7 +998,13 @@ export function start({ framed, hovered }: StartOptions): void {
     }
   }
 
+  function stopTrackingSize(): void {
+    sizeObserver?.disconnect();
+    currentTarget?.element.removeEventListener('load', checkButtonSize);
+  }
+
   function hideButton(): void {
+    stopTrackingSize();
     controls.classList.remove('lt-on');
     hideGear();
     currentTarget = null;
@@ -1174,7 +1198,7 @@ export function start({ framed, hovered }: StartOptions): void {
       // Its translation has to stay within reach to be taken down.
       if (isTranslated(target.element)) return { found: each, again };
       const asked = wasSummoned(target);
-      if (!asked && Math.min(rect.width, rect.height) < settings.pinMinPx) continue;
+      if (!asked && !isBigEnough(target, settings.pinMinPx)) continue;
       if (!isShowing(target, each, notPage)) {
         again = true;
         continue;
@@ -1300,8 +1324,7 @@ export function start({ framed, hovered }: StartOptions): void {
         // Not a cursor: the click a tap turns into is preceded by this event.
         // A tap on a share icon took the button there. A tap on a real picture
         // still does, and outranks the advert and text tests until another.
-        const box = found.element.getBoundingClientRect();
-        if (Math.min(box.width, box.height) < settings.pinMinPx || judgementOf(found).furniture) return;
+        if (!isBigEnough(found, settings.pinMinPx) || judgementOf(found).furniture) return;
         summoned = { element: new WeakRef(found.element), url: found.url };
         if (found.url) verdict(found.url, true);
         updatePinned();

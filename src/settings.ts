@@ -157,7 +157,7 @@ export interface Field<K extends keyof Settings = keyof Settings> {
    * How a range's value reads out: 'x' for a multiplier, '%' for a fraction,
    * 'pct' for a value that is already a whole number of percent.
    */
-  unit?: 'x' | '%' | 'pct';
+  unit?: 'px' | 'x' | '%' | 'pct';
   /** Stored value = shown value times this. Bytes are stored, megabytes typed. */
   scale?: number;
   /** A select's values; each one's label is in the dictionary. */
@@ -242,7 +242,6 @@ export const FIELDS: ReadonlyArray<Field> = [
   { key: 'showButton', tab: 'buttons', type: 'checkbox' },
   { key: 'videoButton', tab: 'buttons', type: 'checkbox' },
   { key: 'buttonMode', tab: 'buttons', essential: true, type: 'select', options: ['auto', 'hover', 'pinned'] },
-  { key: 'pinMinPx', tab: 'buttons', type: 'number', min: 50, max: 1000, step: 10 },
   { key: 'buttonTextCheck', tab: 'buttons', type: 'checkbox' },
   { key: 'skipAds', tab: 'buttons', type: 'checkbox' },
   { key: 'dodgeControls', tab: 'buttons', type: 'checkbox' },
@@ -264,6 +263,9 @@ export const FIELDS: ReadonlyArray<Field> = [
   { key: 'holdMs', tab: 'buttons', type: 'number', min: 150, max: 2000, step: 50 },
 
   // Behaviour
+  { key: 'minImageSize', tab: 'behaviour', type: 'range', min: 10, max: 2000, step: 10, unit: 'px', wide: true },
+  { key: 'pinMinPx', tab: 'behaviour', type: 'range', min: 50, max: 1000, step: 10, unit: 'px', wide: true },
+  { key: 'autoMinPx', tab: 'behaviour', type: 'range', min: 50, max: 2000, step: 10, unit: 'px', wide: true },
   { key: 'hotkey', tab: 'behaviour', type: 'select', options: ['alt', 'ctrl', 'shift', 'none'] },
   { key: 'peekKey', tab: 'behaviour', type: 'select', options: ['off', 'backquote', 'shift', 'control'] },
   { key: 'keyTranslateAll', tab: 'behaviour', type: 'chord' },
@@ -273,9 +275,7 @@ export const FIELDS: ReadonlyArray<Field> = [
   { key: 'keyArea', tab: 'behaviour', type: 'chord' },
   { key: 'keyCopy', tab: 'behaviour', type: 'chord' },
   { key: 'keyUndoAll', tab: 'behaviour', type: 'chord' },
-  { key: 'minImageSize', tab: 'behaviour', type: 'number', min: 10, max: 2000, step: 10 },
   { key: 'autoVisible', tab: 'behaviour', type: 'range', min: 0.2, max: 1, step: 0.05, unit: '%' },
-  { key: 'autoMinPx', tab: 'behaviour', type: 'number', min: 50, max: 2000, step: 10 },
   { key: 'autoTextCheck', tab: 'behaviour', type: 'checkbox' },
   { key: 'autoPerMinute', tab: 'behaviour', type: 'number', min: 1, max: 120, step: 1 },
   { key: 'frames', tab: 'behaviour', type: 'checkbox' },

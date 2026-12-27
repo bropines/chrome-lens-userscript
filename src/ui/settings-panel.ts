@@ -275,10 +275,54 @@ function buildChoice(field: Field, settings: Settings): HTMLElement {
 }
 
 function readout(field: Field, value: number): string {
+  if (field.unit === 'px') return `${value} px`;
   if (field.unit === '%') return `${Math.round(value * 100)}%`;
   if (field.unit === 'pct') return `${Math.round(value)}%`;
   // Two decimals only where the step asks for them; 1.25x must not read 1.3x.
   return `${value.toFixed((field.step ?? 1) < 0.1 ? 2 : 1)}x`;
+}
+
+/** Examples use their shorter side, just like the detector. No network or Lens requests. */
+function sizeExamples(grid: HTMLElement): HTMLElement {
+  const panel = el('div', 'lt-size-examples lt-row-wide lt-extra');
+  const sizes = [20, 64, 160, 360, 1080];
+  const table = el('table');
+  const head = table.createTHead().insertRow();
+  head.appendChild(el('th'));
+  for (const size of sizes) {
+    const cell = el('th');
+    cell.append(el('span', 'lt-size-art'), String(size));
+    head.appendChild(cell);
+  }
+  const rows = table.createTBody();
+  const updates = (['hover', 'pin', 'auto'] as const).map((mode) => {
+    const row = rows.insertRow();
+    const label = el('th', undefined, t(`sizes.${mode}`));
+    label.scope = 'row';
+    row.appendChild(label);
+    const cells = sizes.map(() => row.insertCell());
+    return (minimum: number): void => {
+      cells.forEach((cell, index) => {
+        const pass = sizes[index]! >= minimum;
+        cell.classList.toggle('lt-pass', pass);
+        cell.textContent = pass ? '✓' : '×';
+      });
+    };
+  });
+  const read = (key: string): number =>
+    grid.querySelector<HTMLInputElement>(`[data-key="${key}"]`)!.valueAsNumber;
+  const refresh = (): void => {
+    const min = read('minImageSize');
+    updates[0]!(min);
+    updates[1]!(Math.max(min, read('pinMinPx')));
+    updates[2]!(Math.max(min, read('autoMinPx')));
+  };
+  grid.addEventListener('input', refresh);
+  grid.addEventListener('change', refresh);
+  refresh();
+  table.createCaption().textContent = t('sizes.title');
+  panel.appendChild(table);
+  return panel;
 }
 
 function buildRange(field: Field, settings: Settings): HTMLElement[] {
@@ -1225,6 +1269,7 @@ export function openSettings(context: SettingsContext, restore?: Restore): void 
       else if (fields.length) {
         const grid = el('div', 'lt-grid');
         for (const field of fields) grid.appendChild(buildField(field, values));
+        if (tab === 'behaviour') grid.prepend(sizeExamples(grid));
         pane.appendChild(grid);
       }
       if (tab === 'sites') pane.appendChild(buildSites());

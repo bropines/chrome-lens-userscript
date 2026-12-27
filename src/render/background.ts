@@ -288,6 +288,14 @@ export function mayBePicture(spec: BackgroundSpec, area: Area): boolean {
   return (!spec.repeatX || fills(width, area.width)) && (!spec.repeatY || fills(height, area.height));
 }
 
+/** Even "20px auto" rules out a large picture without downloading it. */
+export function backgroundFits(spec: BackgroundSpec, area: Area, minimum: Area): boolean {
+  if (spec.size.kind !== 'lengths') return true;
+  const width = resolve(spec.size.width, area.width);
+  const height = resolve(spec.size.height, area.height);
+  return (width === null || width >= minimum.width) && (height === null || height >= minimum.height);
+}
+
 /**
  * The painted size when the style alone settles it, for a size test.
  *
