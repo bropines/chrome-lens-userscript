@@ -16,6 +16,12 @@
   color-scheme: light !important;
 }
 
+/* The kit portals popovers beside the panel, so they inherit the host's
+   click-through behavior. Keep the closing animation click-through too. */
+.lt-ui-popover:not([data-state="closed"]) {
+  pointer-events: auto;
+}
+
 :host {
   all: initial !important;
   font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', Roboto, Ubuntu, sans-serif !important;
