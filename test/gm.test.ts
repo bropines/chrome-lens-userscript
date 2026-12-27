@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
+import { NO_HOST } from './setup.js';
 
 /**
  * gm.ts against fake hosts.
@@ -10,18 +11,6 @@ import { afterEach, beforeEach, describe, expect, mock, test } from 'bun:test';
  */
 
 type Gm = typeof import('../src/gm.js');
-
-const NO_HOST = {
-  GM: undefined,
-  GM_getValue: undefined,
-  GM_setValue: undefined,
-  GM_info: undefined,
-  GM_openInTab: undefined,
-  GM_registerMenuCommand: undefined,
-  GM_setClipboard: undefined,
-  GM_xmlhttpRequest: undefined,
-  unsafeWindow: undefined,
-};
 
 let copy = 0;
 async function loadWith(host: Record<string, unknown>): Promise<Gm> {

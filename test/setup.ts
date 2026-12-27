@@ -1,3 +1,19 @@
+import { mock } from 'bun:test';
+
+// Vite supplies this module only at build time. Any test can reach it first.
+export const NO_HOST = {
+  GM: undefined,
+  GM_getValue: undefined,
+  GM_setValue: undefined,
+  GM_info: undefined,
+  GM_openInTab: undefined,
+  GM_registerMenuCommand: undefined,
+  GM_setClipboard: undefined,
+  GM_xmlhttpRequest: undefined,
+  unsafeWindow: undefined,
+};
+mock.module('$', () => ({ ...NO_HOST }));
+
 /**
  * Just enough of a page for the modules under test to load.
  *
