@@ -4,6 +4,7 @@ import { getSettings } from '../settings.js';
 import { canHoldUi, keyboardInset } from './geometry.js';
 import { applyKitLook, setUpKit } from './kit.js';
 import { MAX_OPACITY, clampOpacity } from './opacity.js';
+import { scrollWheel } from './scroll.js';
 import styles from './styles.css?raw';
 
 /**
@@ -233,6 +234,7 @@ export function uiRoot(): ShadowRoot {
   setUpKit(uiRoot, shadow);
   adoptStyles(shadow, `${styles}\n${OVERLAY_CSS}`);
 
+  shadow.addEventListener('wheel', (event) => scrollWheel(event as WheelEvent), { passive: false });
   containEvents(host);
   applyPopupOpacity(getSettings().popupOpacity);
   applyLook(getSettings().uiTheme, getSettings().uiAccent);
