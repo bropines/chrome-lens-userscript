@@ -1,3 +1,4 @@
+import { ocrOnly } from './lens/translation.js';
 import { editsTag } from './render/edits.js';
 import type {
   CacheOptions,
@@ -194,6 +195,7 @@ export function putCached(
   const limit = settings.cacheBytes;
   if (limit <= 0) return;
 
+  if (ocrOnly(result)) return;
   const bytes = weigh(result.blocks);
   // A single oversized page should not evict everything else to land, and then
   // be evicted itself on the next insert.

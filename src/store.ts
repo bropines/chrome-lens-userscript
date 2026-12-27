@@ -1,3 +1,4 @@
+import { ocrOnly } from './lens/translation.js';
 import { candidate, linesAgree, markBoxes, reusable, sameFrame } from './likeness.js';
 import { cleanEdits } from './render/edits.js';
 import type { Box, Face, Mark } from './likeness.js';
@@ -222,7 +223,7 @@ async function readEntry(key: string): Promise<StoredEntry | undefined> {
       entry = request.result as StoredEntry | undefined;
     };
   });
-  return entry;
+  return entry && !ocrOnly(entry.result) ? entry : undefined;
 }
 
 /**
@@ -362,7 +363,7 @@ export async function putStored(
   near?: Near
 ): Promise<void> {
   const budget = budgetOf(settings);
-  if (!hash || !settings.persistCache || budget <= 0) return;
+  if (!hash || !settings.persistCache || budget <= 0 || ocrOnly(result)) return;
 
   // Only an answer with lines in it can be checked by its lines, so only that
   // kind is found by likeness; an empty one is still found exactly.

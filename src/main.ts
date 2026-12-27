@@ -486,10 +486,13 @@ export function start({ framed, hovered }: StartOptions): void {
         }
 
         if (!result) {
-          // One request for a page; several, merged, for a strip too long for one.
-          result = await askLens(prepared.source, settings);
+          // A speculative retry spends a token too. A denied retry never requeues the picture.
+          const requested = settings;
+          result = await askLens(prepared.source, requested, () =>
+            settings === requested && stillShows(target) && (!options.auto || (inView(target) && takeRequest() === 0))
+          );
           if (target.url) putCached(key, result, settings, size);
-          void putStored(hash, result, settings, near);
+          void putStored(hash, result, requested, near);
         }
 
         if (!result.blocks.length) {

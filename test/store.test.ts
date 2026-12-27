@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { getCached, putCached } from '../src/cache.js';
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
 import { clearStored, entryKey, getStored, putEdits, putStored, storedStats } from '../src/store.js';
 import type { CacheOptions, LensOptions, LensResult } from '../src/types.js';
@@ -98,6 +99,35 @@ describe('the persistent store', () => {
   });
   afterEach(() => {
     setSystemTime();
+  });
+
+  test('OCR alone is never cached, including answers stored by older versions', async () => {
+    const result: LensResult = {
+      contentLanguage: 'ja',
+      blocks: [],
+      ocr: [{ writingDirection: 0, geometry: null, lines: [{ text: '字', words: [], geometry: null }] }],
+    };
+    putCached('ocr-only', result, settings());
+    expect(getCached('ocr-only', settings())).toBeNull();
+    await putStored('ocr-only', result, settings());
+    const key = entryKey('ocr-only', settings());
+    expect(await raw('responses', key)).toBeUndefined();
+    await new Promise<void>((resolve, reject) => {
+      const open = indexedDB.open('lens-translate');
+      open.onerror = () => reject(open.error);
+      open.onsuccess = () => {
+        const db = open.result;
+        const tx = db.transaction('responses', 'readwrite');
+        tx.objectStore('responses').put({ key, result });
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error);
+        db.close();
+      };
+    });
+    expect(await getStored('ocr-only', settings())).toBeNull();
+    const blank = { ...result, ocr: [] };
+    await putStored('blank', blank, settings());
+    expect(await getStored('blank', settings())).toEqual(blank);
   });
 
   test('keeps an answer and gives it back', async () => {

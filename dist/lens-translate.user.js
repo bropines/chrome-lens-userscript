@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Lens Translate
 // @namespace    https://github.com/bropines/chrome-lens-userscript
-// @version      2.19.1
+// @version      2.19.2
 // @author       bropines
 // @description  Hover any image, click the button, and its text is translated in place - rendered the way Chromium's own Lens overlay does it.
 // @license      MIT
@@ -711,7 +711,7 @@
     }
     return null;
   }
-  const VERSION = "2.19.1";
+  const VERSION = "2.19.2";
   const EN = {
     // --- the controls over a picture
     "act.translate": "Translate",
@@ -2743,6 +2743,23 @@
     lines.push("", verdict(results));
     return lines.join("\n");
   }
+  function ocrOnly(result) {
+    return !result.blocks.length && result.ocr.some((paragraph) => paragraph.lines.length > 0);
+  }
+  async function askSingle(options, send, mayRetry) {
+    const first = await send(options);
+    if (options.sourceLang || !ocrOnly(first)) return first;
+    const language = first.contentLanguage.trim();
+    if (!/^(?:[a-z]{2}|fil)(?:-[a-z0-9]+)*$/i.test(language)) return first;
+    const base = (tag) => tag.toLowerCase().split("-")[0];
+    if (base(language) === base(options.targetLang) || mayRetry && !mayRetry()) return first;
+    try {
+      const second = await send({ ...options, sourceLang: language, ocrLang: options.ocrLang || language });
+      return second.blocks.length ? second : first;
+    } catch {
+      return first;
+    }
+  }
   const FACE_SIZE = 64;
   function faceOf(rgba, side, width, height, size = FACE_SIZE) {
     if (side % size !== 0 || rgba.length < side * side * 4 || !(width > 0) || !(height > 0)) return null;
@@ -3374,10 +3391,13 @@
     if (!status) return true;
     return status === "408" || status === "429" || !status.startsWith("4");
   }
-  async function askLens(source, options) {
+  async function askLens(source, options, mayRetry) {
     const { width, height } = sourceSize(source);
     const plan = planTiles(width, height, options);
-    if (!plan) return callLens(await encodeForUpload(source, options), options);
+    if (!plan) {
+      const image = await encodeForUpload(source, options);
+      return askSingle(options, (request2) => callLens(image, request2), mayRetry);
+    }
     const total2 = plan.tiles.length;
     const results = new Array(total2);
     const ask = async (index) => {
@@ -7269,7 +7289,7 @@
         entry = request2.result;
       };
     });
-    return entry;
+    return entry && !ocrOnly(entry.result) ? entry : void 0;
   }
   const keyOfResult = /* @__PURE__ */ new WeakMap();
   const askOf = (settings, tag) => `${languagesOf(settings)}\0${tag}`;
@@ -7347,7 +7367,7 @@
   const budgetOf = (settings) => settings.storeBytes ?? settings.cacheBytes;
   async function putStored(hash, result, settings, near) {
     const budget = budgetOf(settings);
-    if (!hash || !settings.persistCache || budget <= 0) return;
+    if (!hash || !settings.persistCache || budget <= 0 || ocrOnly(result)) return;
     let face = null;
     if (near) {
       const boxes = markBoxes(result.ocr);
@@ -7748,6 +7768,7 @@
   function putCached(key, result, settings, size) {
     const limit = settings.cacheBytes;
     if (limit <= 0) return;
+    if (ocrOnly(result)) return;
     const bytes2 = weigh(result.blocks);
     if (bytes2 > limit) return;
     const existing = entries.get(key);
@@ -14585,9 +14606,14 @@ ${OVERLAY_CSS}`);
             }
           }
           if (!result) {
-            result = await askLens(prepared.source, settings);
+            const requested2 = settings;
+            result = await askLens(
+              prepared.source,
+              requested2,
+              () => settings === requested2 && stillShows(target) && (!options.auto || inView(target) && takeRequest() === 0)
+            );
             if (target.url) putCached(key, result, settings, size);
-            void putStored(hash, result, settings, near);
+            void putStored(hash, result, requested2, near);
           }
           if (!result.blocks.length) {
             const detected = result.ocr.some((p2) => p2.lines.length > 0);

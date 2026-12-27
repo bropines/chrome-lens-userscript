@@ -1,3 +1,4 @@
+import { askSingle } from './translation.js';
 import { encodeForUpload, encodeRect, sourceSize } from '../image.js';
 import type { Source } from '../image.js';
 import { callLens } from './client.js';
@@ -43,10 +44,13 @@ export function looksTransient(error: unknown): boolean {
  * request that was never going to work - a bad key - costs one request rather
  * than a round of them.
  */
-export async function askLens(source: Source, options: LensOptions): Promise<LensResult> {
+export async function askLens(source: Source, options: LensOptions, mayRetry?: () => boolean): Promise<LensResult> {
   const { width, height } = sourceSize(source);
   const plan = planTiles(width, height, options);
-  if (!plan) return callLens(await encodeForUpload(source, options), options);
+  if (!plan) {
+    const image = await encodeForUpload(source, options);
+    return askSingle(options, (request) => callLens(image, request), mayRetry);
+  }
 
   const total = plan.tiles.length;
   const results: LensResult[] = new Array<LensResult>(total);
